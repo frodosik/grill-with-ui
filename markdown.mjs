@@ -30,8 +30,9 @@ const mdRefOk = (p) => p.length <= 240 && MD_REF_PATH.test(p) && !p.split("/").s
 function inline(text) {
   const codes = [], refs = [], links = [];
   const stash = (list, tag, html) => { list.push(html); return `\0${tag}${list.length - 1}\0`; };
-  // Code spans first so ** and * inside code stay literal.
-  let s = esc(text).replace(/`([^`\n]+?)`/g, (_, code) => stash(codes, "CODE", `<code>${code}</code>`));
+  // NUL is the placeholder delimiter below, so input never carries one: "\0LINK0\0" in the text
+  // would otherwise be swapped for a stashed tag. Code spans first so ** and * inside code stay literal.
+  let s = esc(String(text ?? "").replace(/\0/g, "")).replace(/`([^`\n]+?)`/g, (_, code) => stash(codes, "CODE", `<code>${code}</code>`));
   s = s.replace(/\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g, (m, p, a, b) => {
     const line = Number(a), end = b === undefined ? 0 : Number(b);
     if (!mdRefOk(p) || line < 1 || (b !== undefined && (end < line || end - line > 200))) return m;
@@ -148,7 +149,7 @@ function mdBlocks(lines, depth) {
   return out;
 }
 function md(text) {
-  const src = String(text ?? "").replace(/\r\n?/g, "\n");
+  const src = String(text ?? "").replace(/\r\n?/g, "\n").replace(/\0/g, "");
   const blocks = mdBlocks(src.split("\n"), 0);
   if (!blocks.length || (blocks.length === 1 && blocks[0].p)) return inline(src);
   return blocks.map((b) => b.html).join("");

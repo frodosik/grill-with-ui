@@ -238,7 +238,18 @@ function figFlow(f, P, maxBox = 210) {
   const pillW = (e) => (e.lines.length ? Math.max(...e.lines.map((l) => figMeasure(l, 11))) + 14 : 0);
   const across = edges.filter((e) => byId.get(e.from).col !== byId.get(e.to).col);
   const down = edges.filter((e) => byId.get(e.from).col === byId.get(e.to).col);
-  const gapX = Math.min(190, Math.max(64, ...across.map((e) => pillW(e) + 34)));
+  // A bent edge (another column and another row) turns in a vertical channel of the column gap next
+  // to its target. Every bent edge gets its own channel, so two edges never share a segment and a
+  // fan-out reads as separate arrows. gap g lies between column g and g + 1.
+  const bent = across.filter((e) => byId.get(e.from).row !== byId.get(e.to).row);
+  const gapOf = (e) => { const a = byId.get(e.from), b = byId.get(e.to); return b.col > a.col ? b.col - 1 : b.col; };
+  const gaps = new Map();
+  for (const e of bent) { const g = gapOf(e); if (!gaps.has(g)) gaps.set(g, []); gaps.get(g).push(e); }
+  const CH = 16; // px between neighbouring channels
+  // Room for a bent edge's label on its source-side run, before the channels.
+  const room = (list, right) => Math.max(0, ...list.filter((e) => e.lines.length && (byId.get(e.to).col > byId.get(e.from).col) === right).map((e) => pillW(e) + 16));
+  const gapNeed = Math.max(0, ...[...gaps.values()].map((l) => room(l, true) + room(l, false) + (l.length - 1) * CH + 40));
+  const gapX = Math.min(Math.max(190, gapNeed), Math.max(64, gapNeed, ...across.map((e) => pillW(e) + 34)));
   const gapY = Math.max(38, ...down.map((e) => (e.lines.length ? e.lines.length * 13 + 30 : 0)));
   const cols = Math.max(...nodes.map((n) => n.col)) + 1, rows = Math.max(...nodes.map((n) => n.row)) + 1;
   const rowH = Array.from({ length: rows }, (_, r) => Math.max(44, ...nodes.filter((n) => n.row === r).map((n) => n.h)));
@@ -266,22 +277,42 @@ function figFlow(f, P, maxBox = 210) {
     const step = list.length > 1 ? Math.min(22, (len * 0.7) / (list.length - 1)) : 0;
     list.forEach((p, j) => port.set(`${p.i}:${p.k}`, (j - (list.length - 1) / 2) * step));
   }
-  // A straight (same row or column) edge takes the offsets of its less crowded end, so it stays straight.
+  // A straight (same row or column) edge stays straight: its less crowded end moves to the crowded
+  // end's port (the crowded side keeps its ports apart). If that spot is taken on the other side
+  // too, the edge keeps both ports and bends.
   edges.forEach((e, i) => {
     const a = byId.get(e.from), b = byId.get(e.to);
     if (a.col !== b.col && a.row !== b.row) return;
-    const na = sides.get(`${e.from}:${ends[i][0]}`).length, nb = sides.get(`${e.to}:${ends[i][1]}`).length;
-    if (na > nb) port.set(`${i}:0`, port.get(`${i}:1`));
-    if (nb > na) port.set(`${i}:1`, port.get(`${i}:0`));
+    const sa = sides.get(`${e.from}:${ends[i][0]}`), sb = sides.get(`${e.to}:${ends[i][1]}`);
+    if (sa.length === sb.length) return;
+    const [from, to, list] = sa.length > sb.length ? [0, 1, sb] : [1, 0, sa];
+    const want = port.get(`${i}:${from}`);
+    if (list.some((q) => q.i !== i && Math.abs(port.get(`${q.i}:${q.k}`) - want) < 8)) return;
+    port.set(`${i}:${to}`, want);
   });
   const at = (n, side, off) => side === "r" ? [n.x + W, n.cy + off] : side === "l" ? [n.x, n.cy + off]
     : side === "t" ? [n.cx + off, n.y] : [n.cx + off, n.y + n.h];
+  const endsOf = (i) => { const e = edges[i]; return [at(byId.get(e.from), ends[i][0], port.get(`${i}:0`)), at(byId.get(e.to), ends[i][1], port.get(`${i}:1`))]; };
+  // Channels: within a gap, the edge whose far end is farthest from where it leaves turns closest to
+  // its source, so nested fans do not cross: [ordered from the source side].
+  const channel = new Map();
+  for (const [g, list] of gaps) {
+    const x0 = g * (W + gapX) + W, rR = room(list, true), rL = room(list, false);
+    const center = x0 + rR + (gapX - rR - rL) / 2;
+    const meta = list.map((e) => { const i = edges.indexOf(e), [[sx, sy], [ex, ey]] = endsOf(i); return { i, right: ex > sx, downward: ey > sy, sy, ey }; });
+    // Order left to right across the gap: rightward edges first (they turn near their source on the
+    // left), farthest target first; leftward edges mirror it.
+    const key = (m) => (m.right ? 0 : 1);
+    const reach = (m) => (m.downward ? -m.ey : m.ey) * (m.right ? 1 : -1);
+    meta.sort((p, q) => key(p) - key(q) || reach(p) - reach(q) || p.sy - q.sy || p.i - q.i);
+    meta.forEach((m, j) => channel.set(m.i, center + (j - (meta.length - 1) / 2) * CH));
+  }
   let out = "";
-  const labels = [];
+  const routes = [];
   edges.forEach((e, i) => {
     const a = byId.get(e.from), b = byId.get(e.to);
-    const oa = port.get(`${i}:0`), ob = port.get(`${i}:1`);
-    const [sx, sy] = at(a, ends[i][0], oa), [ex, ey] = at(b, ends[i][1], ob);
+    const oa = port.get(`${i}:0`);
+    const [[sx, sy], [ex, ey]] = endsOf(i);
     let pts, lx, ly;
     if (a.col === b.col) {
       const mid = (sy + ey) / 2;
@@ -293,13 +324,51 @@ function figFlow(f, P, maxBox = 210) {
       const ph = e.lines.length * 13 + 6;
       lx = mx; ly = (sy + ey) / 2 + (oa ? Math.sign(oa) * (ph / 2 - 2) : 0);
     } else {
-      const mx = ex - Math.sign(ex - sx) * gapX / 2;
+      const mx = channel.get(i);
       pts = [[sx, sy], [mx, sy], [mx, ey], [ex, ey]];
-      lx = mx; ly = (sy + ey) / 2;
+      lx = null; ly = null;
     }
     out += figPolyline(pts, P, e.style === "dashed");
-    if (e.lines.length) labels.push(figPill(e.lines, lx, ly, P));
+    routes.push({ e, i, pts, lx, ly });
   });
+  // Labels sit on their own edge: the first spot, along the edge's segments, whose pill touches no
+  // node, no other edge and no other label (else the spot that touches the fewest).
+  const segs = routes.flatMap((r) => r.pts.slice(1).map((q, k) => ({ i: r.i, a: r.pts[k], b: q })));
+  const hits = (x1, y1, x2, y2, s) => {
+    const minX = Math.min(s.a[0], s.b[0]), maxX = Math.max(s.a[0], s.b[0]), minY = Math.min(s.a[1], s.b[1]), maxY = Math.max(s.a[1], s.b[1]);
+    return maxX >= x1 && minX <= x2 && maxY >= y1 && minY <= y2;
+  };
+  const placed = [], labels = [];
+  for (const r of routes) {
+    const e = r.e;
+    if (!e.lines.length) continue;
+    const pw = pillW(e), ph = e.lines.length * 13 + 6;
+    const cands = [];
+    if (r.lx !== null) cands.push([r.lx, r.ly]);
+    // Along each segment: horizontal runs first (a label reads best there), longest first.
+    const own = r.pts.slice(1).map((q, k) => [r.pts[k], q]).map(([p0, p1], k, all) => ({ p0, p1, k, last: k === all.length - 1, horiz: p0[1] === p1[1], len: Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) }))
+      .sort((p, q) => (q.horiz - p.horiz) || q.len - p.len || p.k - q.k);
+    for (const sg of own) {
+      const along = sg.horiz ? pw : ph, lo = 6, hi = sg.last ? 16 : 6;
+      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
+        const span = sg.len - along - lo - hi;
+        const d = span > 0 ? lo + along / 2 + span * t : sg.len / 2;
+        const ux = (sg.p1[0] - sg.p0[0]) / (sg.len || 1), uy = (sg.p1[1] - sg.p0[1]) / (sg.len || 1);
+        cands.push([sg.p0[0] + ux * d, sg.p0[1] + uy * d, span > 0 ? 0 : 1]);
+      }
+    }
+    let best = null;
+    cands.forEach(([x, y, short = 0], k) => {
+      const x1 = x - pw / 2 - 2, x2 = x + pw / 2 + 2, y1 = y - ph / 2 - 2, y2 = y + ph / 2 + 2;
+      let cost = short * 3 + k * 0.001;
+      for (const n of nodes) if (n.x < x2 && n.x + W > x1 && n.y < y2 && n.y + n.h > y1) cost += 10;
+      for (const sg of segs) if (sg.i !== r.i && hits(x1, y1, x2, y2, sg)) cost += 10;
+      for (const q of placed) if (q[0] < x2 && q[2] > x1 && q[1] < y2 && q[3] > y1) cost += 10;
+      if (!best || cost < best.cost) best = { cost, x, y, box: [x1, y1, x2, y2] };
+    });
+    placed.push(best.box);
+    labels.push(figPill(e.lines, best.x, best.y, P));
+  }
   for (const n of nodes) {
     const t = figTone(P, n.tone);
     out += `<rect x="${figN(n.x)}" y="${figN(n.y)}" width="${W}" height="${figN(n.h)}" rx="8" fill="${figEsc(t.fill)}" stroke="${figEsc(t.stroke)}" stroke-width="1.3"${t.dash ? ` stroke-dasharray="4 3"` : ""}/>`;

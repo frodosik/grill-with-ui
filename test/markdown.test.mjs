@@ -73,8 +73,13 @@ test("only absolute http and https links render; everything else stays plain tex
   assert.equal(md("[x](mailto:a@example.com)"), "[x](mailto:a@example.com)");
 });
 
-test("placeholder-shaped input stays literal", () => {
-  assert.equal(md("\0LINK7\0 and \0CODE3\0"), "\0LINK7\0 and \0CODE3\0");
+test("placeholder-shaped input stays literal: NUL never survives into the placeholders", () => {
+  assert.equal(md("\0LINK7\0 and \0CODE3\0"), "LINK7 and CODE3");
+  // A NUL-built placeholder that names a real stash slot must not pull that slot's tag in again.
+  assert.equal(inline("`a` \0CODE0\0"), "<code>a</code> CODE0");
+  assert.equal(inline("[x](https://e.com) \0LINK0\0"), '<a href="https://e.com" target="_blank" rel="noopener noreferrer">x</a> LINK0');
+  assert.equal(md("[[src/a.ts:1]] \0REF0\0\n\n- `c` \0CODE0\0"), md("[[src/a.ts:1]] REF0\n\n- `c` CODE0"));
+  assert.equal(md("```\na\0b\n```"), md("```\nab\n```"), "fenced code drops NUL too");
 });
 
 test("formatting never rewrites link URLs", () => {

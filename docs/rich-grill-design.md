@@ -237,8 +237,31 @@ above; the code is the source of truth, and `blocks.md` follows it.
   `scenario.tone` accepts `mixed` (the table above omits it). Limits not stated above: text
   ≤ 4000, titles/captions ≤ 200, list/steps ≤ 20 items, metric ≤ 8, patterns ≤ 10, table ≤ 8
   columns × 40 rows, code ≤ 8000 chars.
-- **`file` figures** are checked on disk only for questions the patch names, so the SVG must
-  exist before that patch; a later unrelated patch never fails on a removed file.
+- **`file` figures** are checked on disk only for the blocks a patch gives (`blocks`,
+  `blocksAppend`, an appended thread message), so the SVG must exist before that patch; a later
+  patch never fails on a removed file. A thread figure's compare-panel letters are likewise
+  checked only when its message is appended (the thread is append-only, so an old message never
+  locks the options); a question's own blocks are always checked against its current letters.
+- **Append forms**: on a question, `blocksAppend: [...]` / `refsAppend: [...]` append to `blocks` /
+  `refs` (same validation and the same 12 limit); they are folded in and never stored, and
+  giving `blocks` with `blocksAppend` (or `refs` with `refsAppend`) in one patch is an error.
+- **Immutable keys**: `project` and `created` (and `key`, `id` if present) are set by `new`; a
+  patch that changes them is rejected.
+- **`/ref` allowlist**: only paths the current state cites are served: code refs anywhere in a
+  question (question and agent-message `refs`) and `[[path:line]]` chips in any of its text;
+  anything else is 403 `{error:"not referenced"}`. The deny rules match case-insensitively per
+  path segment after trailing dots/spaces are stripped: `.git`, `node_modules`, `.ssh`, `.aws`,
+  `.gnupg`, `.env*`, `*.env`, `*.pem|key|p12|pfx|jks|keystore`, `id_*`, `.npmrc`, `.netrc`,
+  `.git-credentials`, `.pypirc`, `credentials*`, `*.tfstate*`, `secrets*`; a hard-linked file
+  (link count > 1) is refused. Loopback `/ref` has no token, like every loopback path.
+- **Headers**: `/` sends a CSP allowing only its one inline script by sha256 (`default-src
+  'none'`, `connect-src`/`frame-src`/`img-src 'self'` (+ `data:`), `frame-ancestors 'none'`) and
+  `X-Frame-Options: DENY`; `/visual` sends `sandbox allow-scripts; frame-ancestors 'self'`.
+  `/state` sends an `ETag` and answers a matching `If-None-Match` with 304; the page uses it.
+- **`summary` CLI**: `node server.mjs summary --session S` prints a header (topic, pack, handled,
+  visual version/stale, counts) and one line per question: `id rN status impact level · title ·
+  ans=… · rec=… · tldr=…` (120 chars).
+- **`rec.changed`** must differ from the stored one when the recommendation moves.
 - **Inline-only fields** also include `rec.text`, `rec.changed`, term `def`, block titles,
   captions, labels and hints; `title` and metric `value` are plain text. `rec.why`, thread
   message text and table cells are block markdown.

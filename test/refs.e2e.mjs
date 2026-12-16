@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlink
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { watchCsp } from "./csp-watch.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
 const server = join(dirname(fileURLToPath(import.meta.url)), "..", "server.mjs");
@@ -41,6 +42,8 @@ patch({ agent: { status: "waiting", handled: 0 }, questions: [
     thread: [{ who: "user", text: "Where is the retry today?" }, { who: "agent", text: "In the worker loop.", refs: [{ kind: "code", path: "src/queue.ts", line: 43 }, { kind: "web", href: "https://docs.aws.amazon.com/sqs/" }] }] },
   { id: "q2", round: 1, title: "Where do retries live?", body: "Pick one.", options: opts.slice(0, 2), rec: { option: "B", why: "Simple." } },
   { id: "q3", round: 1, title: "Retry path drawn", body: "Has a figure.", options: opts.slice(0, 2), rec: { option: "A", why: "w" }, blocks: [flow] },
+  { id: "q4", round: 2, title: "Log level name", body: "Taste.", options: opts.slice(0, 2), rec: { option: "A", why: "w" }, level: "skim", levelReason: "low stakes" },
+  { id: "q5", round: 2, title: "Brand colour", body: "Yours.", options: opts.slice(0, 2), rec: { option: "A", why: "w" }, level: "yours", levelReason: "taste" },
 ] });
 // Two rec changes: A → B, then B → C. The server keeps both in recHistory.
 patch({ questions: [{ id: "q1", rec: { option: "B", why: "A blocks the upload request.", changed: "Uploads time out on big PDFs." } }] });
@@ -58,6 +61,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 900 
 await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(ready.url).origin }).catch(() => {});
 const page = await context.newPage();
 const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+const csp = await watchCsp(page);
 const until = async (fn, what, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error("timed out: " + what); await new Promise((r) => setTimeout(r, 100)); } };
 let passed = 0; const ok = (cond, name) => { assert.ok(cond, name); passed++; };
 const count = (sel) => page.locator(sel).count();
@@ -164,7 +168,19 @@ try {
   await until(async () => (await text("#diagram")) === "Diagram again" && await page.locator("#diagram").isEnabled(), "diagram handled");
   ok(await count(".card .b-fig svg") === 1, "handled: the figure shows, the button offers Diagram again");
 
+  // No Diagram on skim or your-call questions (a figure is for structural differences).
+  for (const id of ["q4", "q5"]) { await open(id); ok(await count("#diagram") === 0 && await count("#explore") === 1, `${id}: Explore deeper but no Diagram`); }
+  // One POST in flight: a double click on Explore deeper sends one event, not two.
+  await open("q4");
+  const before = sends().length;
+  await page.locator("#explore").evaluate((b) => { b.click(); b.click(); });
+  await until(() => sends().length > before, "explore send");
+  await page.locator("#explore .spin").waitFor();
+  ok(sends().slice(before).length === 1 && sends().slice(before)[0].actions[0].type === "explore", "a double click sends one explore event");
+
   ok(errors.length === 0, "no page errors: " + errors.join("; "));
+  const violations = await csp();
+  ok(violations.length === 0, "no CSP violations (figures, popover, chips): " + violations.join("; "));
   console.log(`refs e2e: ${passed} checks passed; screenshots in ${shots}`);
 } finally {
   await browser.close();

@@ -7,6 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { watchCsp } from "./csp-watch.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
 const server = join(dirname(fileURLToPath(import.meta.url)), "..", "server.mjs");
@@ -31,6 +32,7 @@ const ready = await new Promise((resolve, reject) => {
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+const csp = await watchCsp(page);
 const until = async (fn, what, ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error("timed out: " + what); await new Promise((res) => setTimeout(res, 100)); } };
 let passed = 0; const ok = (cond, name) => { assert.ok(cond, name); passed++; };
 const navOrder = () => page.locator(".item").evaluateAll((els) => els.map((e) => e.dataset.q));
@@ -142,6 +144,8 @@ try {
   await page.locator("#map-open").click();
   ok(!(await page.evaluate(() => document.body.classList.contains("map"))) && (await page.locator(".item.selected").getAttribute("data-q")) === "q5" && (await text(".card h2")).startsWith("Which workers"), "Open question goes back to the card");
   ok(errors.length === 0, "no page errors: " + errors.join("; "));
+  const violations = await csp();
+  ok(violations.length === 0, "no CSP violations: " + violations.join("; "));
   console.log(`map e2e: ${passed} checks passed`);
 } finally {
   await browser.close();

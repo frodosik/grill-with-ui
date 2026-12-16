@@ -1,0 +1,18 @@
+{
+  "kind": "flow",
+  "caption": "Fan-out: one node feeds three in the next column; a labelled edge runs beside the fan",
+  "nodes": [
+    { "id": "m", "label": "Main agent", "col": 0, "row": 0, "tone": "accent" },
+    { "id": "s", "label": "Skill file", "col": 0, "row": 1 },
+    { "id": "c", "label": "Context module", "col": 1, "row": 0 },
+    { "id": "w", "label": "Writer", "col": 1, "row": 1 },
+    { "id": "u", "label": "UI page", "col": 1, "row": 2 },
+    { "id": "r", "label": "Reviewer", "col": 1, "row": 3, "tone": "warn" }
+  ],
+  "edges": [
+    { "from": "m", "to": "c" },
+    { "from": "m", "to": "w" },
+    { "from": "m", "to": "u" },
+    { "from": "s", "to": "r", "label": "з refs, перевіряє" }
+  ]
+}

@@ -279,6 +279,7 @@
   .msg.user .who { color: var(--stage); } .msg.agent .who { color: var(--accent); }
   .msg.staged { background: var(--stage-soft); margin: 8px -10px 0; padding: 10px 28px 10px 10px; border-radius: 6px; border-top: 0; }
   .msg.pending { opacity: .7; } .msg.pending .who { display: flex; align-items: center; gap: 6px; }
+  .msg.unsent { opacity: .7; } .msg.unsent .who { color: var(--ink-3); font-style: italic; }
   .msg .text { font-size: 14px; white-space: pre-line; }
   .msg .rm { position: absolute; right: 8px; top: 8px; color: var(--ink-3); text-decoration: none; font-size: 14px; }
   .empty-thread { padding: 12px 0; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--rule); }
@@ -553,8 +554,9 @@ const mdRefOk = (p) => p.length <= 240 && MD_REF_PATH.test(p) && !p.split("/").s
 function inline(text) {
   const codes = [], refs = [], links = [];
   const stash = (list, tag, html) => { list.push(html); return `\0${tag}${list.length - 1}\0`; };
-  // Code spans first so ** and * inside code stay literal.
-  let s = esc(text).replace(/`([^`\n]+?)`/g, (_, code) => stash(codes, "CODE", `<code>${code}</code>`));
+  // NUL is the placeholder delimiter below, so input never carries one: "\0LINK0\0" in the text
+  // would otherwise be swapped for a stashed tag. Code spans first so ** and * inside code stay literal.
+  let s = esc(String(text ?? "").replace(/\0/g, "")).replace(/`([^`\n]+?)`/g, (_, code) => stash(codes, "CODE", `<code>${code}</code>`));
   s = s.replace(/\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g, (m, p, a, b) => {
     const line = Number(a), end = b === undefined ? 0 : Number(b);
     if (!mdRefOk(p) || line < 1 || (b !== undefined && (end < line || end - line > 200))) return m;
@@ -671,7 +673,7 @@ function mdBlocks(lines, depth) {
   return out;
 }
 function md(text) {
-  const src = String(text ?? "").replace(/\r\n?/g, "\n");
+  const src = String(text ?? "").replace(/\r\n?/g, "\n").replace(/\0/g, "");
   const blocks = mdBlocks(src.split("\n"), 0);
   if (!blocks.length || (blocks.length === 1 && blocks[0].p)) return inline(src);
   return blocks.map((b) => b.html).join("");
@@ -918,7 +920,18 @@ function figFlow(f, P, maxBox = 210) {
   const pillW = (e) => (e.lines.length ? Math.max(...e.lines.map((l) => figMeasure(l, 11))) + 14 : 0);
   const across = edges.filter((e) => byId.get(e.from).col !== byId.get(e.to).col);
   const down = edges.filter((e) => byId.get(e.from).col === byId.get(e.to).col);
-  const gapX = Math.min(190, Math.max(64, ...across.map((e) => pillW(e) + 34)));
+  // A bent edge (another column and another row) turns in a vertical channel of the column gap next
+  // to its target. Every bent edge gets its own channel, so two edges never share a segment and a
+  // fan-out reads as separate arrows. gap g lies between column g and g + 1.
+  const bent = across.filter((e) => byId.get(e.from).row !== byId.get(e.to).row);
+  const gapOf = (e) => { const a = byId.get(e.from), b = byId.get(e.to); return b.col > a.col ? b.col - 1 : b.col; };
+  const gaps = new Map();
+  for (const e of bent) { const g = gapOf(e); if (!gaps.has(g)) gaps.set(g, []); gaps.get(g).push(e); }
+  const CH = 16; // px between neighbouring channels
+  // Room for a bent edge's label on its source-side run, before the channels.
+  const room = (list, right) => Math.max(0, ...list.filter((e) => e.lines.length && (byId.get(e.to).col > byId.get(e.from).col) === right).map((e) => pillW(e) + 16));
+  const gapNeed = Math.max(0, ...[...gaps.values()].map((l) => room(l, true) + room(l, false) + (l.length - 1) * CH + 40));
+  const gapX = Math.min(Math.max(190, gapNeed), Math.max(64, gapNeed, ...across.map((e) => pillW(e) + 34)));
   const gapY = Math.max(38, ...down.map((e) => (e.lines.length ? e.lines.length * 13 + 30 : 0)));
   const cols = Math.max(...nodes.map((n) => n.col)) + 1, rows = Math.max(...nodes.map((n) => n.row)) + 1;
   const rowH = Array.from({ length: rows }, (_, r) => Math.max(44, ...nodes.filter((n) => n.row === r).map((n) => n.h)));
@@ -946,22 +959,42 @@ function figFlow(f, P, maxBox = 210) {
     const step = list.length > 1 ? Math.min(22, (len * 0.7) / (list.length - 1)) : 0;
     list.forEach((p, j) => port.set(`${p.i}:${p.k}`, (j - (list.length - 1) / 2) * step));
   }
-  // A straight (same row or column) edge takes the offsets of its less crowded end, so it stays straight.
+  // A straight (same row or column) edge stays straight: its less crowded end moves to the crowded
+  // end's port (the crowded side keeps its ports apart). If that spot is taken on the other side
+  // too, the edge keeps both ports and bends.
   edges.forEach((e, i) => {
     const a = byId.get(e.from), b = byId.get(e.to);
     if (a.col !== b.col && a.row !== b.row) return;
-    const na = sides.get(`${e.from}:${ends[i][0]}`).length, nb = sides.get(`${e.to}:${ends[i][1]}`).length;
-    if (na > nb) port.set(`${i}:0`, port.get(`${i}:1`));
-    if (nb > na) port.set(`${i}:1`, port.get(`${i}:0`));
+    const sa = sides.get(`${e.from}:${ends[i][0]}`), sb = sides.get(`${e.to}:${ends[i][1]}`);
+    if (sa.length === sb.length) return;
+    const [from, to, list] = sa.length > sb.length ? [0, 1, sb] : [1, 0, sa];
+    const want = port.get(`${i}:${from}`);
+    if (list.some((q) => q.i !== i && Math.abs(port.get(`${q.i}:${q.k}`) - want) < 8)) return;
+    port.set(`${i}:${to}`, want);
   });
   const at = (n, side, off) => side === "r" ? [n.x + W, n.cy + off] : side === "l" ? [n.x, n.cy + off]
     : side === "t" ? [n.cx + off, n.y] : [n.cx + off, n.y + n.h];
+  const endsOf = (i) => { const e = edges[i]; return [at(byId.get(e.from), ends[i][0], port.get(`${i}:0`)), at(byId.get(e.to), ends[i][1], port.get(`${i}:1`))]; };
+  // Channels: within a gap, the edge whose far end is farthest from where it leaves turns closest to
+  // its source, so nested fans do not cross: [ordered from the source side].
+  const channel = new Map();
+  for (const [g, list] of gaps) {
+    const x0 = g * (W + gapX) + W, rR = room(list, true), rL = room(list, false);
+    const center = x0 + rR + (gapX - rR - rL) / 2;
+    const meta = list.map((e) => { const i = edges.indexOf(e), [[sx, sy], [ex, ey]] = endsOf(i); return { i, right: ex > sx, downward: ey > sy, sy, ey }; });
+    // Order left to right across the gap: rightward edges first (they turn near their source on the
+    // left), farthest target first; leftward edges mirror it.
+    const key = (m) => (m.right ? 0 : 1);
+    const reach = (m) => (m.downward ? -m.ey : m.ey) * (m.right ? 1 : -1);
+    meta.sort((p, q) => key(p) - key(q) || reach(p) - reach(q) || p.sy - q.sy || p.i - q.i);
+    meta.forEach((m, j) => channel.set(m.i, center + (j - (meta.length - 1) / 2) * CH));
+  }
   let out = "";
-  const labels = [];
+  const routes = [];
   edges.forEach((e, i) => {
     const a = byId.get(e.from), b = byId.get(e.to);
-    const oa = port.get(`${i}:0`), ob = port.get(`${i}:1`);
-    const [sx, sy] = at(a, ends[i][0], oa), [ex, ey] = at(b, ends[i][1], ob);
+    const oa = port.get(`${i}:0`);
+    const [[sx, sy], [ex, ey]] = endsOf(i);
     let pts, lx, ly;
     if (a.col === b.col) {
       const mid = (sy + ey) / 2;
@@ -973,13 +1006,51 @@ function figFlow(f, P, maxBox = 210) {
       const ph = e.lines.length * 13 + 6;
       lx = mx; ly = (sy + ey) / 2 + (oa ? Math.sign(oa) * (ph / 2 - 2) : 0);
     } else {
-      const mx = ex - Math.sign(ex - sx) * gapX / 2;
+      const mx = channel.get(i);
       pts = [[sx, sy], [mx, sy], [mx, ey], [ex, ey]];
-      lx = mx; ly = (sy + ey) / 2;
+      lx = null; ly = null;
     }
     out += figPolyline(pts, P, e.style === "dashed");
-    if (e.lines.length) labels.push(figPill(e.lines, lx, ly, P));
+    routes.push({ e, i, pts, lx, ly });
   });
+  // Labels sit on their own edge: the first spot, along the edge's segments, whose pill touches no
+  // node, no other edge and no other label (else the spot that touches the fewest).
+  const segs = routes.flatMap((r) => r.pts.slice(1).map((q, k) => ({ i: r.i, a: r.pts[k], b: q })));
+  const hits = (x1, y1, x2, y2, s) => {
+    const minX = Math.min(s.a[0], s.b[0]), maxX = Math.max(s.a[0], s.b[0]), minY = Math.min(s.a[1], s.b[1]), maxY = Math.max(s.a[1], s.b[1]);
+    return maxX >= x1 && minX <= x2 && maxY >= y1 && minY <= y2;
+  };
+  const placed = [], labels = [];
+  for (const r of routes) {
+    const e = r.e;
+    if (!e.lines.length) continue;
+    const pw = pillW(e), ph = e.lines.length * 13 + 6;
+    const cands = [];
+    if (r.lx !== null) cands.push([r.lx, r.ly]);
+    // Along each segment: horizontal runs first (a label reads best there), longest first.
+    const own = r.pts.slice(1).map((q, k) => [r.pts[k], q]).map(([p0, p1], k, all) => ({ p0, p1, k, last: k === all.length - 1, horiz: p0[1] === p1[1], len: Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) }))
+      .sort((p, q) => (q.horiz - p.horiz) || q.len - p.len || p.k - q.k);
+    for (const sg of own) {
+      const along = sg.horiz ? pw : ph, lo = 6, hi = sg.last ? 16 : 6;
+      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95]) {
+        const span = sg.len - along - lo - hi;
+        const d = span > 0 ? lo + along / 2 + span * t : sg.len / 2;
+        const ux = (sg.p1[0] - sg.p0[0]) / (sg.len || 1), uy = (sg.p1[1] - sg.p0[1]) / (sg.len || 1);
+        cands.push([sg.p0[0] + ux * d, sg.p0[1] + uy * d, span > 0 ? 0 : 1]);
+      }
+    }
+    let best = null;
+    cands.forEach(([x, y, short = 0], k) => {
+      const x1 = x - pw / 2 - 2, x2 = x + pw / 2 + 2, y1 = y - ph / 2 - 2, y2 = y + ph / 2 + 2;
+      let cost = short * 3 + k * 0.001;
+      for (const n of nodes) if (n.x < x2 && n.x + W > x1 && n.y < y2 && n.y + n.h > y1) cost += 10;
+      for (const sg of segs) if (sg.i !== r.i && hits(x1, y1, x2, y2, sg)) cost += 10;
+      for (const q of placed) if (q[0] < x2 && q[2] > x1 && q[1] < y2 && q[3] > y1) cost += 10;
+      if (!best || cost < best.cost) best = { cost, x, y, box: [x1, y1, x2, y2] };
+    });
+    placed.push(best.box);
+    labels.push(figPill(e.lines, best.x, best.y, P));
+  }
   for (const n of nodes) {
     const t = figTone(P, n.tone);
     out += `<rect x="${figN(n.x)}" y="${figN(n.y)}" width="${W}" height="${figN(n.h)}" rx="8" fill="${figEsc(t.fill)}" stroke="${figEsc(t.stroke)}" stroke-width="1.3"${t.dash ? ` stroke-dasharray="4 3"` : ""}/>`;
@@ -1178,6 +1249,8 @@ const LAN_TOKEN = new URLSearchParams(location.search).get("t") || "";
 const withToken = (p) => LAN_TOKEN ? p + (p.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(LAN_TOKEN) : p;
 
 let S = null, raw = null, selected = null, storeKey = null;
+// The ETag of the last /state body: sent as If-None-Match, so an unchanged state costs a 304.
+let stateTag = null;
 let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false;
 // GET /listener: has an agent shown a sign of life lately? null until known, and an unknown
 // listener counts as listening, so the page never warns on a guess.
@@ -1187,7 +1260,7 @@ let local = fresh();
 const openFolds = new Set();
 // The question picked on the Map; in memory only, like `selected`.
 let mapSel = null;
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], optView: "list" }; }
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list" }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -1247,9 +1320,10 @@ const fmtMs = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return s <
 // ---- polling ----
 async function poll() {
   try {
-    const r = await fetch(withToken("/state"), { cache: "no-store" });
-    if (!r.ok) throw new Error(String(r.status));
-    const text = await r.text();
+    const r = await fetch(withToken("/state"), { cache: "no-store", headers: raw !== null && stateTag ? { "if-none-match": stateTag } : {} });
+    if (!r.ok && r.status !== 304) throw new Error(String(r.status));
+    const text = r.status === 304 ? raw : await r.text();
+    if (r.status !== 304) stateTag = r.headers.get("etag");
     lastOk = Date.now();
     if (gone) { gone = false; render(); }
     const was = unheard();
@@ -1270,6 +1344,9 @@ function onState() {
     local.pending = still; save();
     if (!still.length) { const cur = byId(selected); if (!cur || !isOpen(cur)) selected = (firstOpen() || {}).id || selected; }
   }
+  // A queued discussion message whose question is gone is never sent; say so in the footer.
+  const orphans = local.asks.filter((a) => !byId(a.q));
+  if (orphans.length) { local.lostAsks = (local.lostAsks || []).concat(orphans.map((a) => a.q)); dropAsks(orphans); save(); }
   if (!selected || !byId(selected)) selected = (firstOpen() || {}).id || null;
   render();
 }
@@ -1367,7 +1444,8 @@ function sendState(needStaged = true) {
   }
   return { disabled: false, why: "" };
 }
-// One POST at a time between Send, Finish and the queued-ask flush, so a queued message never goes out twice.
+// One POST at a time between Send, Finish, Visualize, Explore, Diagram and the queued-ask flush, so a
+// queued message never goes out twice and a double click never sends two events.
 let flushing = false;
 async function post(actions) {
   let r, j = {};
@@ -1401,7 +1479,6 @@ async function flushAsks() {
   flushing = true;
   try {
     const list = local.asks.filter((a) => byId(a.q));
-    if (list.length !== local.asks.length) { local.asks = list; save(); }
     if (!list.length) return;
     const actions = askActions(list);
     const j = await post(actions);
@@ -1419,24 +1496,24 @@ async function finishNow() {
 }
 // Visualize is not staged either: the first click (and Regenerate) is a generate request, like Explore deeper.
 async function visualize() {
-  if (sendState(false).disabled || isVisualizing()) return;
+  if (sendState(false).disabled || isVisualizing() || flushing) return;
   const actions = [{ type: "visualize", subagent: useSubagent() }];
-  const j = await post(actions);
+  flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.view = "visualize"; commit(); }
 }
 // Explore deeper skips staging: one click, one event, so the table is on its way at once.
 async function explore(id) {
-  if (sendState(false).disabled || isExploring(id)) return;
+  if (sendState(false).disabled || isExploring(id) || flushing) return;
   const actions = [{ q: id, type: "explore" }];
-  const j = await post(actions);
+  flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); commit(); }
 }
 
 // Diagram skips staging too: it asks the agent to add a figure block to the question.
 async function diagram(id) {
-  if (sendState(false).disabled || isDiagramming(id)) return;
+  if (sendState(false).disabled || isDiagramming(id) || flushing) return;
   const actions = [{ q: id, type: "figure" }];
-  const j = await post(actions);
+  flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); commit(); }
 }
 
@@ -1564,7 +1641,7 @@ function renderNav() {
       if (lv) el.title = LEVEL_NAMES[lv] + (q.levelReason ? " · " + q.levelReason : "");
       const word = lv === "careful" || lv === "yours" ? `<span class="sword lvc-${lv}${q.status === "answered" ? " done" : ""}">${LEVEL_NAMES[lv]}</span>` : "";
       const mark = s ? `<span class="mark staged">staged</span>`
-        : pendingActions(q.id).some((a) => a.type !== "explore" && a.type !== "figure") || queuedAsks(q.id).length ? `<span class="mark pending"><span class="spin"></span>sent</span>`
+        : pendingActions(q.id).some((a) => a.type !== "explore" && a.type !== "figure") || (queuedAsks(q.id).length && !locked()) ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
       const ip = impactOf(q);
       const imk = ip === "blocker" || ip === "high" ? `<span class="imk ${ip}" title="${IMPACT_NAMES[ip]}"></span>` : "";
@@ -1649,7 +1726,8 @@ function renderMain() {
   const exploreBtn = (q.options || []).length && !lk
     ? `<button id="explore" type="button"${exploring || gate.disabled ? " disabled" : ""}${gate.disabled && gate.why ? ` title="${esc(gate.why)}"` : ""}>${exploring ? `<span class="spin"></span> Exploring…` : q.explore ? "Explore again" : "Explore deeper"}</button>` : "";
   const diagramming = isDiagramming(q.id);
-  const diagramBtn = (q.options || []).length && !lk
+  // A figure is for options that differ structurally; never for a skim or a your-call question.
+  const diagramBtn = (q.options || []).length && !lk && levelOf(q) !== "skim" && levelOf(q) !== "yours"
     ? `<button id="diagram" type="button"${diagramming || gate.disabled ? " disabled" : ""} title="${esc(gate.disabled && gate.why ? gate.why : "Ask the agent for a figure of the options")}">${diagramming ? `<span class="spin"></span> Diagramming…` : blocks.some((b) => b.type === "figure") ? "Diagram again" : "Diagram"}</button>` : "";
   const picked = (q.status === "answered" && q.answer) || !!s.answer || !!pendAnswer;
   main.innerHTML = `<article class="card${lk ? " locked" : ""}${picked ? " picked" : ""}">
@@ -1778,7 +1856,8 @@ function renderAside() {
   // An agent message may carry blocks (up to 4) under its text.
   const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text mdx">${md(m.text)}</div>${m.who === "agent" ? blocksHtml(blockList(m.blocks, 4), { q }) + sourcesHtml(m.refs, 6) : ""}</div>`).join("")
     + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
-    + queuedAsks(q.id).map((a) => `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
+    + queuedAsks(q.id).map((a) => (lk ? `<div class="msg user queued unsent"><div class="who">you · not sent — the grill is finished</div><div class="text mdx">${md(a.text)}</div></div>`
+      : `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text mdx">${md(a.text)}</div></div>`)).join("")
     + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text mdx">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
   const rec = q.rec || {};
   let explore = "";
@@ -1830,7 +1909,11 @@ function renderFooter() {
     : `<span class="sent"><span class="spin"></span>Sent #${lp.seq} · waiting for the agent</span>`, queued].filter(Boolean).join(" · ");
   const loose = typedAnswers().map((id) => esc(id).toUpperCase());
   const note = loose.length ? ` <span class="warn" id="unstaged-note">${loose.length > 1 ? "Typed answers on " + loose.join(", ") + " are" : "Typed answer on " + loose[0] + " is"} not staged and will not be sent; press Stage text to include ${loose.length > 1 ? "them" : "it"}.</span>` : "";
-  list.innerHTML = locked() ? "This grill is finished." : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note;
+  const lost = local.lostAsks || [];
+  const lostNote = lost.length ? ` <span class="warn" id="lost-asks">${lost.length} queued discussion message${lost.length === 1 ? " was" : "s were"} not sent: ${[...new Set(lost)].map((id) => esc(id).toUpperCase()).join(", ")} ${new Set(lost).size === 1 ? "is" : "are"} gone. <a href="#" id="lost-asks-ok">Dismiss</a></span>` : "";
+  const unsent = locked() && local.asks.length ? ` ${local.asks.length} discussion message${local.asks.length === 1 ? " was" : "s were"} not sent.` : "";
+  list.innerHTML = (locked() ? "This grill is finished." + unsent : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note) + lostNote;
+  const lo = $("lost-asks-ok"); if (lo) lo.onclick = (e) => { e.preventDefault(); local.lostAsks = []; commit(); };
   const fa = $("finish-area");
   if (locked()) fa.innerHTML = "";
   else if (isFinishing()) fa.innerHTML = `<button id="finish" type="button" disabled><span class="spin"></span>Finishing…</button>`;

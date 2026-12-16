@@ -7,6 +7,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { watchCsp } from "./csp-watch.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -50,6 +51,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
 page.on("pageerror", (e) => errors.push(String(e)));
+const csp = await watchCsp(page);
 const results = [];
 const check = (name, ok, extra = "") => { results.push({ name, ok, extra }); if (!ok) console.log("FAIL", name, extra); };
 const evidence = process.env.GRILL_EVIDENCE_DIR;
@@ -765,6 +767,8 @@ try {
   // The server-gone step above produces ERR_CONNECTION_REFUSED fetch failures by design.
   const real = errors.filter((e) => !e.includes("ERR_CONNECTION_REFUSED"));
   check("no console errors (besides the deliberate server-gone fetches)", real.length === 0, real.join(" | "));
+  const violations = await csp();
+  check("no CSP violations", violations.length === 0, violations.join(" | "));
 } finally {
   await browser.close();
   await srv.stop();

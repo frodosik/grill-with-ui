@@ -249,3 +249,43 @@ test("renderFigure leaves the spec untouched, so the same object renders twice",
   assert.equal(JSON.stringify(spec), before);
   assert.equal(renderFigure(spec), svg);
 });
+
+// Regression (user report): a node fanning out to several rows of the next column drew one shared
+// vertical trunk, and an edge label sat on another edge's line. Every edge must have its own
+// segments, and a label pill must touch no edge but its own.
+test("flow: fan-out edges never share a segment and labels sit clear of other edges", () => {
+  for (const name of ["flow-fanout.json", "flow-support-chat.json"]) {
+    const svg = renderFigure(load(name), { palette: LIGHT_PALETTE });
+    const edges = [...svg.matchAll(/<path d="(M[^"]+)" fill="none" stroke="[^"]+" stroke-width="1\.4"/g)].map((m) => {
+      // Corner points: every M/L end and Q end point; control points (Q's first pair) are skipped.
+      const pts = []; const re = /([MLQ])([-\d.]+) ([-\d.]+)(?: ([-\d.]+) ([-\d.]+))?/g; let t;
+      while ((t = re.exec(m[1]))) pts.push(t[1] === "Q" ? [Number(t[4]), Number(t[5])] : [Number(t[2]), Number(t[3])]);
+      return pts.slice(1).map((p, k) => [pts[k], p]);
+    });
+    assert.equal(edges.length, load(name).edges.length, `${name}: one path per edge`);
+    const overlap = (a, b) => {
+      const v = (s) => Math.abs(s[0][0] - s[1][0]) < 0.5, h = (s) => Math.abs(s[0][1] - s[1][1]) < 0.5;
+      const span = (s, k) => [Math.min(s[0][k], s[1][k]), Math.max(s[0][k], s[1][k])];
+      const inter = (p, q) => Math.min(p[1], q[1]) - Math.max(p[0], q[0]);
+      if (v(a) && v(b) && Math.abs(a[0][0] - b[0][0]) < 3) return inter(span(a, 1), span(b, 1)) > 1;
+      if (h(a) && h(b) && Math.abs(a[0][1] - b[0][1]) < 3) return inter(span(a, 0), span(b, 0)) > 1;
+      return false;
+    };
+    for (let i = 0; i < edges.length; i++) for (let j = i + 1; j < edges.length; j++)
+      for (const a of edges[i]) for (const b of edges[j]) assert.ok(!overlap(a, b), `${name}: edges ${i} and ${j} share a segment ${JSON.stringify([a, b])}`);
+    // Label pills: <rect … rx … stroke=rule> drawn after the edges; each must touch only its own edge.
+    const pills = [...svg.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)" rx="[\d.]+" fill="[^"]+" stroke="#e6e0d4"\/>/g)]
+      .map((m) => [Number(m[1]), Number(m[2]), Number(m[1]) + Number(m[3]), Number(m[2]) + Number(m[4])]);
+    const labelled = load(name).edges.map((e, i) => (e.label ? i : -1)).filter((i) => i >= 0);
+    assert.equal(pills.length, labelled.length, `${name}: one pill per label`);
+    pills.forEach(([x1, y1, x2, y2], k) => {
+      edges.forEach((segs, i) => {
+        if (i === labelled[k]) return;
+        for (const [a, b] of segs) {
+          const hit = Math.max(a[0], b[0]) >= x1 && Math.min(a[0], b[0]) <= x2 && Math.max(a[1], b[1]) >= y1 && Math.min(a[1], b[1]) <= y2;
+          assert.ok(!hit, `${name}: the label of edge ${labelled[k]} lies on edge ${i}`);
+        }
+      });
+    });
+  }
+});

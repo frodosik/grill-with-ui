@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { chmodSync, closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect, createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -249,9 +249,9 @@ test("serve: /visual carries a sandbox CSP so it never runs with the grill's ori
   const s = await startServe(session); t.after(s.stop);
   const hit = await fetch(s.ready.url + "visual?v=1");
   assert.equal(hit.status, 200);
-  assert.equal(hit.headers.get("content-security-policy"), "sandbox allow-scripts");
+  assert.equal(hit.headers.get("content-security-policy"), "sandbox allow-scripts; frame-ancestors 'self'");
   const page = await fetch(s.ready.url);
-  assert.equal(page.headers.get("content-security-policy"), null, "the page itself is not sandboxed");
+  assert.doesNotMatch(page.headers.get("content-security-policy"), /sandbox/, "the page itself is not sandboxed");
 });
 
 test("serve: a request body over 1 MB is refused with 413 and nothing lands; a large real send still works", async (t) => {
@@ -1292,10 +1292,17 @@ test("patch: optional tldr, impact, breaks (question and option) and pack; old s
 
 // ---- rich grill: content blocks, figures, option detail (docs/rich-grill-design.md) ----
 const blocksGuide = readFileSync(join(here, "..", "blocks.md"), "utf8");
-// Every ```json example in blocks.md that is a single block ({"type": …}).
-const guideBlocks = () => [...blocksGuide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => { try { return JSON.parse(m[1]); } catch { return null; } })
-  .filter((b) => b && typeof b.type === "string");
-const workedExample = () => JSON.parse(blocksGuide.split("## 9. Worked example")[1].match(/```json\n([\s\S]*?)```/)[1]);
+const blocksExample = readFileSync(join(here, "..", "blocks-example.md"), "utf8");
+const parseOr = (t) => { try { return JSON.parse(t); } catch { return null; } };
+// Every single-block example in blocks.md: ```json fences that are one block ({"type": …}), plus the
+// backticked example in the last cell of each row of the block-types table (`| `name` | … | `{ "type": … }` |`).
+const guideBlocks = () => [
+  ...[...blocksGuide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => parseOr(m[1])),
+  ...[...blocksGuide.matchAll(/^\|\s*`\w+`\s*\|.*\|\s*`(\{\s*"type"[^`]*\})`\s*\|\s*$/gm)].map((m) => parseOr(m[1])),
+].filter((b) => isObjT(b) && typeof b.type === "string");
+const isObjT = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+// The worked example: the first ```json fence of blocks-example.md, one whole question.
+const workedExample = () => { const m = blocksExample.match(/```json\n([\s\S]*?)```/); assert.ok(m, "blocks-example.md has a ```json fence"); return JSON.parse(m[1]); };
 const withBlocks = (blocks, extra = {}) => ({ questions: [{ id: "q1", blocks, ...extra }] });
 const threeOpts = [{ k: "A", text: "Alpha" }, { k: "B", text: "Beta" }, { k: "C", text: "Gamma" }];
 
@@ -1306,9 +1313,10 @@ test("patch: every block example in blocks.md and the worked example pass valida
   for (const b of examples.filter((x) => x.file === undefined)) applied(session, withBlocks([b]));
   const ex = workedExample();
   applied(session, { questions: [{ ...ex, round: 1 }] });
-  const st = stateOf(session).questions.find((q) => q.id === "q3");
-  assert.equal(st.blocks.length, 5);
-  assert.equal(st.options[1].detail.startsWith("Retrieval scores"), true);
+  const st = stateOf(session).questions.find((q) => q.id === ex.id);
+  assert.ok(st.blocks.length >= 5, `the worked example shows a full card (${st.blocks.length} blocks)`);
+  assert.deepEqual(st.blocks, ex.blocks, "every block of the worked example is stored as given");
+  assert.ok(st.options.some((o) => typeof o.detail === "string" && o.detail.trim()), "an option carries detail");
 });
 
 test("patch: blocks on a question: types, fields, enums, tones and limits", () => {
@@ -1390,9 +1398,15 @@ test("patch: a file figure must match the name rule, exist in the session's figu
   symlinkSync(join(session, "state.json"), join(session, "figures", "link.svg"));
   refuse(fig("figures/link.svg"), /must be a regular file inside the session's figures\/ folder/);
   // A later patch that does not touch q1 is not failed by a file removed in the meantime.
+  // Nor is a patch that names q1 without giving blocks (finding 7): only the blocks a patch gives are checked.
   rmSync(join(session, "figures", "q3.svg"));
   applied(session, { note: "unrelated" });
-  refuse({ questions: [{ id: "q1", title: "touched" }] }, /does not exist/);
+  applied(session, { questions: [{ id: "q1", title: "touched" }] });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [{ type: "callout", tone: "tip", text: "more" }] }] });
+  refuse({ questions: [{ id: "q1", blocksAppend: [{ type: "figure", file: "figures/q3.svg" }] }] }, /\.blocks\[2\] \(figure\)\.file figures\/q3\.svg does not exist/);
+  refuse({ questions: [{ id: "q1", blocks: stateOf(session).questions[0].blocks }] }, /\.blocks\[0\] \(figure\)\.file figures\/q3\.svg does not exist/);
+  // A file figure on a thread message is checked when the message is appended, never after.
+  refuse({ questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [{ type: "figure", file: "figures/q3.svg" }] }] }] }, /thread\[0\]\.blocks\[0\] \(figure\)\.file figures\/q3\.svg does not exist/);
 });
 
 test("patch: agent thread messages carry up to 4 blocks; user messages carry none", () => {
@@ -1513,9 +1527,60 @@ function refProject() {
   symlinkSync(outside, join(project, "outdir"));
   symlinkSync(join(project, ".env"), join(project, "src", "notes.txt"));
   symlinkSync(join(project, "src", "long.ts"), join(project, "src", "alias.ts"));
+  // Finding 2: case and trailing-dot variants, more secret names, a symlinked folder into .git, a hard link.
+  for (const f of [".ENV", "Server.PEM", "prod.env", "a.p12", "b.pfx", "c.jks", "d.keystore", ".npmrc", ".netrc", ".git-credentials", ".pypirc",
+    "credentials.json", "terraform.tfstate", "terraform.tfstate.backup", "secrets.yaml", "id_ed25519"]) writeFileSync(join(project, f), "s\n");
+  mkdirSync(join(project, ".ssh")); writeFileSync(join(project, ".ssh", "config"), "s\n");
+  mkdirSync(join(project, ".aws")); writeFileSync(join(project, ".aws", "config"), "s\n");
+  mkdirSync(join(project, ".gnupg")); writeFileSync(join(project, ".gnupg", "pubring.kbx"), "s\n");
+  mkdirSync(join(project, "Secrets")); writeFileSync(join(project, "Secrets", "db.txt"), "s\n");
+  symlinkSync(join(project, ".git"), join(project, "src", "gitlink"));
+  writeFileSync(join(outside, "hard-secret.txt"), "hard\n");
+  linkSync(join(outside, "hard-secret.txt"), join(project, "src", "hard.txt"));
+  writeFileSync(join(project, "src", "unlisted.ts"), "not cited\n");
   const { session } = newSession(project, "Refs");
+  // /ref serves only paths the state cites (finding 1): cite every path the tests ask for, once as
+  // a code ref and the rest as [[path:line]] chips in different text fields.
+  const cited = REF_CASES.map(([qs]) => new URLSearchParams(qs).get("path")).filter((x) => x && !x.includes("..") && !x.startsWith("/") && x !== "src/unlisted.ts");
+  const chips = (list) => list.map((x) => `[[${x}:1]]`).join(" ");
+  const half = Math.ceil(cited.length / 2);
+  applied(session, { questions: [{ id: "q1", round: 1, title: "Refs", body: chips(cited.slice(0, half)), rec: { option: "A", why: "w" },
+    refs: [{ kind: "code", path: "src/long.ts", line: 1 }], options: [{ k: "A", text: "a", detail: chips(cited.slice(half, half + 5)) }],
+    blocks: [{ type: "callout", tone: "info", text: chips(cited.slice(half + 5, half + 10)) }],
+    thread: [{ who: "agent", text: chips(cited.slice(half + 10)), refs: [{ kind: "code", path: "src/crlf.txt", line: 1 }] }] }] });
   return { project, session };
 }
+// Every refusal GET /ref must make: query, status, error. A path is taken from the query itself.
+const REF_CASES = [
+  ["path=src/long.ts&line=1", 200, null], ["path=src/crlf.txt&line=1", 200, null], ["path=src/alias.ts&line=1", 200, null],
+  ["path=src/missing.ts&line=1", 404, /^not found/],
+  ["path=src&line=1", 404, /not a file/],
+  ["path=src/long.ts&line=301", 416, /line 301 is past the end of the file \(300 lines\)/],
+  ["path=src/long.ts", 400, /line must be/],
+  ["path=src/long.ts&line=0", 400, /line must be/],
+  ["path=src/long.ts&line=5&end=4", 400, /end must be/],
+  ["path=src/long.ts&line=5&end=206", 400, /end must be/],
+  ["path=../etc/passwd&line=1", 400, /path must be/],
+  ["path=%2Fetc%2Fpasswd&line=1", 400, /path must be/],
+  ["path=src/escape.txt&line=1", 403, /^outside the project$/],
+  ["path=outdir/secret.txt&line=1", 403, /^outside the project$/],
+  ["path=src/unlisted.ts&line=1", 403, /^not referenced$/],
+  ["path=.env&line=1", 403, /^denied/],
+  ["path=.env.local&line=1", 403, /^denied/],
+  ["path=src/notes.txt&line=1", 403, /^denied/],
+  ["path=server.pem&line=1", 403, /^denied/],
+  ["path=tls.key&line=1", 403, /^denied/],
+  ["path=id_rsa&line=1", 403, /^denied/],
+  ["path=id_rsa.pub&line=1", 403, /^denied/],
+  ["path=.git/config&line=1", 403, /^denied/],
+  ["path=node_modules/x/index.js&line=1", 403, /^denied/],
+  ...[".ENV", ".env.", "Server.PEM", "server.pem.", "prod.env", "a.p12", "b.pfx", "c.jks", "d.keystore", ".npmrc", ".netrc", ".git-credentials", ".pypirc",
+    "credentials.json", "terraform.tfstate", "terraform.tfstate.backup", "secrets.yaml", "id_ed25519", ".ssh/config", ".aws/config", ".gnupg/pubring.kbx",
+    "Secrets/db.txt", ".GIT/config", ".git./config", "NODE_MODULES/x/index.js", "src/gitlink/config"].map((f) => [`path=${f}&line=1`, 403, /^denied/]),
+  ["path=src/hard.txt&line=1", 403, /^denied: a hard-linked file/],
+  ["path=logo.png&line=1", 415, /^binary file$/],
+  ["path=big.txt&line=1", 413, /too large \(over 1 MB\)/],
+];
 
 test("GET /ref: a snippet of a project file, with default context, ranges, the 80-line cap and every security rule", async (t) => {
   const { project, session } = refProject();
@@ -1540,7 +1605,9 @@ test("GET /ref: a snippet of a project file, with default context, ranges, the 8
   r = await ref("path=src/alias.ts&line=3");
   assert.equal(r.status, 200, "a symlink that stays inside the project is fine");
 
-  const refused = [
+  const refused = REF_CASES.filter(([, status]) => status !== 200);
+  for (const [q] of REF_CASES.filter(([, status]) => status === 200)) assert.equal((await ref(q)).status, 200, q);
+  const refusedOld = [
     ["path=src/missing.ts&line=1", 404, /^not found/],
     ["path=src&line=1", 404, /not a file/],
     ["path=src/long.ts&line=301", 416, /line 301 is past the end of the file \(300 lines\)/],
@@ -1559,13 +1626,13 @@ test("GET /ref: a snippet of a project file, with default context, ranges, the 8
     ["path=tls.key&line=1", 403, /^denied/],
     ["path=id_rsa&line=1", 403, /^denied/],
     ["path=id_rsa.pub&line=1", 403, /^denied/],
-    [".git/config", 403, /^denied/],
+    ["path=.git/config&line=1", 403, /^denied/],
     ["path=node_modules/x/index.js&line=1", 403, /^denied/],
     ["path=logo.png&line=1", 415, /^binary file$/],
     ["path=big.txt&line=1", 413, /too large \(over 1 MB\)/],
   ];
-  for (const [qs, status, re] of refused) {
-    const q = qs.startsWith("path=") ? qs : `path=${qs}&line=1`;
+  assert.ok(refusedOld.every(([q]) => refused.some(([r]) => r === q)), "every earlier refusal is still in REF_CASES");
+  for (const [q, status, re] of refused) {
     const x = await ref(q);
     assert.equal(x.status, status, `${q}: ${JSON.stringify(x.body)}`);
     assert.match(x.body.error, re, q);
@@ -1648,4 +1715,142 @@ test("figure: exports a question's Nth figure block as a light-theme SVG, copies
   refuse(["--q", "q1", "--index", "3", "--out", join(outDir, "gone.svg")], /figure 3 of q1: no figure figures\/q1-states\.svg/);
   const usage = spawnSync(process.execPath, [SERVER, "nope"], { env, encoding: "utf8" }).stderr;
   assert.match(usage, /figure/, "the usage line names figure");
+});
+
+// ---- review fixes (security/correctness review of feat/rich-grill) ----
+test("patch: project, created (and key, id) are set by new and never changed by a patch", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const st = stateOf(session);
+  for (const body of [{ project: "/" }, { project: null }, { project: 1 }, { created: "2020-01-01T00:00:00.000Z" }, { created: null }, { key: "x" }, { id: "y" }]) {
+    const k = Object.keys(body)[0];
+    rejected(session, body, new RegExp(`${k} is set by \`new\` and cannot be changed by a patch`));
+  }
+  applied(session, { project: st.project, created: st.created, note: "same values pass" });
+  assert.equal(stateOf(session).project, st.project);
+});
+
+test("GET /ref: a tampered project root or an uncited path serves nothing", async (t) => {
+  const { project, session } = refProject();
+  const s = await startServe(session); t.after(s.stop);
+  const ref = async (q) => { const r = await fetch(s.ready.url + "ref?" + q); return { status: r.status, body: await r.json() }; };
+  // The attack from the review: point project at / and read /etc/passwd. patch refuses the first step.
+  rejected(session, { project: "/" }, /project is set by `new`/);
+  assert.deepEqual(await ref("path=etc/passwd&line=1"), { status: 403, body: { error: "not referenced" } });
+  // Even citing it does not help: project still names the real root, where etc/passwd does not exist.
+  applied(session, { questions: [{ id: "q1", refsAppend: [{ kind: "code", path: "etc/passwd", line: 1 }] }] });
+  assert.equal((await ref("path=etc/passwd&line=1")).status, 404);
+  // A path is allowed from the moment the state cites it, and no longer once it does not.
+  assert.equal((await ref("path=src/unlisted.ts&line=1")).status, 403);
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "see [[src/unlisted.ts:1]]" }] }] });
+  assert.equal((await ref("path=src/unlisted.ts&line=1")).status, 200);
+  assert.equal(stateOf(session).project, project);
+});
+
+test("patch: a compare figure in an old thread message never locks the option letters; a new one must name them", () => {
+  const panel = (option) => ({ option, title: `Panel ${option}`, nodes: [{ id: "a", label: "A" }] });
+  const cmp = (a, b) => ({ type: "figure", kind: "compare", panels: [panel(a), panel(b)] });
+  const session = seeded({ questions: [qn("q1", 1)] });
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "two shapes", blocks: [cmp("A", "B")] }] }] });
+  // Renaming the options used to fail forever: the thread is append-only.
+  applied(session, { questions: [{ id: "q1", options: [{ k: "C", text: "Gamma" }, { k: "D", text: "Delta" }], rec: { option: "C", why: "w", changed: "New framing." } }] });
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "user", text: "ok" }] }] });
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [cmp("A", "C")] }] }] }, /q1\.thread\[2\]\.blocks\[0\] \(figure\)\.panels\[0\]\.option "A" is not an option of this question \(options: C, D\)/);
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [cmp("C", "D")] }] }] });
+  // On the question itself blocks stay checked against the current letters.
+  rejected(session, withBlocks([cmp("A", "B")]), /q1\.blocks\[0\] \(figure\)\.panels\[0\]\.option "A"/);
+});
+
+test("patch: blocksAppend and refsAppend append (validated, same limits), are never stored, and do not combine with blocks/refs", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const c = (text) => ({ type: "callout", tone: "info", text });
+  const code = (line) => ({ kind: "code", path: "src/a.ts", line });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [c("one")], refsAppend: [code(1)] }] });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [c("two"), c("three")], refsAppend: [code(2)] }] });
+  let q = stateOf(session).questions[0];
+  assert.deepEqual(q.blocks.map((b) => b.text), ["one", "two", "three"]);
+  assert.deepEqual(q.refs.map((r) => r.line), [1, 2]);
+  assert.ok(!("blocksAppend" in q) && !("refsAppend" in q), "the append keys are never stored");
+  applied(session, { questions: [{ id: "q9", round: 1, title: "New", rec: { text: "t", why: "w" }, blocksAppend: [c("first")] }] });
+  assert.deepEqual(stateOf(session).questions[1].blocks.map((b) => b.text), ["first"], "a new question starts from nothing");
+  rejected(session, { questions: [{ id: "q1", blocks: [c("x")], blocksAppend: [c("y")] }] }, /q1: give blocks \(replace\) or blocksAppend \(append\), not both/);
+  rejected(session, { questions: [{ id: "q1", refs: [code(1)], refsAppend: [code(2)] }] }, /q1: give refs \(replace\) or refsAppend \(append\), not both/);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: c("x") }] }, /q1\.blocksAppend must be an array/);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: Array(10).fill(c("x")) }] }, /q1\.blocks has 13 blocks; at most 12/);
+  rejected(session, { questions: [{ id: "q1", refsAppend: Array(11).fill(code(3)) }] }, /q1\.refs has 13 refs; at most 12/);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: [{ type: "video" }] }] }, /q1\.blocks\[3\]\.type "video" is not a block type/);
+  q = stateOf(session).questions[0];
+  assert.equal(q.blocks.length, 3);
+});
+
+test("patch: a rec move must not reuse the previous rec.changed", () => {
+  const session = seeded({ questions: [qn("q1", 1, { options: threeOpts })] });
+  applied(session, { questions: [{ id: "q1", rec: { option: "B", why: "w", changed: "Q2 picked Postgres." } }] });
+  rejected(session, { questions: [{ id: "q1", rec: { option: "C", why: "w", changed: " Q2 picked Postgres. " } }] }, /q1\.rec\.changed repeats the reason of the previous change; say why the recommendation moves now \(B → C\)/);
+  applied(session, { questions: [{ id: "q1", rec: { option: "B", why: "reworded", changed: "Q2 picked Postgres." } }] });
+  applied(session, { questions: [{ id: "q1", rec: { option: "C", why: "w", changed: "Cost matters more." } }] });
+});
+
+test("summary: one header line and one compact line per question, never the full state", () => {
+  const long = "x".repeat(300);
+  const session = seeded({ pack: "software-product", agent: { status: "waiting", since: T0, handled: 4 }, visual: { kind: "diagram", version: 3, stale: true },
+    questions: [
+      qn("q1", 1, { status: "answered", answer: { kind: "option", option: "B" }, impact: "high", level: "careful", levelReason: "r", tldr: long, body: "SECRET BODY" }),
+      qn("q2", 1, { status: "answered", answer: { kind: "accept" } }),
+      qn("q3", 2, { multi: true, rec: { options: ["A", "B"], why: "w" }, answer: { kind: "text", text: "Neither: use a queue\nand retry" }, status: "answered" }),
+      qn("q4", 2, { options: [], rec: { text: "Use UTC everywhere", why: "w" } }),
+      qn("q5", 2, { status: "deferred" }),
+    ] });
+  const out = run(["summary", "--session", session]).split("\n");
+  assert.equal(out.length, 6);
+  assert.equal(out[0], "topic: Patch topic · pack: software-product · handled: 4 · visual: v3 stale · 5 questions: 1 open, 3 answered, 1 deferred, 0 reopened");
+  assert.equal(out[1], `q1 r1 answered high careful · Title q1 · ans=B · rec=A · tldr=${"x".repeat(119)}…`);
+  assert.equal(out[2], "q2 r1 answered - - · Title q2 · ans=A · rec=A · tldr=-");
+  assert.equal(out[3], 'q3 r2 answered - - · Title q3 · ans="Neither: use a queue and retry" · rec=A+B · tldr=-');
+  assert.equal(out[4], 'q4 r2 open - - · Title q4 · ans=- · rec="Use UTC everywhere" · tldr=-');
+  assert.equal(out[5], "q5 r2 deferred - - · Title q5 · ans=- · rec=A · tldr=-");
+  assert.ok(!out.join("\n").includes("SECRET BODY") && !out.join("\n").includes("Alpha is simpler"), "no bodies, whys or options");
+  const none = seeded({ questions: [] });
+  assert.equal(run(["summary", "--session", none]), "topic: Patch topic · pack: - · handled: 0 · visual: - · 0 questions: 0 open, 0 answered, 0 deferred, 0 reopened");
+  assert.match(spawnSync(process.execPath, [SERVER, "nope"], { env, encoding: "utf8" }).stderr, /summary/, "the usage line names summary");
+  assert.match(readFileSync(SERVER, "utf8").split("import ")[0], /summary +--session DIR/, "the help header documents summary");
+});
+
+test("GET /: a CSP allowing only the page's one inline script by hash, and no framing; /visual may be framed by the page", async (t) => {
+  const { session } = newSession(tmp("grill-csp-"));
+  writeFileSync(join(session, "visual.html"), "<p>v</p>");
+  const s = await startServe(session); t.after(s.stop);
+  const r = await fetch(s.ready.url);
+  const html = await r.text();
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  const { createHash } = await import("node:crypto");
+  const hash = createHash("sha256").update(scripts[0][1], "utf8").digest("base64");
+  assert.equal(r.headers.get("content-security-policy"),
+    `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+  assert.equal(r.headers.get("x-frame-options"), "DENY");
+  assert.doesNotMatch(html, /\son[a-z]+="/, "no inline event handlers (the CSP would block them)");
+  const v = await fetch(s.ready.url + "visual");
+  assert.equal(v.headers.get("content-security-policy"), "sandbox allow-scripts; frame-ancestors 'self'");
+  assert.equal(v.headers.get("x-frame-options"), null);
+});
+
+test("GET /state: an ETag, If-None-Match answers 304 with no body until the state changes", async (t) => {
+  const { session } = newSession(tmp("grill-etag-"));
+  const s = await startServe(session); t.after(s.stop);
+  const a = await fetch(s.ready.url + "state");
+  const tag = a.headers.get("etag");
+  assert.equal(a.status, 200); assert.match(tag, /^"[\w-]+"$/);
+  const body = await a.text();
+  const b = await fetch(s.ready.url + "state", { headers: { "if-none-match": tag } });
+  assert.equal(b.status, 304); assert.equal(await b.text(), ""); assert.equal(b.headers.get("etag"), tag);
+  assert.equal((await fetch(s.ready.url + "state", { headers: { "if-none-match": '"other"' } })).status, 200);
+  applied(session, { note: "changed" });
+  const c = await fetch(s.ready.url + "state", { headers: { "if-none-match": tag } });
+  assert.equal(c.status, 200);
+  assert.notEqual(c.headers.get("etag"), tag);
+  assert.notEqual(await c.text(), body);
+  // A file caught mid-write keeps the last good state and its tag.
+  writeFileSync(join(session, "state.json"), "{ half");
+  const d = await fetch(s.ready.url + "state", { headers: { "if-none-match": c.headers.get("etag") } });
+  assert.equal(d.status, 304);
 });

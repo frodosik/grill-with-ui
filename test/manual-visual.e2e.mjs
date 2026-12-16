@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { watchCsp } from "./csp-watch.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
 const evidence = process.env.GRILL_EVIDENCE_DIR;
@@ -40,6 +41,7 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  const csp = await watchCsp(page);
   await page.goto(url);
   await page.locator(".opt.rec").waitFor();
   await page.frameLocator("#visual-frame").locator("#content").waitFor({ state: "attached" });
@@ -132,6 +134,7 @@ fetch("/send", { method: "POST", body: JSON.stringify({ actions: [{ type: "visua
   assert.equal(readFileSync(join(session, "events.jsonl"), "utf8").trim().split("\n").length, 2, "neither copy of the visual landed a send");
 
   assert.deepEqual(errors, []);
+  assert.deepEqual(await csp(), [], "no CSP violations: the page's own script runs, /visual may be framed by it");
   console.log("manual visual e2e: passed (acknowledgement, next-round input, preserved iframe, stale status, explicit regeneration, reload, sandboxed visual)");
 } finally {
   await browser?.close();

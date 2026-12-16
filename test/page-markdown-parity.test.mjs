@@ -71,7 +71,7 @@ const cases = [
   "[x](mailto:a@example.com)",
   "[docs](http://example.com)",
   "[docs](https://example.com/a?b=1)",
-  "\0LINK7\0 and \0CODE3\0",
+  "\0LINK7\0 and \0CODE3\0", "`a` \0CODE0\0", "[x](https://e.com) \0LINK0\0", "[[a.ts:1]] \0REF0\0\n\n- x",
   "`[x](https://example.com)`",
   "[guide](https://example.com/_docs_/x)",
   "[**bold** guide](https://example.com)",

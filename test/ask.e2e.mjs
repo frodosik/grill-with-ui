@@ -4,10 +4,11 @@
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/ask.e2e.mjs
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { watchCsp } from "./csp-watch.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
 const server = join(dirname(fileURLToPath(import.meta.url)), "..", "server.mjs");
@@ -32,9 +33,10 @@ const ready = await new Promise((resolve, reject) => {
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+const csp = await watchCsp(page);
 // The page polls /state once a second and tries to flush queued asks after each poll. Waiting for
 // n polls that start after this call is the deterministic "the page had its chances" (no sleeps).
-let polls = 0; page.on("response", (r) => { if (new URL(r.url()).pathname === "/state") polls++; });
+let polls = 0, notModified = 0; page.on("response", (r) => { if (new URL(r.url()).pathname === "/state") { polls++; if (r.status() === 304) notModified++; } });
 const pollsPass = async (n = 2) => { const from = polls; await until(() => polls >= from + n, `${n} polls`, 10000); };
 const until = async (fn, what, ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error("timed out: " + what); await new Promise((r) => setTimeout(r, 100)); } };
 let passed = 0; const ok = (cond, name) => { assert.ok(cond, name); passed++; };
@@ -91,7 +93,41 @@ try {
   await until(async () => (await page.locator("aside .msg.queued").count()) === 0 && !(await page.locator("#staged-list").textContent()).includes("queued"), "the page's queue is empty");
   await pollsPass(2); // a duplicate flush would have happened by now
   ok(mine().length === 1, "a queued message is sent exactly once");
+
+  // An unchanged state costs a 304: the page sends If-None-Match with the last ETag.
+  const nm = notModified; await pollsPass(2);
+  ok(notModified >= nm + 2, "unchanged polls are answered 304");
+
+  // A queued message whose question disappears is reported in the footer, not dropped silently.
+  patch({ agent: { status: "working" } });
+  await until(async () => (await page.locator("#agent-status").textContent()).includes("Agent working"), "the page sees the agent working");
+  await page.locator('.item[data-q="q2"]').click();
+  await page.locator("#thread-in").fill("Lost message");
+  await page.locator("#stage-thread").click();
+  ok(await page.locator("aside .msg.queued").count() === 1, "queued on q2");
+  const st = JSON.parse(readFileSync(join(session, "state.json"), "utf8"));
+  st.questions = st.questions.filter((q) => q.id !== "q2");
+  writeFileSync(join(session, "state.json"), JSON.stringify(st));
+  await page.locator("#lost-asks").waitFor();
+  ok(/^1 queued discussion message was not sent: Q2 is gone\./.test(await page.locator("#lost-asks").textContent()), "footer: " + await page.locator("#lost-asks").textContent());
+  ok(!(await page.locator("#staged-list").textContent()).includes("queued ·"), "it no longer counts as queued");
+  await page.locator("#lost-asks-ok").click();
+  ok(await page.locator("#lost-asks").count() === 0, "the notice can be dismissed");
+
+  // Queued when the grill finishes: shown as not sent, without a spinner.
+  await page.locator('.item[data-q="q1"]').click();
+  await page.locator("#thread-in").fill("Too late");
+  await page.locator("#stage-thread").click();
+  await page.locator("aside .msg.queued").waitFor();
+  patch({ finished: { doc: "docs/x.md" } });
+  await page.locator("aside .msg.unsent").waitFor();
+  ok((await page.locator("aside .msg.unsent .who").textContent()) === "you · not sent — the grill is finished", "a queued message on a finished grill reads not sent");
+  ok(await page.locator("aside .msg.unsent .spin").count() === 0 && await page.locator('.item[data-q="q1"] .mark.pending').count() === 0, "no spinner, in the thread or the nav");
+  ok((await page.locator("#staged-list").textContent()).includes("1 discussion message was not sent"), "the footer says so too");
+  ok(sends().every((e) => e.actions.every((a) => a.text !== "Too late" && a.text !== "Lost message")), "neither message ever went out");
   ok(errors.length === 0, "no page errors: " + errors.join("; "));
+  const violations = await csp();
+  ok(violations.length === 0, "no CSP violations: " + violations.join("; "));
   console.log(`ask e2e: ${passed} checks passed`);
 } finally {
   await browser.close();

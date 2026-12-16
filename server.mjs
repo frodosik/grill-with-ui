@@ -25,7 +25,11 @@
 //                                                   write the question's Nth figure block (1-based, default the
 //                                                   first) to P.svg as a standalone light-theme SVG; a file
 //                                                   figure (figures/<name>.svg) is copied as is
+//   summary  --session DIR                          print a header line (topic, pack, handled, visual, counts) and
+//                                                   one compact line per question; never the full state
 //
+// Patches may also give, on a question, "blocksAppend": [...] and "refsAppend": [...] to append to its
+// blocks / refs (same validation and limits; not combinable with blocks / refs in one patch).
 // Session and global file inventory: README.md (Files).
 import http from "node:http";
 import crypto from "node:crypto";
@@ -284,7 +288,24 @@ function cmdServe(o) {
   const selfListening = stdoutIsRead();
   const page = path.join(HERE, "page.html");
   let seq = lastSeq(events);
-  let lastGoodState = null;
+  let lastGoodState = null, stateTag = null, stateSeen = null;
+  const stateStamp = () => { try { const s = fs.statSync(stateFile); return `${s.mtimeMs}:${s.size}:${s.ino}`; } catch { return null; } };
+  // The allowlist GET /ref checks, rebuilt only when state.json changes.
+  let refCache = { stamp: undefined, state: null, referenced: new Set() };
+  const refState = () => {
+    const cur = stateStamp();
+    if (cur === null || cur !== refCache.stamp) { const st = readState(session); refCache = { stamp: st ? cur : undefined, state: st, referenced: referencedPaths(st) }; }
+    return refCache;
+  };
+  // The page's CSP allows its one inline script by hash, computed at startup (and again if
+  // page.html changes under a running server, as in development).
+  let cspCache = { stamp: null, csp: "" };
+  const pageCsp = () => {
+    let stamp = null; try { const s = fs.statSync(page); stamp = `${s.mtimeMs}:${s.size}`; } catch { /* read below fails loudly */ }
+    if (stamp === null || stamp !== cspCache.stamp) cspCache = { stamp, csp: cspFor(fs.readFileSync(page, "utf8")) };
+    return cspCache.csp;
+  };
+  pageCsp();
   let selfHosts = [];
   let selfOrigins = [];
 
@@ -347,14 +368,19 @@ function cmdServe(o) {
     }
     if (req.method === "GET" && pathname === "/") {
       const html = fs.readFileSync(page, "utf8").replace("__GRILL_THEME__", readTheme());
-      return send(res, 200, html, "text/html; charset=utf-8");
+      return send(res, 200, html, "text/html; charset=utf-8", { "content-security-policy": pageCsp(), "x-frame-options": "DENY" });
     }
     if (req.method === "GET" && pathname === "/state") {
       // `patch` swaps state.json in atomically, but a hand-written file can be caught mid-write:
-      // then serve the last parse that worked.
-      try { const raw = fs.readFileSync(stateFile, "utf8"); JSON.parse(raw); lastGoodState = raw; } catch { /* keep lastGoodState */ }
+      // then serve the last parse that worked. The page polls every second, so an unchanged file
+      // (same mtime and size) is neither re-read nor re-sent: its ETag answers If-None-Match with 304.
+      const cur = stateStamp();
+      if (cur === null || cur !== stateSeen) {
+        try { const raw = fs.readFileSync(stateFile, "utf8"); JSON.parse(raw); if (raw !== lastGoodState) { lastGoodState = raw; stateTag = `"${crypto.createHash("sha1").update(raw).digest("base64url")}"`; } stateSeen = cur; } catch { /* keep lastGoodState */ }
+      }
       if (lastGoodState === null) return json(res, 404, { error: "no state" });
-      return send(res, 200, lastGoodState, "application/json");
+      if (req.headers["if-none-match"] === stateTag) { res.writeHead(304, { etag: stateTag, "cache-control": "no-store" }); return res.end(); }
+      return send(res, 200, lastGoodState, "application/json", { etag: stateTag });
     }
     if (req.method === "GET" && pathname === "/listener") return json(res, 200, listenerOf(session, selfListening));
     if (req.method === "GET" && pathname === "/events") return send(res, 200, fs.existsSync(events) ? fs.readFileSync(events) : "", "application/x-ndjson");
@@ -363,8 +389,9 @@ function cmdServe(o) {
       if (!fs.existsSync(visual)) return json(res, 404, { error: "no visual" });
       // The iframe's sandbox attribute only applies inside the page; this header sandboxes the
       // visual wherever it is opened (a new tab, a bookmark), so its scripts never get this
-      // server's origin and with it /state, /events or a same-origin /send.
-      return send(res, 200, fs.readFileSync(visual), "text/html; charset=utf-8", { "content-security-policy": "sandbox allow-scripts" });
+      // server's origin and with it /state, /events or a same-origin /send. frame-ancestors lets
+      // the page (which forbids framing of itself) still frame it.
+      return send(res, 200, fs.readFileSync(visual), "text/html; charset=utf-8", { "content-security-policy": "sandbox allow-scripts; frame-ancestors 'self'" });
     }
     if (req.method === "GET" && pathname === "/figure") {
       // An agent-written SVG, shown by the page only through <img>; the CSP keeps any script in it
@@ -374,8 +401,11 @@ function cmdServe(o) {
       return send(res, 200, fs.readFileSync(r.file), "image/svg+xml", { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", "x-content-type-options": "nosniff" });
     }
     if (req.method === "GET" && pathname === "/ref") {
-      const st = readState(session);
-      const r = refSnippet(st && typeof st.project === "string" ? st.project : "", u.searchParams);
+      // No token on loopback, like every other path: any local process could ask. That is
+      // acceptable because /ref serves only paths the current state cites (referencedPaths), under
+      // a project root that `patch` cannot change, past the deny rules, and never a hard link.
+      const { state: st, referenced } = refState();
+      const r = refSnippet(st && typeof st.project === "string" ? st.project : "", u.searchParams, referenced);
       return json(res, r.status, r.body);
     }
     if (req.method === "POST" && pathname === "/send") {
@@ -437,6 +467,18 @@ function cmdServe(o) {
   process.on("SIGINT", bye); process.on("SIGTERM", bye); process.on("SIGHUP", bye);
 }
 
+// ---- GET /: the page's Content-Security-Policy ----
+// page.html carries exactly one inline <script>; only that script (by its sha256) may run. No
+// inline handlers, no eval, no other origin: agent-written markdown that slipped past the escaper
+// still could not run code. Styles stay inline; images are this server's /figure or data: URLs;
+// the only frame is /visual (which sends its own sandbox CSP).
+function cspFor(html) {
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  if (scripts.length !== 1) throw new Error(`page.html must carry exactly one inline <script> (found ${scripts.length})`);
+  const hash = crypto.createHash("sha256").update(scripts[0][1], "utf8").digest("base64");
+  return `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+}
+
 // ---- GET /figure and GET /ref: files the page shows, each behind its own containment rules ----
 const FIG_FILE = /^figures\/[a-z0-9-]+\.svg$/;
 // A figure file is a regular file directly in the session's figures/ folder (realpath, so a
@@ -453,18 +495,46 @@ function figureFile(session, f) {
 // A code ref's snippet. The path is relative to the session's project root and resolved with
 // realpath, so neither ".." nor a symlink reaches outside it; secrets, .git and node_modules are
 // refused by name both as asked and as resolved (a symlink named notes.txt pointing at .env).
-const REF_DENY = [/(^|\/)\.git(\/|$)/, /(^|\/)node_modules(\/|$)/, /(^|\/)\.env[^/]*$/, /\.pem$/i, /\.key$/i, /(^|\/)id_rsa[^/]*$/];
+// Names compare case-insensitively (macOS and Windows file systems ignore case) and each segment
+// loses its trailing dots and spaces first (Windows drops them: ".env." opens ".env"). Every
+// segment is checked, so a folder named secrets/ or .ssh/ hides everything under it.
+const REF_DENY_DIRS = new Set([".git", "node_modules", ".ssh", ".aws", ".gnupg"]);
+const REF_DENY_NAMES = new Set([".npmrc", ".netrc", ".git-credentials", ".pypirc"]);
+const REF_DENY_EXT = /\.(pem|key|p12|pfx|jks|keystore|env)$/;
+const REF_DENY_PREFIX = /^(\.env|id_|credentials|secrets)/;
+const refDenied = (p) => p.split("/").some((raw) => {
+  const s = raw.toLowerCase().replace(/[. ]+$/, "");
+  return REF_DENY_DIRS.has(s) || REF_DENY_NAMES.has(s) || REF_DENY_EXT.test(s) || REF_DENY_PREFIX.test(s) || s.includes(".tfstate");
+});
 const REF_MAX_BYTES = 1024 * 1024;
 const REF_MAX_LINES = 80;
 const REF_CONTEXT = 6; // lines around `line` when the ref has no end
-function refSnippet(project, q) {
+// The paths the state cites: code refs (on a question or an agent thread message, anywhere an
+// object says kind "code") and [[path:line]] chips in any text of a question. GET /ref serves only
+// these, so a stale or tampered project root still exposes nothing the agent did not show.
+const CHIP = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
+function referencedPaths(state) {
+  const out = new Set();
+  const walk = (v, depth) => {
+    if (depth > 12) return;
+    if (typeof v === "string") { if (v.includes("[[")) for (const m of v.matchAll(CHIP)) if (refPathOk(m[1])) out.add(m[1]); return; }
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    if (!isObj(v)) return;
+    if (v.kind === "code" && typeof v.path === "string" && refPathOk(v.path)) out.add(v.path);
+    for (const x of Object.values(v)) walk(x, depth + 1);
+  };
+  if (isObj(state) && Array.isArray(state.questions)) walk(state.questions, 0);
+  return out;
+}
+function refSnippet(project, q, referenced) {
   const fail = (status, error) => ({ status, body: { error } });
   const rel = q.get("path") || "", line = Number(q.get("line")), endArg = q.get("end");
   if (!refPathOk(rel)) return fail(400, "path must be a file path relative to the project root");
   if (!Number.isInteger(line) || line < 1) return fail(400, "line must be a whole number ≥ 1");
   const end = endArg === null || endArg === "" ? null : Number(endArg);
   if (end !== null && !(Number.isInteger(end) && end >= line && end - line <= REF_LIMITS.span)) return fail(400, `end must be a whole number from line to line + ${REF_LIMITS.span}`);
-  const denied = (p) => REF_DENY.some((re) => re.test(p));
+  if (!referenced.has(rel)) return fail(403, "not referenced");
+  const denied = refDenied;
   const DENIED = "denied: secrets, .git and node_modules are never shown";
   if (denied(rel)) return fail(403, DENIED);
   if (!project) return fail(404, "not found: state.json names no project root");
@@ -476,6 +546,8 @@ function refSnippet(project, q) {
   if (denied(inside.split(path.sep).join("/"))) return fail(403, DENIED);
   const stat = fs.statSync(real);
   if (!stat.isFile()) return fail(404, "not found: not a file");
+  // A hard link has no realpath of its own to check: the same bytes may be a secret elsewhere.
+  if (stat.nlink > 1) return fail(403, "denied: a hard-linked file is never shown");
   if (stat.size > REF_MAX_BYTES) return fail(413, "file too large (over 1 MB)");
   const buf = fs.readFileSync(real);
   if (buf.subarray(0, 8192).includes(0)) return fail(415, "binary file");
@@ -683,21 +755,53 @@ function trackRec(prev, q, p, now) {
   if (!("rec" in p) || !recShapeOk(prev.rec) || !recShapeOk(q.rec) || recSig(prev.rec) === recSig(q.rec)) return q;
   const why = q.rec.changed;
   if (typeof why !== "string" || !why.trim()) bad(`${q.id}.rec changes the recommendation (${recLabel(prev.rec)} → ${recLabel(q.rec)}), so it needs rec.changed: one line on why it changed`);
+  // rec.changed stays on the rec, so a move that repeats it would explain this change with the last one's reason.
+  if (typeof prev.rec.changed === "string" && prev.rec.changed.trim() === why.trim()) bad(`${q.id}.rec.changed repeats the reason of the previous change; say why the recommendation moves now (${recLabel(prev.rec)} → ${recLabel(q.rec)})`);
   const was = {};
   for (const k of ["option", "options", "text", "why"]) if (prev.rec[k] !== undefined) was[k] = prev.rec[k];
   was.at = now; was.replacedBecause = why.trim();
   if (prev.recHistory !== undefined && !Array.isArray(prev.recHistory)) bad(`${q.id}.recHistory in state.json is not an array`);
   return { ...q, recHistory: [...(prev.recHistory || []), was].slice(-REC_HISTORY_MAX) };
 }
-function patchQuestions(current, list, now) {
+// blocksAppend / refsAppend: append to a question's blocks / refs instead of replacing them, so a
+// figure added later does not mean resending every block. They are folded into blocks / refs here
+// and never stored; giving both forms of one list in a patch is an error.
+const APPEND_FORMS = [["blocksAppend", "blocks"], ["refsAppend", "refs"]];
+function foldAppends(prev, p) {
+  let out = p;
+  for (const [ak, k] of APPEND_FORMS) {
+    if (!Object.hasOwn(p, ak)) continue;
+    if (Object.hasOwn(p, k)) bad(`${p.id}: give ${k} (replace) or ${ak} (append), not both`);
+    if (!Array.isArray(p[ak])) bad(`${p.id}.${ak} must be an array of the new ${k} to append`);
+    if (prev && prev[k] !== undefined && !Array.isArray(prev[k])) bad(`${p.id}.${k} in state.json is not an array`);
+    const { [ak]: added, ...rest } = out;
+    out = { ...rest, [k]: [...((prev && prev[k]) || []), ...added] };
+  }
+  return out;
+}
+// fresh (optional Map, filled here): per question id, which of its blocks and thread messages this
+// patch gave — { blocks: first new block index (Infinity: none), thread: first new message index }.
+// Checks that depend on things outside the block (figure files on disk, a thread figure's option
+// letters) run only on those, so a later patch never fails on content it did not send.
+function patchQuestions(current, list, now, fresh) {
   if (!Array.isArray(list)) bad("questions in a patch must be an array of entries, each with an id");
   if (!Array.isArray(current)) bad("questions in state.json is not an array");
   const qs = current.slice();
-  for (const p of list) {
-    if (!isObj(p) || typeof p.id !== "string" || !p.id) bad("every question entry in a patch needs a string id");
-    if (Object.hasOwn(p, "recHistory")) bad(`${p.id}.recHistory is kept by the server; change rec (with rec.changed) and it records the old one`);
-    const i = qs.findIndex((q) => isObj(q) && q.id === p.id);
-    if (i >= 0) { qs[i] = trackRec(qs[i], mergeOne(qs[i], p, p.id, THREAD), p, now); continue; }
+  for (const raw of list) {
+    if (!isObj(raw) || typeof raw.id !== "string" || !raw.id) bad("every question entry in a patch needs a string id");
+    if (Object.hasOwn(raw, "recHistory")) bad(`${raw.id}.recHistory is kept by the server; change rec (with rec.changed) and it records the old one`);
+    const i = qs.findIndex((q) => isObj(q) && q.id === raw.id);
+    const prev = i >= 0 ? qs[i] : null;
+    const p = foldAppends(prev, raw);
+    const len = (k) => (prev && Array.isArray(prev[k]) ? prev[k].length : 0);
+    const mark = () => {
+      if (!fresh) return;
+      const was = fresh.get(p.id) || { blocks: Infinity, thread: Infinity };
+      const blocks = !prev ? 0 : Object.hasOwn(raw, "blocks") ? 0 : Object.hasOwn(raw, "blocksAppend") ? len("blocks") : Infinity;
+      const thread = !prev ? 0 : Object.hasOwn(raw, "thread") ? len("thread") : Infinity;
+      fresh.set(p.id, { blocks: Math.min(was.blocks, blocks), thread: Math.min(was.thread, thread) });
+    };
+    if (prev) { qs[i] = trackRec(prev, mergeOne(prev, p, p.id, THREAD), p, now); mark(); continue; }
     if (p.title == null) {
       const ids = qs.map((q) => q && q.id).join(", ") || "none yet";
       bad(`no question ${JSON.stringify(p.id)} in state.json (ids: ${ids}); a new question needs round, title, and rec`);
@@ -707,6 +811,7 @@ function patchQuestions(current, list, now) {
     const q = mergeOne({}, p, p.id, THREAD);
     for (const [k, d] of Object.entries(newQuestionDefaults())) if (!(k in q)) q[k] = d;
     qs.push(q);
+    mark();
   }
   return qs;
 }
@@ -721,14 +826,21 @@ function patchTerms(current, list) {
   }
   return ts;
 }
-function applyPatch(state, p, now) {
+// Set once by `new` and never by a patch: project is the root GET /ref reads files under, and
+// created (with project) keys the page's local storage. key and id are refused too, should a
+// state.json ever carry them.
+const IMMUTABLE = ["project", "created", "key", "id"];
+function applyPatch(state, p, now, fresh) {
   if (!isObj(p)) bad("the patch must be a JSON object shaped like state.json");
+  for (const k of IMMUTABLE) {
+    if (Object.hasOwn(p, k) && JSON.stringify(p[k]) !== JSON.stringify(state[k])) bad(`${k} is set by \`new\` and cannot be changed by a patch`);
+  }
   const out = { ...state };
   for (const [k, v] of fieldsOf(stampTimes(p, state, now), "the patch")) {
     if (v === null) delete out[k];
     else if (k === "agent") out.agent = mergeOne(out.agent, v, "agent");
     else if (k === "visual") out.visual = mergeOne(out.visual, v, "visual", VISUAL_APPENDS);
-    else if (k === "questions") out.questions = patchQuestions(out.questions, v, now);
+    else if (k === "questions") out.questions = patchQuestions(out.questions, v, now, fresh);
     else if (k === "terms") out.terms = patchTerms(out.terms, v);
     else out[k] = clean(v);
   }
@@ -764,7 +876,8 @@ const BLOCK_FIELDS = {
 const BLOCK_TYPES = Object.keys(BLOCK_FIELDS);
 const HTTP_URL = /^https?:\/\/[^\s"'<>]+$/;
 const FIGURE_FILE_MAX = 200 * 1024;
-// ctx: { options: the question's option letters, session: the session folder, files: check figure files }.
+// ctx: { options: the question's option letters (null: skip the compare-panel letter check),
+// session: the session folder, filesFrom: check figure files on disk for blocks from this index on }.
 function validateBlocks(list, where, max, ctx) {
   const need = (ok, msg) => { if (!ok) bad(msg); };
   need(Array.isArray(list), `${where} must be an array of blocks`);
@@ -791,7 +904,7 @@ function validateBlocks(list, where, max, ctx) {
       if (spec.kind === "compare" && ctx.options) for (const [j, p] of spec.panels.entries()) {
         need(ctx.options.includes(p.option), `${w}.panels[${j}].option ${JSON.stringify(p.option)} is not an option of this question (options: ${ctx.options.join(", ") || "none"})`);
       }
-      if (spec.file !== undefined && ctx.files) {
+      if (spec.file !== undefined && ctx.session && i >= (ctx.filesFrom ?? Infinity)) {
         const root = path.join(ctx.session, "figures");
         let real = null, size = 0;
         try { real = fs.realpathSync(path.join(ctx.session, spec.file)); size = fs.statSync(real).size; } catch {}
@@ -901,8 +1014,11 @@ function validateRefs(list, where, max) {
     if ("end" in r) need(Number.isInteger(r.end) && r.end >= r.line && r.end - r.line <= REF_LIMITS.span, `${w}.end must be a whole number from line (${r.line}) to line + ${REF_LIMITS.span}`);
   });
 }
-// ctx.session and ctx.touched (question ids the patch gives): figure files are checked on disk only
-// for those, so a later unrelated patch never fails on a file the agent has since removed.
+// ctx.session and ctx.fresh (from applyPatch: per question, the blocks and thread messages this
+// patch gave): figure files are checked on disk only for blocks the patch gives, and a thread
+// figure's compare panels must name the question's letters only in a message appended now (a
+// thread is append-only, so an old message must never lock the options). Without ctx.fresh every
+// letter is checked and no file is.
 function validateState(s, ctx = {}) {
   const need = (ok, msg) => { if (!ok) bad(msg); };
   const str = (v) => typeof v === "string";
@@ -973,8 +1089,9 @@ function validateState(s, ctx = {}) {
     check(q, "tldr", (v) => v.length <= 200, `${w}.tldr is ${String(q.tldr).length} chars; at most 200 (one sentence)`);
     check(q, "breaks", (v) => v.length <= 240, `${w}.breaks is ${String(q.breaks).length} chars; at most 240 (one sentence)`);
     check(q, "impact", (v) => IMPACTS.includes(v), `${w}.impact must be one of ${IMPACTS.join("|")}`);
-    const blockCtx = { options: (q.options || []).map((o) => o.k), session: ctx.session, files: !!ctx.session && !!ctx.touched && ctx.touched.has(q.id) };
-    if ("blocks" in q) validateBlocks(q.blocks, `${w}.blocks`, BLOCK_LIMITS.question, blockCtx);
+    const letters = (q.options || []).map((o) => o.k);
+    const fresh = ctx.fresh ? ctx.fresh.get(q.id) || { blocks: Infinity, thread: Infinity } : null;
+    if ("blocks" in q) validateBlocks(q.blocks, `${w}.blocks`, BLOCK_LIMITS.question, { options: letters, session: ctx.session, filesFrom: fresh ? fresh.blocks : Infinity });
     (q.options || []).forEach((o, i) => {
       check(o, "breaks", (v) => str(v) && v.length <= 240, `${w}.options[${i}].breaks must be a string of at most 240 chars`);
       check(o, "detail", (v) => str(v) && v.length <= BLOCK_LIMITS.detail, `${w}.options[${i}].detail must be a string of at most ${BLOCK_LIMITS.detail} chars (block markdown)`);
@@ -1014,7 +1131,8 @@ function validateState(s, ctx = {}) {
         }
         if (!("blocks" in m)) return;
         need(m.who === "agent", `${w}.thread[${i}].blocks: only agent messages carry blocks`);
-        validateBlocks(m.blocks, `${w}.thread[${i}].blocks`, BLOCK_LIMITS.message, blockCtx);
+        const isNew = !fresh || i >= fresh.thread;
+        validateBlocks(m.blocks, `${w}.thread[${i}].blocks`, BLOCK_LIMITS.message, { options: isNew ? letters : null, session: ctx.session, filesFrom: fresh && isNew ? 0 : Infinity });
       });
     }
   });
@@ -1060,7 +1178,7 @@ function cmdPatch(o) {
   let state;
   try { state = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { die(`state.json in ${session} is not valid JSON, so it was not patched: ${oneLine(e.message)}`); }
   let next;
-  try { next = applyPatch(state, p, new Date().toISOString()); validateState(next, { session, touched: new Set(Array.isArray(p.questions) ? p.questions.filter(isObj).map((q) => q.id) : []) }); validateAxesChange(state, next); } catch (e) {
+  try { const fresh = new Map(); next = applyPatch(state, p, new Date().toISOString(), fresh); validateState(next, { session, fresh }); validateAxesChange(state, next); } catch (e) {
     // Every failure owes the caller one line, never a stack trace: an error the merge never
     // expected (a patch nested deep enough to overflow clean, say) reports the same way.
     die(e instanceof PatchError ? `patch rejected (state.json unchanged): ${oneLine(e.message)}`
@@ -1102,10 +1220,41 @@ function cmdFigure(o) {
   print({ ok: true, out, q: o.q, index: n, kind: spec.kind ?? "file", bytes: Buffer.byteLength(svg) });
 }
 
+// ---- summary (a compact view of the state, for an agent resuming or checking its bearings) ----
+// One header line, then one line per question; never the full state, so it stays cheap to read.
+const clipText = (v, n) => { const s = oneLine(v ?? ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const keysText = (x) => (Array.isArray(x.options) && x.options.length ? x.options.join("+") : typeof x.option === "string" && x.option ? x.option : "");
+function summaryLines(st) {
+  const qs = Array.isArray(st.questions) ? st.questions.filter(isObj) : [];
+  const count = (s) => qs.filter((q) => q.status === s).length;
+  const v = isObj(st.visual) ? st.visual : null;
+  const head = [`topic: ${clipText(st.topic, 80) || "-"}`, `pack: ${typeof st.pack === "string" && st.pack ? st.pack : "-"}`,
+    `handled: ${Number(st.agent && st.agent.handled) || 0}`,
+    `visual: ${v ? `v${Number(v.version) || 0}${v.stale ? " stale" : ""}${v.drawing ? " drawing" : ""}` : "-"}`,
+    `${qs.length} question${qs.length === 1 ? "" : "s"}: ${STATUSES.map((s) => `${count(s)} ${s}`).join(", ")}`];
+  if (isObj(st.finished)) head.push("finished");
+  const lines = [head.join(" · ")];
+  for (const q of qs) {
+    const rec = isObj(q.rec) ? q.rec : {};
+    const a = isObj(q.answer) ? q.answer : null;
+    const recText = keysText(rec) || (typeof rec.text === "string" && rec.text.trim() ? `"${clipText(rec.text, 60)}"` : "-");
+    const ans = !a ? "-" : a.kind === "text" ? `"${clipText(a.text, 60)}"` : keysText(a) || (a.kind === "accept" ? recText : "-");
+    lines.push([`${q.id} r${q.round ?? "?"} ${q.status ?? "?"} ${IMPACTS.includes(q.impact) ? q.impact : "-"} ${LEVELS.includes(q.level) ? q.level : "-"}`,
+      clipText(q.title, 80), `ans=${ans}`, `rec=${recText}`, `tldr=${typeof q.tldr === "string" && q.tldr.trim() ? clipText(q.tldr, 120) : "-"}`].join(" · "));
+  }
+  return lines;
+}
+function cmdSummary(o) {
+  const session = mustSession(o);
+  const st = readState(session);
+  if (!isObj(st)) die(`no readable state.json in ${session}`);
+  process.stdout.write(summaryLines(st).join("\n") + "\n");
+}
+
 const o = parseArgs(process.argv.slice(2));
-const cmds = { new: cmdNew, serve: cmdServe, sessions: cmdSessions, pending: cmdPending, wait: cmdWait, url: cmdUrl, patch: cmdPatch, figure: cmdFigure };
+const cmds = { new: cmdNew, serve: cmdServe, sessions: cmdSessions, pending: cmdPending, wait: cmdWait, url: cmdUrl, patch: cmdPatch, figure: cmdFigure, summary: cmdSummary };
 // own keys only: `toString` and friends are inherited, not subcommands
 // serve --detach is async; an unexpected failure still owes the caller one line, not a stack trace.
 Promise.resolve((Object.hasOwn(cmds, o._[0] ?? "") ? cmds[o._[0]]
-  : () => die("usage: server.mjs new|serve|sessions|pending|wait|url|patch|figure [--session DIR] ... (figure: --session DIR --q ID [--index N] --out P.svg)"))(o))
+  : () => die("usage: server.mjs new|serve|sessions|pending|wait|url|patch|figure|summary [--session DIR] ... (figure: --session DIR --q ID [--index N] --out P.svg; summary: --session DIR)"))(o))
   .catch((e) => die(oneLine(e && e.message ? e.message : e), 1));

@@ -1854,3 +1854,37 @@ test("GET /state: an ETag, If-None-Match answers 304 with no body until the stat
   const d = await fetch(s.ready.url + "state", { headers: { "if-none-match": c.headers.get("etag") } });
   assert.equal(d.status, 304);
 });
+
+test("GET /ref: figure node refs (in question blocks and agent message blocks) are cited paths", async (t) => {
+  const { project, session } = refProject();
+  writeFileSync(join(project, "src", "node.ts"), "a\nb\nc\n");
+  writeFileSync(join(project, "src", "msgnode.ts"), "x\ny\n");
+  const s = await startServe(session); t.after(s.stop);
+  const ref = async (q) => (await fetch(s.ready.url + "ref?" + q)).status;
+  assert.equal(await ref("path=src/node.ts&line=1"), 403);
+  assert.equal(await ref("path=src/msgnode.ts&line=1"), 403);
+  const fig = (id, r) => ({ type: "figure", kind: "flow", nodes: [{ id, label: "N", ref: r }] });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [fig("n", "src/node.ts:2-3")],
+    thread: [{ who: "agent", text: "drawn", blocks: [fig("m", "src/msgnode.ts:1")] }] }] });
+  assert.equal(await ref("path=src/node.ts&line=2&end=3"), 200);
+  assert.equal(await ref("path=src/msgnode.ts&line=1"), 200);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: [fig("z", "../etc/passwd:1")] }] }, /nodes\[0\]\.ref: must be "path:line"/);
+});
+
+test("patch: explore is a devil's advocate {against, scenario, holds}; legacy rows stay valid", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const ex = (explore) => ({ questions: [{ id: "q1", explore }] });
+  applied(session, ex({ against: "Five parts **multiply** tokens.", scenario: "A 20-question grill where Q14's limit is missed.", holds: true }));
+  const e = stateOf(session).questions[0].explore;
+  assert.equal(e.holds, true); assert.ok(typeof e.at === "string" && e.at, "server stamps explore.at");
+  applied(session, ex({ at: T0, against: "a", scenario: "s", holds: false, rows: [{ option: "A", pros: ["p"], cons: ["c"] }] }));
+  applied(session, ex({ at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"] }] }));
+  rejected(session, ex({ against: "a", scenario: "s" }), /q1\.explore\.holds must be true or false/);
+  rejected(session, ex({ against: "a", scenario: "s", holds: "yes" }), /q1\.explore\.holds/);
+  rejected(session, ex({ scenario: "s", holds: true }), /q1\.explore\.against must be a non-empty string of at most 1200/);
+  rejected(session, ex({ against: "a", scenario: " ", holds: true }), /q1\.explore\.scenario/);
+  rejected(session, ex({ against: "a".repeat(1201), scenario: "s", holds: true }), /q1\.explore\.against .*1200/);
+  rejected(session, ex({ against: "a", scenario: "s", holds: true, verdict: "x" }), /q1\.explore: unknown field "verdict"/);
+  rejected(session, ex({ at: T0 }), /q1\.explore must be \{"at","against","scenario","holds"\}/);
+  rejected(session, ex({ against: "a", scenario: "s", holds: true, rows: "x" }), /q1\.explore\.rows must be an array/);
+});

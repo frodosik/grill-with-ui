@@ -431,6 +431,50 @@
   .msg .blocks { margin-top: 10px; gap: 10px; font-size: 13.5px; }
   .msg .b-metric { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 
+  /* Devil's advocate (explore): the strongest case against the rec, how it fails, and whether the rec held. */
+  .devil { margin: 14px 0 12px; border: 1px solid var(--careful-line); border-left: 3px solid var(--careful); border-radius: 8px; background: var(--careful-soft); padding: 10px 14px 12px; font-size: 13.5px; }
+  .devil-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .devil-l { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--careful); font-weight: 600; } .devil-t { font-size: 12px; color: var(--ink-3); }
+  .verdict { margin-left: auto; font-size: 11px; font-weight: 600; letter-spacing: .04em; border-radius: 999px; padding: 2px 9px; border: 1px solid; white-space: nowrap; }
+  .verdict.v-holds { color: var(--chip-g-ink); border-color: var(--chip-g-line); background: var(--chip-g-bg); }
+  .verdict.v-changed { color: var(--chip-x-ink); border-color: var(--chip-x-line); background: var(--chip-x-bg); }
+  .verdict.v-fails { color: var(--chip-p-ink); border-color: var(--chip-p-line); background: var(--chip-p-bg); }
+  .devil-k { margin: 10px 0 3px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .devil .devil-b { color: var(--ink); } .devil .devil-b p { margin: 0 0 6px; } .devil .devil-b p:last-child { margin-bottom: 0; }
+  /* Figure nodes with a ref open the code snippet like a ref chip. */
+  .fig-ref:hover rect, .fig-ref:focus-visible rect { stroke: var(--accent); stroke-width: 1.8; } .fig-ref:focus { outline: none; }
+  .fig-ref:hover .fig-ref-mark, .fig-ref:focus-visible .fig-ref-mark { stroke: var(--accent); }
+
+  /* Focus mode (F): the card takes the full width, the question list becomes a strip on top and the
+     discussion slides over from the right. Only the questions view, and only on wide screens. */
+  #focus-toggle { font-size: 12px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 7px; }
+  #focus-toggle.on { background: var(--hover); border-color: var(--ink-3); } #focus-toggle[hidden] { display: none; }
+  kbd { font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; color: var(--ink-2); background: var(--bg); }
+  #qstrip { display: none; }
+  @media (min-width: 761px) {
+    body.focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; overflow: hidden; }
+    body.focus nav { display: none; }
+    body.focus #qstrip { grid-row: 3; grid-column: 1; display: flex; align-items: center; gap: 2px; padding: 6px 24px; border-bottom: 1px solid var(--rule); background: var(--bg); white-space: nowrap; overflow-x: auto; scrollbar-width: thin; }
+    body.focus main { grid-row: 4; grid-column: 1; padding: 30px 48px 60px; }
+    body.focus .card { max-width: 1080px; margin: 0 auto; }
+    body.focus footer { grid-row: 5; }
+    body.focus aside { grid-row: 3 / 5; grid-column: 1; justify-self: end; width: min(520px, 44vw); z-index: 8; background: var(--panel); border-left: 1px solid var(--rule); box-shadow: -14px 0 40px rgba(0,0,0,.16); transform: translateX(105%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; }
+    body.focus.slide aside { transform: none; visibility: visible; transition: transform .2s ease; }
+  }
+  .qs-r { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 6px 0 12px; } .qs-r:first-child { margin-left: 0; } .qs-r.current { color: var(--accent); }
+  .qs-sep { color: var(--ink-3); font-size: 12px; padding: 0 1px; }
+  .qs-i { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; padding: 4px 8px; border-radius: 6px; border: 1px solid transparent; background: none; color: var(--accent); }
+  .qs-i:hover { background: var(--hover); border-color: transparent; }
+  .qs-i.selected { background: var(--panel); border-color: var(--rule); box-shadow: inset 0 -2px 0 var(--accent); }
+  .qs-i.answered { color: var(--ok); } .qs-i.deferred { color: var(--ink-3); } .qs-i.staged { color: var(--stage); } .qs-i.pending { color: var(--stage); }
+  .qs-i svg { width: 11px; height: 11px; } .qs-i .qs-k { font-size: 11px; font-weight: 600; }
+  .qs-i .imk { display: inline-block; width: 7px; height: 7px; border-radius: 1px; border: 1.5px solid var(--chip-p-ink); } .qs-i .imk.blocker { background: var(--chip-p-ink); } .qs-i .imk.high { border-color: var(--chip-x-ink); }
+  .qs-right { margin-left: auto; padding-left: 16px; display: flex; gap: 8px; }
+  .qs-right button { font-size: 12px; padding: 4px 10px; } .qs-right button.on { background: var(--hover); border-color: var(--ink-3); }
+  .slide-x { display: none; }
+  body.focus .slide-x { display: inline-flex; position: absolute; right: 14px; top: 12px; font-size: 18px; line-height: 1; padding: 2px 8px 4px; color: var(--ink-2); border-color: transparent; background: transparent; }
+  body.focus aside .head { position: relative; padding-right: 48px; }
+
   /* Narrow screens. The desktop layout is three fixed columns (260px / flexible
      / 33vw) in a 100vh grid. At 390px the middle column is crushed and the option
      cards fall off the right edge. Below 760px the three panes stack into one
@@ -510,6 +554,7 @@
   <button id="decided-toggle" type="button" hidden>Decided</button>
   <div id="decided"></div>
   <button id="map-toggle" type="button" hidden>Map</button>
+  <button id="focus-toggle" type="button" hidden title="Card at full width (F)" aria-pressed="false"><span class="fl">Focus</span><kbd>F</kbd></button>
   <button id="visualize" type="button" hidden>Visualize</button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
@@ -521,6 +566,7 @@
   <div id="progress"></div>
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
+<div id="qstrip" role="navigation" aria-label="Questions"></div>
 <main id="main"></main>
 <section id="map"></section>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
@@ -698,12 +744,13 @@ const LIGHT_PALETTE = {
   onFill: "#ffffff", accent: "#9a3a26", accentSoft: "#fbefeb", ok: "#3d6b4a", okSoft: "#e3eee5",
   warn: "#b8791f", warnSoft: "#f8ecd2", risk: "#9a3a26", riskSoft: "#fbefeb",
   font: `-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`,
+  refs: false, // node refs (clickable code links) live only on the page; an exported SVG drops them
 };
 const FIG_VARS = { bg: "panel", ground: "bg", ink: "ink", ink2: "ink-2", ink3: "ink-3", rule: "rule", onFill: "on-fill",
   accent: "accent", accentSoft: "accent-soft", ok: "ok", okSoft: "ok-soft", warn: "stage", warnSoft: "stage-soft",
   risk: "careful", riskSoft: "careful-soft" };
-const THEME_PALETTE = Object.fromEntries(Object.entries(LIGHT_PALETTE)
-  .map(([k, v]) => [k, FIG_VARS[k] ? figVar(FIG_VARS[k], v) : v]));
+const THEME_PALETTE = { ...Object.fromEntries(Object.entries(LIGHT_PALETTE)
+  .map(([k, v]) => [k, FIG_VARS[k] ? figVar(FIG_VARS[k], v) : v])), refs: true };
 
 // ---- validation ----
 function figCheckObj(o, path, allowed, required) {
@@ -729,6 +776,17 @@ function figCheckList(v, path, min, max) {
 function figCheckInt(v, path) {
   return v === undefined || (Number.isInteger(v) && v >= 0 && v < FIG_LIMITS.grid) ? null : `${path}: must be an integer 0–${FIG_LIMITS.grid - 1}`;
 }
+// A node ref is "path:line" or "path:a-b", the same path rules as a [[path:line]] chip.
+const FIG_REF = /^([A-Za-z0-9_@+.-]+(?:\/[A-Za-z0-9_@+.-]+)*):(\d{1,7})(?:-(\d{1,7}))?$/;
+function figCheckRef(v, path) {
+  if (v === undefined) return null;
+  const m = typeof v === "string" ? FIG_REF.exec(v) : null;
+  const a = m ? Number(m[2]) : 0, b = m && m[3] !== undefined ? Number(m[3]) : a;
+  if (!m || m[1].length > 240 || m[1].split("/").some((s) => s === "." || s === "..") || a < 1 || b < a || b - a > 200) {
+    return `${path}: must be "path:line" or "path:a-b" (a file path relative to the project root, a range of at most 200 lines)`;
+  }
+  return null;
+}
 function figCheckIds(items, path) {
   const seen = new Set();
   for (const [i, it] of items.entries()) {
@@ -743,8 +801,8 @@ function figCheckFlow(f, path) {
   if (e) return e;
   for (const [i, n] of f.nodes.entries()) {
     const p = `${path}nodes[${i}]`;
-    e = figCheckObj(n, p, ["id", "label", "col", "row", "tone", "note"], ["id", "label"])
-      || figCheckText(n.label, `${p}.label`, FIG_LIMITS.label, true) || figCheckText(n.note, `${p}.note`, FIG_LIMITS.note)
+    e = figCheckObj(n, p, ["id", "label", "col", "row", "tone", "note", "ref"], ["id", "label"])
+      || figCheckText(n.label, `${p}.label`, FIG_LIMITS.label, true) || figCheckText(n.note, `${p}.note`, FIG_LIMITS.note) || figCheckRef(n.ref, `${p}.ref`)
       || figCheckInt(n.col, `${p}.col`) || figCheckInt(n.row, `${p}.row`) || figCheckEnum(n.tone, `${p}.tone`, FIG_TONES);
     if (e) return e;
   }
@@ -1053,11 +1111,19 @@ function figFlow(f, P, maxBox = 210) {
   }
   for (const n of nodes) {
     const t = figTone(P, n.tone);
+    // A node with a ref opens the code snippet on the page: a focusable group with a small </> mark
+    // in the top-right corner. The light (export) palette has refs off and draws the plain node.
+    const ref = P.refs === true && n.ref ? n.ref : null;
+    if (ref) out += `<g class="fig-ref" data-ref="${figEsc(ref)}" tabindex="0" role="button" cursor="pointer"><title>${figEsc(`Show ${ref}`)}</title>`;
     out += `<rect x="${figN(n.x)}" y="${figN(n.y)}" width="${W}" height="${figN(n.h)}" rx="8" fill="${figEsc(t.fill)}" stroke="${figEsc(t.stroke)}" stroke-width="1.3"${t.dash ? ` stroke-dasharray="4 3"` : ""}/>`;
     const textH = n.lines.length * 17 + (n.noteLines.length ? 4 + n.noteLines.length * 14 : 0);
     const top = n.cy - textH / 2;
     out += figText(n.lines, n.cx, top + 8.5, 17, 13, t.ink, ` font-weight="600"`);
     if (n.noteLines.length) out += figText(n.noteLines, n.cx, top + n.lines.length * 17 + 4 + 7, 14, 11, P.ink2);
+    if (ref) {
+      const gx = n.x + W - 15, gy = n.y + 8;
+      out += `<path class="fig-ref-mark" d="M${figN(gx + 3)} ${figN(gy)}L${figN(gx)} ${figN(gy + 3)}L${figN(gx + 3)} ${figN(gy + 6)}M${figN(gx + 7)} ${figN(gy)}L${figN(gx + 10)} ${figN(gy + 3)}L${figN(gx + 7)} ${figN(gy + 6)}" fill="none" stroke="${figEsc(P.ink3)}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    }
   }
   return { w: cols * W + (cols - 1) * gapX, h: rowY[rows - 1] + rowH[rows - 1], body: out + labels.join("") };
 }
@@ -1260,7 +1326,9 @@ let local = fresh();
 const openFolds = new Set();
 // The question picked on the Map; in memory only, like `selected`.
 let mapSel = null;
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list" }; }
+// Focus mode's discussion slide-over: open or not, in memory only (focus itself is in `local`).
+let slideOpen = false;
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list", focus: false }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -1518,7 +1586,7 @@ async function diagram(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); document.body.classList.toggle("map", activeView() === "map"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderMap(); renderVisual(); renderAside(); renderFooter(); })); }
+function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); document.body.classList.toggle("map", activeView() === "map"); document.body.classList.toggle("focus", focusOn()); document.body.classList.toggle("slide", focusOn() && slideOpen); renderBanner(); renderStrip(); renderHeader(); renderNav(); renderMain(); renderMap(); renderVisual(); renderAside(); renderFooter(); })); }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -1724,7 +1792,7 @@ function renderMain() {
   const exploring = isExploring(q.id);
   const gate = sendState(false);
   const exploreBtn = (q.options || []).length && !lk
-    ? `<button id="explore" type="button"${exploring || gate.disabled ? " disabled" : ""}${gate.disabled && gate.why ? ` title="${esc(gate.why)}"` : ""}>${exploring ? `<span class="spin"></span> Exploring…` : q.explore ? "Explore again" : "Explore deeper"}</button>` : "";
+    ? `<button id="explore" type="button"${exploring || gate.disabled ? " disabled" : ""} title="${esc(gate.disabled && gate.why ? gate.why : "The strongest case against the recommendation and a scenario where it fails")}">${exploring ? `<span class="spin"></span> Arguing against…` : "Devil's advocate"}</button>` : "";
   const diagramming = isDiagramming(q.id);
   // A figure is for options that differ structurally; never for a skim or a your-call question.
   const diagramBtn = (q.options || []).length && !lk && levelOf(q) !== "skim" && levelOf(q) !== "yours"
@@ -1860,22 +1928,33 @@ function renderAside() {
       : `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text mdx">${md(a.text)}</div></div>`)).join("")
     + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text mdx">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
   const rec = q.rec || {};
-  let explore = "";
+  let explore = devilHtml(q);
   if (q.explore && Array.isArray(q.explore.rows) && q.explore.rows.length) {
     const li = (xs) => `<ul>${(Array.isArray(xs) ? xs : []).map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`;
-    explore = `<div class="explore-head">Pros and cons${q.explore.at ? " · " + timeOf(q.explore.at) : ""}</div>
+    explore += `<div class="explore-head">Pros and cons${q.explore.at ? " · " + timeOf(q.explore.at) : ""}</div>
       <table class="procon"><thead><tr><th></th><th>Pros</th><th>Cons</th></tr></thead><tbody>${q.explore.rows.map((r) =>
         `<tr><td class="k${recKeys(q).includes(r.option) ? " rec" : ""}">${esc(r.option)}</td><td class="pro">${li(r.pros)}</td><td class="con">${li(r.cons)}</td></tr>`).join("")}</tbody></table>`;
   }
-  if (isExploring(q.id)) explore += `<div class="explore-wait"><span class="spin"></span> Exploring: the agent is writing a pros and cons table for this question.</div>`;
+  if (isExploring(q.id)) explore += `<div class="explore-wait"><span class="spin"></span> Arguing against: the agent is building the strongest case against the recommendation.</div>`;
   aside.innerHTML = `
-    <div class="head"><h3>Discussion</h3><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
+    <div class="head"><h3>Discussion</h3><button type="button" class="slide-x" title="Close (Esc)" aria-label="Close the discussion">×</button><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
     <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here right away.</div>`)}</div>
     ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Send to the agent now; it replies here (⌘↩)">Add to discussion</button></div>`}`;
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) ask(q.id, t); };
   $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
+}
+// Devil's advocate: explore {against, scenario, holds}. A rec that did not hold and has a recHistory
+// entry from the same send or later reads as changed.
+function devilHtml(q) {
+  const e = q.explore;
+  if (!e || typeof e !== "object" || !(strOf(e.against) || strOf(e.scenario))) return "";
+  const at = Date.parse(e.at || "");
+  const moved = arr(q.recHistory).some((h) => h && typeof h === "object" && (!(at >= 0) || Date.parse(h.at || "") >= at));
+  const [cls, label] = e.holds === true ? ["v-holds", "Recommendation holds"] : e.holds === false && moved ? ["v-changed", `Recommendation changed · now ${recWords(q.rec)}`] : ["v-fails", "Recommendation did not hold"];
+  const part = (k, t) => (strOf(t) ? `<div class="devil-k">${k}</div>${mdBox("div", "devil-b", t)}` : "");
+  return `<section class="devil" aria-label="Devil's advocate"><div class="devil-h"><span class="devil-l">Devil's advocate</span>${e.at ? `<span class="devil-t">${esc(timeOf(e.at))}</span>` : ""}<span class="verdict ${cls}">${esc(label)}</span></div>${part("Strongest case against", e.against)}${part("How it fails", e.scenario)}</section>`;
 }
 function renderFeedback(aside) {
   const v = visual(); const lk = locked(); const d = local.drafts.__visual || {};
@@ -1963,6 +2042,53 @@ function copyText(text, btn, label) {
   const fallback = () => { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch {} t.remove(); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
 }
+// ---- focus mode: the card at full width, a question strip on top, the discussion as a slide-over ----
+const focusOn = () => !!local.focus && activeView() === "questions" && qs().length > 0;
+function setFocus(on) { local.focus = on; slideOpen = false; commit(); }
+function setSlide(on) { slideOpen = on; render(); }
+function renderStrip() {
+  const ft = $("focus-toggle"), strip = $("qstrip");
+  ft.hidden = !(S && qs().length) || activeView() !== "questions";
+  ft.classList.toggle("on", focusOn()); ft.setAttribute("aria-pressed", String(focusOn()));
+  if (!focusOn()) { strip.innerHTML = ""; return; }
+  const cur = curRound();
+  let h = "";
+  for (const [r, list] of rounds()) {
+    h += `<span class="qs-r${r === cur ? " current" : ""}">R${esc(r)}</span>`;
+    list.forEach((q, i) => {
+      const staged = !!local.staged[q.id];
+      const sent = !staged && (pendingActions(q.id).some((a) => a.type !== "explore" && a.type !== "figure") || (queuedAsks(q.id).length && !locked()));
+      const cls = staged ? "staged" : sent ? "pending" : esc(q.status);
+      const ip = impactOf(q);
+      const imk = ip === "blocker" || ip === "high" ? `<span class="imk ${ip}" title="${IMPACT_NAMES[ip]}"></span>` : "";
+      const mark = staged ? `<span class="qs-k">staged</span>` : sent ? `<span class="spin"></span>` : q.status === "answered" ? `${CHECK}<span class="qs-k">${esc(keyLabel(q.answer) || "text")}</span>` : "";
+      h += `${i ? `<span class="qs-sep" aria-hidden="true">·</span>` : ""}<button type="button" class="qs-i ${cls}${q.id === selected ? " selected" : ""}" data-q="${esc(q.id)}" title="${esc(q.title)} · ${esc(staged ? "staged" : q.status)}"${q.id === selected ? ` aria-current="true"` : ""}>${imk}${esc(q.id).toUpperCase()}${mark}</button>`;
+    });
+  }
+  const q = byId(selected), n = q && Array.isArray(q.thread) ? q.thread.length : 0;
+  h += `<span class="qs-right"><button type="button" id="slide-open" class="${slideOpen ? "on" : ""}" aria-expanded="${slideOpen}">Discussion${n ? " · " + n : ""}</button></span>`;
+  strip.innerHTML = h;
+  strip.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { selected = b.dataset.q; render(); }));
+  $("slide-open").onclick = () => setSlide(!slideOpen);
+  const sel = strip.querySelector(".qs-i.selected"); if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+$("focus-toggle").onclick = () => setFocus(!local.focus);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !e.defaultPrevented && slideOpen && focusOn() && !($("ref-pop") && !$("ref-pop").hidden)) { e.preventDefault(); setSlide(false); return; }
+  if (e.key !== "f" && e.key !== "F") return;
+  const t = e.target;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || (t && t.closest && t.closest("input, textarea, select, [contenteditable]"))) return;
+  if (!(S && qs().length) || activeView() !== "questions") return;
+  e.preventDefault(); setFocus(!local.focus);
+});
+// A click outside the slide-over closes it; composedPath still holds the clicked element's
+// ancestors after a re-render has replaced it.
+document.addEventListener("click", (e) => {
+  if (e.target.closest && e.target.closest(".slide-x")) { setSlide(false); return; }
+  if (!slideOpen || !focusOn()) return;
+  if (e.composedPath().some((el) => el instanceof Element && el.matches("#aside, #qstrip, #ref-pop, #focus-toggle, .ref-chip, .fig-ref"))) return;
+  setSlide(false);
+});
 // ---- code-ref popover: GET /ref returns the snippet; the page never reads files any other way ----
 // It lives outside main and aside, so a re-render from the poll leaves it open.
 let refSeq = 0;
@@ -1997,12 +2123,22 @@ function openRef(chip) {
       if (first && first.offsetTop + first.offsetHeight > body.clientHeight) body.scrollTop = Math.max(0, first.offsetTop - 24);
     }, () => { if (seq === refSeq) fail("could not reach the server"); });
 }
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("ref-pop") && !$("ref-pop").hidden) { e.preventDefault(); closeRef(); } });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("ref-pop") && !$("ref-pop").hidden) { e.preventDefault(); closeRef(); }
+  const fr = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".fig-ref[data-ref]");
+  if (fr) { e.preventDefault(); const c = figRefChip(fr); if (c) openRef(c); }
+});
+// A figure node with a ref ("path:line" or "path:a-b") opens the snippet like a ref chip.
+function figRefChip(el) {
+  const m = /^(.+):(\d{1,7})(?:-(\d{1,7}))?$/.exec(el.getAttribute("data-ref") || "");
+  return m ? { dataset: { path: m[1], line: m[2], end: m[3] || "" }, getBoundingClientRect: () => el.getBoundingClientRect() } : null;
+}
 document.addEventListener("click", (e) => {
   const cp = e.target.closest(".b-copy");
   if (cp) copyText(cp.closest(".b-code").querySelector("code").textContent, cp, "Copy");
-  const chip = e.target.closest(".ref-chip");
+  const chip = e.target.closest(".ref-chip"), fr = !chip && e.target.closest(".fig-ref[data-ref]");
   if (chip) openRef(chip);
+  else if (fr) { const c = figRefChip(fr); if (c) openRef(c); }
   else if (!e.target.closest("#ref-pop")) { const p = $("ref-pop"); if (p && !p.hidden) closeRef(); }
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");

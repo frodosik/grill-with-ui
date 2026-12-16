@@ -510,9 +510,11 @@ const REF_MAX_BYTES = 1024 * 1024;
 const REF_MAX_LINES = 80;
 const REF_CONTEXT = 6; // lines around `line` when the ref has no end
 // The paths the state cites: code refs (on a question or an agent thread message, anywhere an
-// object says kind "code") and [[path:line]] chips in any text of a question. GET /ref serves only
+// object says kind "code"), figure node refs ("ref": "path:line" on a node in a question's or an
+// agent message's blocks) and [[path:line]] chips in any text of a question. GET /ref serves only
 // these, so a stale or tampered project root still exposes nothing the agent did not show.
 const CHIP = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
+const NODE_REF = /^([^\s:]+):\d{1,7}(?:-\d{1,7})?$/;
 function referencedPaths(state) {
   const out = new Set();
   const walk = (v, depth) => {
@@ -521,6 +523,7 @@ function referencedPaths(state) {
     if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
     if (!isObj(v)) return;
     if (v.kind === "code" && typeof v.path === "string" && refPathOk(v.path)) out.add(v.path);
+    if (typeof v.ref === "string" && typeof v.id === "string") { const m = NODE_REF.exec(v.ref); if (m && refPathOk(m[1])) out.add(m[1]); }
     for (const x of Object.values(v)) walk(x, depth + 1);
   };
   if (isObj(state) && Array.isArray(state.questions)) walk(state.questions, 0);
@@ -863,6 +866,7 @@ const DEFAULT_AXES = [{ key: "ux", name: "User experience" }, { key: "correct", 
 // Content blocks (docs/rich-grill-design.md, "Content blocks"): on a question (≤ 12) and on an
 // agent thread message (≤ 4). Every block is {type, fold?, …}; unknown fields are rejected so a
 // typo fails loudly instead of rendering nothing. Text fields are block markdown on the page.
+const EXPLORE_TEXT_MAX = 1200; // explore.against and explore.scenario (devil's advocate)
 const BLOCK_LIMITS = { question: 12, message: 4, text: 4000, short: 200, items: 20, columns: 8, rows: 40, code: 8000, detail: 2000 };
 const CALLOUT_TONES = ["info", "tip", "insight", "warn", "risk"];
 const SCALE_TONES = ["good", "mixed", "poor", "neutral"];
@@ -1112,9 +1116,20 @@ function validateState(s, ctx = {}) {
     }
     if ("explore" in q) {
       const e = q.explore;
-      need(isObj(e) && Array.isArray(e.rows), `${w}.explore must be {"at","rows":[…]}`);
+      // Devil's advocate: the strongest case against the rec, a concrete failure scenario, and
+      // whether the rec held. Older sessions carry a pros and cons table (rows), still valid.
+      const DEVIL = ["against", "scenario", "holds"];
+      need(isObj(e), `${w}.explore must be {"at","against","scenario","holds"}`);
+      for (const k of Object.keys(e)) need(["at", ...DEVIL, "rows"].includes(k), `${w}.explore: unknown field "${k}" (allowed: at, against, scenario, holds, rows)`);
+      const devil = DEVIL.some((k) => k in e);
+      need(devil || Array.isArray(e.rows), `${w}.explore must be {"at","against","scenario","holds"} (devil's advocate: the strongest case against the recommendation, a concrete failure scenario, and whether the recommendation holds)`);
       check(e, "at", str, `${w}.explore.at must be an ISO time string`);
-      e.rows.forEach((r, i) => {
+      if (devil) {
+        for (const k of ["against", "scenario"]) need(typeof e[k] === "string" && e[k].trim() !== "" && e[k].length <= EXPLORE_TEXT_MAX, `${w}.explore.${k} must be a non-empty string of at most ${EXPLORE_TEXT_MAX} chars (block markdown)${k === "scenario" ? ": a concrete scenario where the recommendation fails, not \"there are risks\"" : ": the strongest argument against the recommendation"}`);
+        need(typeof e.holds === "boolean", `${w}.explore.holds must be true or false: did the recommendation survive the attack (false: also change rec, with rec.changed)`);
+      }
+      if ("rows" in e) need(Array.isArray(e.rows), `${w}.explore.rows must be an array`);
+      (e.rows || []).forEach((r, i) => {
         const where = `${w}.explore.rows[${i}]`;
         need(isObj(r), `${where} must be {"option","pros":[…],"cons":[…]}`);
         check(r, "option", str, `${where}.option must be a string`);

@@ -34,7 +34,7 @@ Reference for every field. You write `state.json` only through `patch` (merge ru
                   "pros": ["…"], "cons": ["…"],                 // inline, strongest first, 1–6 items, ≤ 240 chars, non-empty; cons[0] agrees with breaks; allowed on `yours`
                   "price": "…" }],                              // inline ≤ 200, non-empty: what choosing it gives up; allowed on `yours`
     "unknowns": [{ "text": "…", "how": "…", "userOnly": false }],   // 1–8; how = concrete check step; userOnly: only the user can check; replaced whole
-    "rejected": [{ "text": "…", "why": "…" }],                  // ≤ 6; options dropped before they became cards (Path tab; page support landing, not yet validated or drawn)
+    "rejected": [{ "text": "…", "why": "…" }],                  // ≤ 6; options dropped before they became cards (Path tab; items non-empty ≤ 240, no other keys; `null` removes)
     "multi": false,
     "rec": { "option": "A", "why": "…", "changed": "…" },       // or { "text", "why" }; multi: { "options": ["A","C"], "why" }; changed ≤ 300
     "recHistory": [{ "option": "B", "why": "…", "at": "ISO", "replacedBecause": "…" }],  // server-kept, ≤ 10

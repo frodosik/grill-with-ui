@@ -105,10 +105,28 @@ wrote once for the whole grill), the options (each with the strongest **For**, *
 recommendation's why, and **What changed** when the agent moved it (older moves fold under
 History). Risk callouts and figures follow; **Unknowns** list what the agent could not close and
 how to find out; the body and the rest of the agent's content blocks (lists, tables, code,
-quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**, with a
-folded **Sources (N)**: web links, and code chips that open the cited lines in a snippet
-popover (also inline as `[[path:line]]` in any text; secrets, `.git` and `node_modules` are
-never shown). Cards with a conclusion or any of these fields also show a one-line path summary.
+quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**.
+Sources are inline chips: web links, and code chips that open the cited lines in a snippet
+popover (`[[path:line]]` in any text; secrets, `.git` and `node_modules` are never shown); the
+card has no separate Sources list. Cards with a conclusion or any of these fields also show a
+one-line path summary (sources, options considered, unknowns) with an **open path →** link.
+
+**Path to decision** is a tab next to **Discussion** in the side panel (also in the Focus
+slide-over, whose top strip has its own **Path to decision** button; the tab choice is
+remembered per session). The page builds it from the question's own fields, top-down:
+Context (with Already decided and the grill context), Options considered (every option's
+for, against and price, the recommended one marked; rejected options count too), Rejected
+early (`rejected`), Why the recommendation won (the why and the latest What changed), Devil's
+advocate, Unknowns, and Sources (`refs` first, then every distinct inline chip; "No sources
+cited" when empty). Empty sections are omitted except Sources. The summary line counts one
+source per file or web address, while the tab lists each distinct chip location, so the two
+numbers can differ.
+**Check** on an unknown (in the card and in the Path tab) asks the agent at once to
+investigate it, like Devil's advocate: one check per unknown at a time ("Checking…" until the
+agent handles it), and it shares the one-request-at-a-time guard with Devil's advocate. The
+**Direction** toggle opens a box for where to dig (sent trimmed with the check; Ctrl/⌘+Enter
+there sends). Unknowns the agent marked `userOnly` say "Only you can check this"; Check is
+gone after Finish. A check does not mark the question "sent" in the list.
 How much opens by default follows the question's level: *Decide carefully* and blockers open
 everything, *Check* shows the first screen, *Skim* shows one line of for and against and keeps
 price and unknowns folded; folds you open or close are remembered for the session. Rounds
@@ -327,6 +345,7 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/page.e
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual-visual.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/listener.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/path.e2e.mjs
 ```
 
 The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an existing install
@@ -341,9 +360,9 @@ clearing, and returning. `test/*.test.mjs` covers the server, the markdown and f
 renderers, and the parity of their inline copies in the page. The ask check covers immediate
 discussion messages and their queueing while the agent is busy; map covers impact sorting,
 Map, Decided and Matrix; blocks renders every block type and figure kind plus the worked
-example from `blocks-example.md`; refs covers What changed, Sources, the snippet popover and Diagram;
+example from `blocks-example.md`; refs covers What changed, the snippet popover and Diagram;
 card covers the self-contained card (context, Already decided, For/Against/Price, unknowns,
 density by level, persisted folds, Devil's advocate); focus covers Focus mode and clickable
-figure nodes.
+figure nodes; path covers the Path to decision tab, `rejected` and Check with Direction.
 Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
 from these browser checks.

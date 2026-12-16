@@ -25,8 +25,8 @@ and every string is non-empty; drop a field with `null`, never `[]` or `""`.
 | `context.decided` | one line on how the answered `deps` constrain this question | the page prints "Already decided: Q1 → A" from `deps` (on cards with a `tldr` or any card field above); do not restate the answer, say the consequence ("one shared index, so scores are comparable") |
 | option `pros` / `cons` | concrete arguments, ≤ 6 each, ≤ 240 chars, **strongest first** | `cons[0]` = what breaks first with this option = that option's `breaks`, same fact |
 | option `price` | what you give up by choosing it (money, time, flexibility, risk), one line ≤ 200 | an answer to "what do I pay", not "cons in general" |
-| question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest (page support landing) |
-| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | shown in the Path tab (page support landing; today the field is stored, not drawn) |
+| question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest (§ 12) |
+| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | 1–6 items, `text` and `why` non-empty, ≤ 240 each, no other keys; `null` removes. Shown in the Path tab under Rejected early, and counted in Options considered |
 
 **Omit what you have nothing real for.** Any `context` part, `price`, `unknowns`, `rejected`
 may be absent; never fill one to fill it.
@@ -45,8 +45,8 @@ decisive objection at position 3 means the user decides without it.
 - Good price: "One more tuning loop on real logs before launch."
 
 **The path is built, not written.** The page assembles the path summary line (counts of
-sources, options, unknowns; on cards with a `tldr` or any card field) and, as it lands, the Path
-tab from these fields, `refs`, `rec.why`, and `recHistory`: write no trail, log nothing.
+sources, options, unknowns; on cards with a `tldr` or any card field) and the Path to decision
+tab from these fields, `refs`, `rec.why`, `explore` and `recHistory`: write no separate log.
 
 **Depth follows level.** `careful`, or a `blocker` with no `check`/`skim` level, starts expanded
 (Details and More arguments open); `check` shows the first screen; `skim` shows one-line
@@ -224,7 +224,7 @@ message (≤ 6); only these fields; `note` (what the source proves) ≤ 300, `ti
   secrets, `.env*`, keys, `.git/`, `node_modules/` or binaries.
 - **Inline chips:** `[[src/kb/search.ts:88]]` or `[[path:42-60]]` go INSIDE the argument they
   support: `pros`, `cons`, `price`, `context` parts, `unknowns`, block text. Question `refs`
-  is the general list: a folded **Sources (N)** under Details (the Path tab will list them too). The snippet popover (`/ref`) serves
+  is the general list, shown in the Path tab under Sources (refs first, then each distinct inline chip; code spans do not count). The snippet popover (`/ref`) serves
   only paths referenced in state, as a ref or a chip: **reference every snippet the user
   should be able to open.**
 - **Web refs:** http/https only; primary sources (standards, official docs, the original

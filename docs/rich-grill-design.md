@@ -270,10 +270,21 @@ above; the code is the source of truth, and `blocks.md` follows it.
   non-empty; `price` and `pros`/`cons` are allowed on `yours` questions. Density follows level:
   `careful`, or a `blocker` without a `check`/`skim` level, starts with Details and More
   arguments open; `check` shows the first screen; `skim` shows one-line pros/cons, moves `price`
-  under More arguments and `unknowns` into Details. The bottom SOURCES row became a folded
-  "Sources (N)" under Details (the Path tab will list them too). "Already decided" and the path
+  under More arguments and `unknowns` into Details. The card has no sources list: sources live
+  in the Path tab and as inline chips. "Already decided" and the path
   summary line appear only on cards with a `tldr` or any new field. Fold choices persist per
-  session. The Path tab, `rejected` validation/rendering and the Check button are still landing.
+  session.
+- **Path to decision, `rejected`, Check (I2b)**: `rejected` is 1–6 `{text, why}` (non-empty,
+  ≤ 240, other keys rejected, `null` removes). The aside has Discussion | Path to decision tabs
+  (choice per session; works in the focus slide-over, whose strip has a Path to decision
+  button). Sections top-down: Context, Options considered (counts include `rejected`),
+  Rejected early, Why the recommendation won, Devil's advocate (if `explore.against`),
+  Unknowns with Check, Sources (`refs`, then each distinct inline chip; "No sources cited"
+  when empty); empty sections are omitted except Sources. The summary line counts one source
+  per file/URL, the tab lists each chip location. Check sends `{q, type:"check", item, hint?}`
+  at once (hint trimmed, omitted when empty), one per unknown, "Checking…" until handled,
+  sharing the one-POST guard with Devil's advocate; `userOnly` shows "Only you can check
+  this"; none after Finish; it does not mark the question "sent".
 - **Figure node refs and Devil's advocate (I2a)**: a node `ref` (`path:line` / `path:a-b`) is
   clickable (also Enter), opens the snippet popover and shows a ‹› corner mark; the light export
   palette drops it; `/ref` serves node refs. Explore is the **Devil's advocate** button (action

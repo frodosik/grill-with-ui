@@ -1258,3 +1258,34 @@ test("serve --open: no opener (headless) or a failing one leaves one stderr note
     assert.equal(JSON.parse(await s.out.nth(2)).seq, 1, `${why}: stdout untouched`);
   }
 });
+
+// ---- rich grill: tldr, impact, breaks, pack (docs/rich-grill-design.md) ----
+test("patch: optional tldr, impact, breaks (question and option) and pack; old sessions get none of them", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  applied(session, { note: "plain" });
+  const old = stateOf(session);
+  for (const k of ["tldr", "impact", "breaks"]) assert.ok(!(k in old.questions[0]), `no ${k} by default`);
+  assert.ok(!("pack" in old));
+  applied(session, { pack: "software-product", questions: [
+    { id: "q1", tldr: "Alpha wins.", impact: "blocker", breaks: "Queue overflows under load.",
+      options: [{ k: "A", text: "Alpha", breaks: "Nothing obvious." }, { k: "B", text: "Beta" }] },
+    { id: "q2", round: 1, title: "Low one", rec: { option: "A", why: "w" }, impact: "low", options: [{ k: "A", text: "a" }] },
+  ] });
+  const st = stateOf(session);
+  assert.equal(st.pack, "software-product");
+  assert.equal(st.questions[0].tldr, "Alpha wins.");
+  assert.equal(st.questions[0].impact, "blocker");
+  assert.equal(st.questions[0].breaks, "Queue overflows under load.");
+  assert.equal(st.questions[0].options[0].breaks, "Nothing obvious.");
+  for (const v of ["blocker", "high", "medium", "low"]) applied(session, { questions: [{ id: "q2", impact: v }] });
+
+  rejected(session, { questions: [{ id: "q1", impact: "critical" }] }, /q1\.impact must be one of blocker\|high\|medium\|low/);
+  rejected(session, { questions: [{ id: "q1", impact: "High" }] }, /q1\.impact/);
+  rejected(session, { questions: [{ id: "q1", tldr: 3 }] }, /q1\.tldr must be a string/);
+  rejected(session, { questions: [{ id: "q1", breaks: ["x"] }] }, /q1\.breaks must be a string/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", breaks: {} }] }] }, /q1\.options\[0\]\.breaks must be a string/);
+  rejected(session, { pack: 7 }, /pack must be a string/);
+  applied(session, { pack: null, questions: [{ id: "q1", impact: null, tldr: null, breaks: null }] });
+  const cleared = stateOf(session);
+  assert.ok(!("pack" in cleared) && !("impact" in cleared.questions[0]) && !("tldr" in cleared.questions[0]));
+});

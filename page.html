@@ -118,6 +118,34 @@
   #visual-wait { display: flex; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--ink-3); font-size: 14px; background: var(--panel); }
   #visual-wait[hidden], #visual-frame[hidden] { display: none; }
 
+  /* Map view: a decision map from questions and deps; the right panel shows the picked node. */
+  #map { grid-row: 3; grid-column: 1 / 3; display: none; overflow: auto; min-height: 0; background: var(--panel); padding: 16px 24px; }
+  body.map #map { display: block; } body.map nav, body.map main { display: none; }
+  #map svg { display: block; font-family: var(--sans); }
+  #map .col-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; fill: var(--ink-3); }
+  #map .node { cursor: pointer; } #map .node rect { fill: var(--panel); stroke: var(--accent); }
+  #map .node.answered rect { fill: var(--ok-soft); stroke: var(--ok); } #map .node.deferred rect { fill: var(--bg); stroke: var(--ink-3); stroke-dasharray: 4 3; }
+  #map .node .nid { font-size: 11px; font-weight: 600; fill: var(--ink-3); } #map .node .nt { font-size: 12.5px; fill: var(--ink); }
+  #map .node.sel rect { stroke: var(--stage); fill: var(--stage-soft); }
+  #map .node .lvd { fill: currentColor; }
+  #map .edge { fill: none; stroke: var(--ink-3); stroke-width: 1.3; } #map .edge.hl { stroke: var(--stage); stroke-width: 2.2; }
+  #map .arrow { fill: var(--ink-3); }
+  #map svg.focus .node.dim, #map svg.focus .edge.dim { opacity: .25; }
+  #map .empty { color: var(--ink-3); font-size: 14px; }
+  .mapcard { padding: 0 22px 18px; overflow-y: auto; font-size: 14px; }
+  .mapcard h4 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0 0 8px; line-height: 1.2; }
+  .mapcard p { margin: 8px 0; color: var(--ink-2); } .mapcard p b { color: var(--ink); font-weight: 600; }
+  .mapcard .tldr { margin: 0 0 8px; font-size: 15px; }
+  .mapcard button { margin-top: 10px; }
+  #decided { display: none; position: absolute; right: 24px; top: 100%; width: 460px; max-height: 66vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.08); z-index: 5; font-size: 13.5px; }
+  #decided.show { display: block; }
+  #decided h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .dec { padding: 8px 6px; border-bottom: 1px solid var(--rule); cursor: pointer; border-radius: 4px; } .dec:hover { background: var(--hover); }
+  .dec .id { font-size: 11px; color: var(--ink-3); margin-right: 6px; } .dec b { font-weight: 600; }
+  .dec .pick { color: var(--ok); margin-top: 2px; } .dec.deferred .pick { color: var(--ink-3); } .dec .tl { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
+  .dec .durable { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--taste); margin-left: 6px; border: 1px solid var(--taste-line); border-radius: 999px; padding: 1px 6px; }
+  .dec-open { padding: 10px 6px 4px; color: var(--ink-3); font-size: 12.5px; }
+  #decided-toggle, #map-toggle { font-size: 12px; padding: 4px 10px; }
   main { grid-row: 3; grid-column: 2; overflow-y: auto; padding: 36px 44px 60px; background: var(--panel); }
   .card { max-width: 680px; }
   .crumb { font-size: 12px; color: var(--ink-3); display: flex; gap: 12px; flex-wrap: wrap; }
@@ -129,6 +157,34 @@
   .imp.check { color: var(--check-ink); border-color: var(--stage-line); background: var(--stage-soft); }
   .imp.skim { color: var(--skim-ink); border-color: var(--rule); background: var(--bg); }
   .imp.yours { color: var(--taste); border-color: var(--taste-line); background: var(--taste-soft); }
+  /* Impact: what a wrong pick costs the system. Sits next to the level pill; blocker and high also mark the nav row. */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .pills .imp { margin-top: 0; }
+  .imp.ip-blocker { color: var(--chip-p-ink); border-color: var(--chip-p-line); background: var(--chip-p-bg); }
+  .imp.ip-high { color: var(--chip-x-ink); border-color: var(--chip-x-line); background: var(--chip-x-bg); }
+  .imp.ip-medium, .imp.ip-low { color: var(--ink-2); border-color: var(--rule); background: var(--bg); }
+  .breaks { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 62ch; } .breaks b { color: var(--chip-p-ink); font-weight: 600; }
+  .tldr { margin: -4px 0 12px; font-size: 17px; line-height: 1.4; color: var(--ink); max-width: 62ch; }
+  .details { margin-top: 16px; } .details summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); } .details .body { margin-top: 8px; }
+  .item .imk { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 6px; vertical-align: 1px; border: 1.5px solid var(--chip-p-ink); }
+  .item .imk.blocker { background: var(--chip-p-ink); } .item .imk.high { border-color: var(--chip-x-ink); }
+  .obreaks { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); } .obreaks b { font-weight: 600; color: var(--ink-3); }
+  /* Matrix: the same options as a table, options × axes, same chip colours. */
+  .optview { display: flex; justify-content: flex-end; gap: 0; margin: 18px 0 0; } .optview + .opts, .optview + .matrix { margin-top: 8px; }
+  .optview button { font-size: 12px; padding: 3px 10px; border-radius: 0; } .optview button:first-child { border-radius: 6px 0 0 6px; } .optview button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  .optview button.on { background: var(--hover); border-color: var(--ink-3); }
+  .matrix { width: 100%; border-collapse: collapse; margin: 24px 0 0; font-size: 14px; }
+  .matrix th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  .matrix td { padding: 9px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .matrix td.k { font-family: var(--serif); font-size: 17px; color: var(--ink-3); width: 28px; }
+  .matrix td.br { font-size: 12.5px; color: var(--ink-2); max-width: 22ch; }
+  .matrix .chip { display: inline-block; }
+  .mrow { cursor: pointer; } .mrow:hover td { background: var(--hover); }
+  .mrow.rec td.k, .mrow.rec .tag { color: var(--accent); } .mrow.rec td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .mrow .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+  .mrow.chosen td { background: var(--ok-soft); } .mrow.chosen td.k { color: var(--ok); }
+  .mrow.staged td { background: var(--stage-soft); } .mrow.staged td.k { color: var(--stage); } .mrow.pending td.k { color: var(--stage); }
+  .locked .mrow { cursor: default; }
+  .card.picked .matrix .mrow:not(.chosen):not(.staged):not(.pending) { opacity: .45; } .card.picked .matrix .mrow:hover { opacity: 1; }
   .title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 12px; }
   .card h2 { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1.15; margin: 0; }
   #explore { font-size: 13px; padding: 6px 12px; flex-shrink: 0; }
@@ -220,7 +276,7 @@
      that width already fits. */
   @media (max-width: 760px) {
     body { grid-template-columns: 1fr; grid-template-rows: none; height: auto; min-height: 100vh; }
-    #banner, header, nav, main, #visual, aside, footer { grid-column: 1 / -1; grid-row: auto; }
+    #banner, header, nav, main, #visual, #map, aside, footer { grid-column: 1 / -1; grid-row: auto; }
 
     /* buttons carry white-space:nowrap; without wrapping they shove the
        status text past the right edge */
@@ -244,7 +300,7 @@
     footer { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
 
     /* the fixed 420px width overflows a 390px screen */
-    #terms, #levels { left: 12px; right: 12px; width: auto; max-height: 50vh; }
+    #terms, #levels, #decided { left: 12px; right: 12px; width: auto; max-height: 50vh; }
 
     /* #visual-frame is height:100%, so the pane needs a resolved height */
     #visual { height: 78vh; }
@@ -288,6 +344,9 @@
   </div>
   <button id="terms-toggle" type="button">Terms</button>
   <div id="terms"></div>
+  <button id="decided-toggle" type="button" hidden>Decided</button>
+  <div id="decided"></div>
+  <button id="map-toggle" type="button" hidden>Map</button>
   <button id="visualize" type="button" hidden>Visualize</button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
@@ -300,6 +359,7 @@
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
+<section id="map"></section>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
 <footer>
@@ -356,7 +416,11 @@ let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
 let local = fresh();
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [] }; }
+// Details folds the reader opened, so a re-render (every poll that changes state) keeps them open.
+const openFolds = new Set();
+// The question picked on the Map; in memory only, like `selected`.
+let mapSel = null;
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], optView: "list" }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -376,8 +440,15 @@ const firstOpen = () => {
 const LEVEL_NAMES = { careful: "Decide carefully", yours: "Your call", check: "Check", skim: "Skim" };
 const LEVEL_RANK = { careful: 0, yours: 1, check: 2, skim: 3 };
 const levelOf = (q) => (q && typeof q.level === "string" && Object.hasOwn(LEVEL_NAMES, q.level) ? q.level : null);
-const byLevel = (list) => (!list.some(levelOf) ? list
-  : list.slice().sort((a, b) => LEVEL_RANK[levelOf(a) || "check"] - LEVEL_RANK[levelOf(b) || "check"] || String(a.id).localeCompare(String(b.id), undefined, { numeric: true })));
+// Impact (what a wrong pick costs the system) sorts first, then the level: the most critical
+// decision is taken first. A missing impact ranks as medium; a round with neither keeps its order.
+const IMPACT_NAMES = { blocker: "Blocker", high: "High impact", medium: "Medium impact", low: "Low impact" };
+const IMPACT_RANK = { blocker: 0, high: 1, medium: 2, low: 3 };
+const impactOf = (q) => (q && typeof q.impact === "string" && Object.hasOwn(IMPACT_RANK, q.impact) ? q.impact : null);
+const byLevel = (list) => (!list.some(levelOf) && !list.some(impactOf) ? list
+  : list.slice().sort((a, b) => IMPACT_RANK[impactOf(a) || "medium"] - IMPACT_RANK[impactOf(b) || "medium"]
+    || LEVEL_RANK[levelOf(a) || "check"] - LEVEL_RANK[levelOf(b) || "check"] || String(a.id).localeCompare(String(b.id), undefined, { numeric: true })));
+const strOf = (v) => (typeof v === "string" ? v.trim() : "");
 // Ratings: each option scored good|mixed|poor|na on the grill's axes (these four unless the agent
 // replaced them at the start). One chip per rated axis, in axis order; "na" and unrated axes show none.
 const DEFAULT_AXES = [{ key: "ux", name: "User experience" }, { key: "correct", name: "Technical correctness" }, { key: "risk", name: "Risk" }, { key: "cost", name: "Cost" }];
@@ -395,7 +466,7 @@ const visual = () => (S && S.visual && typeof S.visual === "object" ? S.visual :
 const hasVisual = () => { const v = visual(); return !!v && (Number(v.version) || 0) >= 1; }; // version 0 = first draw still running, nothing to show
 const drawing = () => { const v = visual(); return v && v.drawing && typeof v.drawing === "object" ? v.drawing : null; };
 const drawStuck = () => { const d = drawing(); return !!d && Date.now() - Date.parse(d.since || 0) > DRAW_GRACE_MS; };
-const activeView = () => (local.view === "visualize" && hasVisual() ? "visualize" : "questions");
+const activeView = () => (local.view === "visualize" && hasVisual() ? "visualize" : local.view === "map" && qs().length ? "map" : "questions");
 // A multi question takes a set of options: rec.options and answer.options. A single one
 // takes rec.option and answer.option. keysOf reads either shape, so callers need not care.
 const isMulti = (q) => !!(q && q.multi);
@@ -594,7 +665,7 @@ async function explore(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); })); }
+function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); document.body.classList.toggle("map", activeView() === "map"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderMap(); renderVisual(); renderAside(); renderFooter(); })); }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -610,6 +681,7 @@ function withInputs(fn) {
 const BOTTOM_SLACK = 32; // px from the bottom that still counts as following the thread
 const threadKey = () => {
   if (activeView() === "visualize") return "visual";
+  if (activeView() === "map") return "map:" + (mapSel || "");
   const q = byId(selected);
   return "q:" + (selected || "") + (q && q.explore ? "|x" + (q.explore.at || "") : "");
 };
@@ -646,6 +718,8 @@ function renderHeader() {
   $("terms").innerHTML = terms.length
     ? terms.map((t) => `<div class="term"><b>${esc(t.term)}</b> — ${md(t.def)}${t.avoid && t.avoid.length ? `<div class="avoid">Avoid: ${t.avoid.map(esc).join(", ")}</div>` : ""}</div>`).join("")
     : `<div class="term" style="color:var(--ink-3)">No terms yet. The agent adds vocabulary here as it settles.</div>`;
+  renderDecided();
+  const mt = $("map-toggle"); mt.hidden = !qs().length; mt.textContent = activeView() === "map" ? "Questions" : "Map";
   const levelled = qs().some(levelOf);
   $("levels-toggle").hidden = !levelled; if (!levelled) $("levels").classList.remove("show");
   renderVisualizeButton();
@@ -716,7 +790,9 @@ function renderNav() {
       const mark = s ? `<span class="mark staged">staged</span>`
         : pendingActions(q.id).some((a) => a.type !== "explore") || queuedAsks(q.id).length ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
-      el.innerHTML = `<span class="id">${esc(q.id).toUpperCase()}</span><span class="t">${esc(q.title)}</span>${mark}${word}`;
+      const ip = impactOf(q);
+      const imk = ip === "blocker" || ip === "high" ? `<span class="imk ${ip}" title="${IMPACT_NAMES[ip]}"></span>` : "";
+      el.innerHTML = `<span class="id">${esc(q.id).toUpperCase()}</span><span class="t">${imk}${esc(q.title)}</span>${mark}${word}`;
       el.onclick = () => { selected = q.id; render(); };
       nav.appendChild(el);
     }
@@ -735,15 +811,37 @@ function renderMain() {
   if (q.status === "reopened") crumb.push(`<span>reopened</span>`);
   // Your call: the agent only has a lean, and the axes do not separate the options, so no chips.
   const lv = levelOf(q), yours = lv === "yours";
-  const pill = lv ? `<div class="imp ${lv}"><b>${LEVEL_NAMES[lv]}</b>${q.levelReason ? `<span class="why-l">${esc(q.levelReason)}</span>` : ""}</div>` : "";
+  const ip = impactOf(q);
+  const pills = (lv ? `<div class="imp ${lv}"><b>${LEVEL_NAMES[lv]}</b>${q.levelReason ? `<span class="why-l">${esc(q.levelReason)}</span>` : ""}</div>` : "")
+    + (ip ? `<div class="imp ip-${ip}" title="What a wrong pick costs the system"><b>${IMPACT_NAMES[ip]}</b></div>` : "");
+  const pill = (pills ? `<div class="pills">${pills}</div>` : "") + (strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${md(q.breaks)}</p>` : "");
+  const tldr = strOf(q.tldr);
   const pend = pendingActions(q.id);
   const pendAnswer = pend.filter((a) => a.type === "answer").pop() || null;
-  const opts = (q.options || []).map((o) => {
-    // A multi question shows one set at a time: the staged set, else the one in flight, else the recorded one.
+  // A multi question shows one set at a time: the staged set, else the one in flight, else the recorded one.
+  const optState = (o) => {
     const shadow = isMulti(q) && (s.answer || pendAnswer);
     const isRec = recKeys(q).includes(o.k), chosen = !shadow && keysOf(q.answer).includes(o.k), staged = keysOf(s.answer).includes(o.k), pending = !staged && !(isMulti(q) && s.answer) && keysOf(pendAnswer).includes(o.k);
-    return `<li class="opt${isRec ? (yours ? " lean" : " rec") : ""}${chosen ? " chosen" : ""}${staged ? " staged" : ""}${pending ? " pending" : ""}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${md(o.text)}${yours ? "" : chipRow(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
-  }).join("") + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
+    return { isRec, chosen, staged, pending, cls: `${isRec ? (yours ? " lean" : " rec") : ""}${chosen ? " chosen" : ""}${staged ? " staged" : ""}${pending ? " pending" : ""}` };
+  };
+  const options = (q.options || []).filter((o) => o && typeof o === "object");
+  // Matrix: the same options as a table, offered only where options carry ratings.
+  const canMatrix = !yours && options.some((o) => o.ratings && typeof o.ratings === "object" && Object.keys(o.ratings).length);
+  const matrix = canMatrix && local.optView === "matrix";
+  const anyBreaks = options.some((o) => strOf(o.breaks));
+  const optBreaks = (o) => (strOf(o.breaks) ? `<div class="obreaks"><b>Breaks first:</b> ${md(o.breaks)}</div>` : "");
+  const listItems = matrix ? "" : options.map((o) => {
+    const { isRec, pending, cls } = optState(o);
+    return `<li class="opt${cls}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${md(o.text)}${yours ? "" : chipRow(o)}${optBreaks(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
+  }).join("");
+  const RATING_WORD = { good: "good", mixed: "mixed", poor: "poor" };
+  const matrixHtml = !matrix ? "" : `<table class="matrix"><thead><tr><th></th><th>Option</th>${axes().map((a) => `<th>${esc(a.name)}</th>`).join("")}${anyBreaks ? "<th>Breaks first</th>" : ""}</tr></thead><tbody>${options.map((o) => {
+    const { isRec, pending, cls } = optState(o); const r = o.ratings && typeof o.ratings === "object" ? o.ratings : {};
+    const cell = (a) => (typeof r[a.key] === "string" && Object.hasOwn(RATING_CLASS, r[a.key]) ? `<span class="chip ${RATING_CLASS[r[a.key]]}" title="${esc(a.name)}: ${esc(r[a.key])}">${RATING_WORD[r[a.key]]}</span>` : `<span class="na" title="${esc(a.name)}: n/a">—</span>`);
+    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${md(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${md(o.breaks)}</td>` : ""}</tr>`;
+  }).join("")}</tbody></table>`;
+  const viewToggle = canMatrix ? `<div class="optview" role="group" aria-label="Options view"><button type="button" data-ov="list" class="${matrix ? "" : "on"}">List</button><button type="button" data-ov="matrix" class="${matrix ? "on" : ""}">Matrix</button></div>` : "";
+  const opts = listItems + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
     ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${md(q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
     + (pendAnswer && pendAnswer.kind === "text" && pendAnswer.text
     ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="tag">Your answer · sending</div>${md(pendAnswer.text)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
@@ -772,14 +870,19 @@ function renderMain() {
       <div class="crumb">${crumb.join("")}</div>
       ${pill}
       <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn}</div>
-      <p class="body">${md(q.body)}</p>
-      ${opts && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
+      ${tldr ? `<p class="tldr">${md(tldr)}</p>` : `<p class="body">${md(q.body)}</p>`}
+      ${(opts || matrixHtml) && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
+      ${viewToggle}${matrixHtml}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
-      ${why}${stagedLine}${controls}
+      ${why}
+      ${tldr && strOf(q.body) ? `<details class="details" data-fold="${esc(q.id)}"${openFolds.has(q.id) ? " open" : ""}><summary>Details</summary><p class="body">${md(q.body)}</p></details>` : ""}
+      ${stagedLine}${controls}
     </article>`;
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
+  main.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => { if (f.open) openFolds.add(f.dataset.fold); else openFolds.delete(f.dataset.fold); }));
+  main.querySelectorAll("[data-ov]").forEach((b) => (b.onclick = () => { local.optView = b.dataset.ov; commit(); }));
   if (lk) return;
-  main.querySelectorAll(".opt:not(.text-answer)").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
+  main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
   $("stage-text").onclick = () => { const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
@@ -788,9 +891,99 @@ function renderMain() {
   const df = $("defer"); if (df) df.onclick = (e) => { e.preventDefault(); stageDefer(q.id); };
   const ro = $("reopen"); if (ro) ro.onclick = (e) => { e.preventDefault(); stageReopen(q.id); };
 }
+// ---- decided: every settled question in dependency order, then deferred, then the open count ----
+// Dependency order: the round order the nav shows, with a question's deps placed before it.
+function depOrder() {
+  const out = [], seen = new Set();
+  const visit = (q) => { if (!q || seen.has(q.id)) return; seen.add(q.id); for (const d of Array.isArray(q.deps) ? q.deps : []) visit(byId(d)); out.push(q); };
+  for (const [, list] of rounds()) list.forEach(visit);
+  return out;
+}
+// What the user picked, in words: the chosen options' text, else the text answer, else the rec text it accepted.
+function answerWords(q) {
+  const a = q.answer || {};
+  if (a.kind === "text") return strOf(a.text);
+  const ks = keysOf(a).length ? keysOf(a) : a.kind === "accept" ? recKeys(q) : [];
+  if (ks.length) return ks.map((k) => { const o = (q.options || []).find((x) => x && x.k === k); return o && strOf(o.text) ? `${k} · ${o.text}` : k; }).join(" + ");
+  return a.kind === "accept" ? strOf((q.rec || {}).text) || "accepted" : "";
+}
+function renderDecided() {
+  const list = depOrder(); const done = list.filter((q) => q.status === "answered"), deferred = list.filter((q) => q.status === "deferred");
+  const open = list.filter(isOpen).length;
+  const b = $("decided-toggle"); b.hidden = !qs().length; b.textContent = `Decided · ${done.length}`;
+  if (!qs().length) $("decided").classList.remove("show");
+  const row = (q, pick) => `<div class="dec ${esc(q.status)}" data-go="${esc(q.id)}"><span class="id">${esc(q.id).toUpperCase()}</span><b>${esc(q.title)}</b>${q.durable === true ? `<span class="durable" title="Hard to reverse, surprising without context, a real trade-off">durable</span>` : ""}
+    <div class="pick">${pick}</div>${strOf(q.tldr) ? `<div class="tl">${md(q.tldr)}</div>` : ""}</div>`;
+  $("decided").innerHTML = (done.length ? `<h4>Decided</h4>` + done.map((q) => row(q, `→ ${md(answerWords(q))}`)).join("") : `<div class="dec-open">Nothing decided yet.</div>`)
+    + (deferred.length ? `<h4>Deferred</h4>` + deferred.map((q) => row(q, "deferred")).join("") : "")
+    + `<div class="dec-open">${open} open</div>`;
+}
+// ---- map: columns are rounds, nodes are questions, edges are deps; laid out by position, no physics ----
+const MAP = { colW: 210, nodeW: 176, nodeH: 50, rowH: 66, top: 30, pad: 8 };
+const IMPACT_STROKE = { blocker: 3.2, high: 2.2, medium: 1.3, low: 1 };
+const clip = (t, n) => { const v = String(t ?? ""); return v.length > n ? v.slice(0, n - 1) + "…" : v; };
+function lineage(id) {
+  const up = new Set(), down = new Set();
+  const climb = (q) => { for (const d of Array.isArray(q && q.deps) ? q.deps : []) if (!up.has(d) && byId(d)) { up.add(d); climb(byId(d)); } };
+  const fall = (x) => { for (const q of qs()) if (Array.isArray(q.deps) && q.deps.includes(x) && !down.has(q.id)) { down.add(q.id); fall(q.id); } };
+  climb(byId(id)); fall(id);
+  return { up, down };
+}
+function renderMap() {
+  const box = $("map");
+  if (activeView() !== "map") { box.innerHTML = ""; return; }
+  if (mapSel && !byId(mapSel)) mapSel = null;
+  const pos = new Map(); const cols = rounds(); const { colW, nodeW, nodeH, rowH, top, pad } = MAP;
+  cols.forEach(([, list], ci) => list.forEach((q, ri) => pos.set(q.id, { x: pad + ci * colW, y: top + ri * rowH })));
+  const W = pad * 2 + Math.max(1, cols.length) * colW, H = top + Math.max(1, ...cols.map(([, l]) => l.length)) * rowH + pad;
+  const lin = mapSel ? lineage(mapSel) : null;
+  const inUp = (x) => lin && (x === mapSel || lin.up.has(x)), inDown = (x) => lin && (x === mapSel || lin.down.has(x));
+  const edges = [];
+  for (const q of qs()) for (const d of Array.isArray(q.deps) ? q.deps : []) {
+    const a = pos.get(d), b = pos.get(q.id); if (!a || !b) continue;
+    const x1 = a.x + nodeW, y1 = a.y + nodeH / 2, x2 = b.x - 4, y2 = b.y + nodeH / 2, dx = Math.max(36, Math.abs(x2 - x1) / 2);
+    const hl = lin && ((inUp(q.id) && lin.up.has(d)) || (lin.down.has(q.id) && inDown(d)));
+    edges.push(`<path class="edge${hl ? " hl" : lin ? " dim" : ""}" data-edge="${esc(d)}>${esc(q.id)}" d="M${x1} ${y1} C${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}" marker-end="url(#map-arrow)"/>`);
+  }
+  const nodes = [];
+  for (const [, list] of cols) for (const q of list) {
+    const { x, y } = pos.get(q.id); const lv = levelOf(q), ip = impactOf(q) || "medium";
+    const on = lin && (q.id === mapSel || lin.up.has(q.id) || lin.down.has(q.id));
+    nodes.push(`<g class="node ${esc(q.status)}${q.id === mapSel ? " sel" : ""}${lin && !on ? " dim" : on ? " hl" : ""}" data-node="${esc(q.id)}" transform="translate(${x} ${y})" tabindex="0" role="button">
+      <title>${esc(q.id).toUpperCase()} · ${esc(q.title)}${impactOf(q) ? " · " + IMPACT_NAMES[ip] : ""}${lv ? " · " + LEVEL_NAMES[lv] : ""}</title>
+      <rect width="${nodeW}" height="${nodeH}" rx="8" stroke-width="${IMPACT_STROKE[ip]}"/>
+      <text class="nid" x="10" y="18">${esc(q.id).toUpperCase()}${impactOf(q) ? " · " + esc(ip) : ""}</text>
+      <text class="nt" x="10" y="37">${esc(clip(q.title, 24))}</text>
+      ${lv ? `<circle class="lvd lvc-${lv}" cx="${nodeW - 12}" cy="13" r="4"/>` : ""}</g>`);
+  }
+  const heads = cols.map(([r], ci) => `<text class="col-h" x="${pad + ci * colW}" y="16">Round ${esc(r)}</text>`).join("");
+  box.innerHTML = `<svg class="${lin ? "focus" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Decision map">
+    <defs><marker id="map-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="arrow" d="M0 0L8 4L0 8z"/></marker></defs>
+    ${heads}${edges.join("")}${nodes.join("")}</svg>`;
+  box.querySelectorAll("[data-node]").forEach((g) => {
+    const pick = () => { mapSel = mapSel === g.dataset.node ? null : g.dataset.node; render(); };
+    g.onclick = pick; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  });
+}
+function renderMapCard(aside) {
+  const q = byId(mapSel);
+  if (!q) { aside.innerHTML = `<div class="head"><h3>Decision map</h3><div class="sub">${qs().length} question${qs().length === 1 ? "" : "s"}</div></div><div class="mapcard"><p>Click a question to see what it depends on and what depends on it.</p></div>`; return; }
+  const rec = q.rec || {};
+  const decided = q.status === "answered" ? `<p><b>Decided:</b> ${md(answerWords(q))}</p>`
+    : recKeys(q).length ? `<p><b>Recommended ${esc(keyLabel(rec))}:</b> ${md(recKeys(q).map((k) => ((q.options || []).find((o) => o && o.k === k) || {}).text || k).join(" + "))}</p>`
+    : rec.text ? `<p><b>Suggested:</b> ${md(rec.text)}</p>` : "";
+  const { up, down } = lineage(q.id);
+  aside.innerHTML = `<div class="head"><h3>Decision map · ${esc(q.status)}</h3><div class="sub">${esc(q.id).toUpperCase()} · round ${esc(q.round)}</div></div>
+    <div class="mapcard"><h4>${esc(q.title)}</h4>${strOf(q.tldr) ? `<p class="tldr">${md(q.tldr)}</p>` : ""}${decided}
+      ${strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${md(q.breaks)}</p>` : ""}
+      <p>${up.size ? `Depends on ${[...up].map((x) => esc(x).toUpperCase()).join(", ")}` : "A root decision"}${down.size ? ` · unlocks ${[...down].map((x) => esc(x).toUpperCase()).join(", ")}` : ""}</p>
+      <button id="map-open" class="primary" type="button">Open question</button></div>`;
+  $("map-open").onclick = () => { selected = q.id; local.view = "questions"; commit(); };
+}
 function renderAside() {
   const aside = $("aside");
   if (activeView() === "visualize") return renderFeedback(aside);
+  if (activeView() === "map") return renderMapCard(aside);
   const q = byId(selected);
   if (!q) { aside.innerHTML = ""; return; }
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
@@ -874,8 +1067,11 @@ $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
 $("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
-$("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
-$("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
+$("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("decided").classList.remove("show"); $("terms").classList.toggle("show"); };
+$("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("decided").classList.remove("show"); $("levels").classList.toggle("show"); };
+$("decided-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.remove("show"); $("decided").classList.toggle("show"); };
+$("decided").onclick = (e) => { const r = e.target.closest("[data-go]"); if (!r || !byId(r.dataset.go) || e.target.closest("a")) return; selected = r.dataset.go; local.view = "questions"; $("decided").classList.remove("show"); commit(); };
+$("map-toggle").onclick = () => { if (activeView() === "map") local.view = "questions"; else { local.view = "map"; if (!mapSel && byId(selected)) mapSel = selected; } commit(); };
 // ---- theme: data-theme forces light/dark; "system" follows the OS via light-dark() ----
 const THEMES = ["system", "light", "dark"];
 let theme = document.documentElement.dataset.theme || "system";
@@ -894,6 +1090,7 @@ applyTheme();
 document.addEventListener("click", (e) => {
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");
+  if (!e.target.closest("#decided") && !e.target.closest("#decided-toggle")) $("decided").classList.remove("show");
 });
 document.addEventListener("keydown", (e) => {
   if (!((e.metaKey || e.ctrlKey) && e.key === "Enter")) return;

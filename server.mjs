@@ -650,6 +650,8 @@ const ANSWER_KINDS = ["accept", "option", "text"];
 // without `level` and an option without `ratings` render as before (no pill, no chips).
 const LEVELS = ["skim", "check", "careful", "yours"];
 const RATINGS = ["good", "mixed", "poor", "na"];
+// What a wrong pick costs the system; the page sorts a round by it (missing ranks as medium).
+const IMPACTS = ["blocker", "high", "medium", "low"];
 const DEFAULT_AXES = [{ key: "ux", name: "User experience" }, { key: "correct", name: "Technical correctness" }, { key: "risk", name: "Risk" }, { key: "cost", name: "Cost" }];
 function validateState(s) {
   const need = (ok, msg) => { if (!ok) bad(msg); };
@@ -664,7 +666,7 @@ function validateState(s) {
     list.forEach((m, i) => need(isObj(m) && (m.who === "user" || m.who === "agent") && str(m.text) && (m.at === undefined || str(m.at)),
       `${where}[${i}] must be {"who":"user"|"agent","text":"…","at":"ISO"}`));
   };
-  for (const k of ["topic", "intent", "doc", "project", "created", "note"]) check(s, k, str, `${k} must be a string`);
+  for (const k of ["topic", "intent", "doc", "project", "created", "note", "pack"]) check(s, k, str, `${k} must be a string`);
   if ("finished" in s) {
     need(isObj(s.finished), 'finished must be an object ({"doc","visual","at"})');
     texts(s.finished, ["doc", "visual", "at"], "finished");
@@ -714,7 +716,10 @@ function validateState(s) {
     check(q, "level", (v) => LEVELS.includes(v), `${w}.level must be one of ${LEVELS.join("|")}`);
     check(q, "levelReason", str, `${w}.levelReason must be a string`);
     if ("level" in q) need(str(q.levelReason) && q.levelReason.trim() !== "", `${w}.levelReason is required with a level: a short line saying what drove it ("high stakes, close call")`);
+    texts(q, ["tldr", "breaks"], w);
+    check(q, "impact", (v) => IMPACTS.includes(v), `${w}.impact must be one of ${IMPACTS.join("|")}`);
     (q.options || []).forEach((o, i) => {
+      check(o, "breaks", str, `${w}.options[${i}].breaks must be a string`);
       if (!("ratings" in o)) return;
       const where = `${w}.options[${i}].ratings`;
       // Your call means the axes do not separate the options, so ratings there would be noise.

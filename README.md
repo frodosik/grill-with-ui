@@ -4,8 +4,10 @@ A skill for coding agents that moves a "grilling" design interview out of the te
 onto a local browser page. The agent asks its questions as cards, each with lettered options
 and a highlighted recommendation. You answer them in any order, defer or reopen them, discuss
 any single one in its own thread without losing the rest of the session, and press one
-button, **Send to Agent**, to ship everything you staged as a single turn. At the end the
-agent writes an exhaustive design doc for the topic.
+button, **Send to Agent**, to ship everything you staged as a single turn. Each card leads
+with its conclusion and with what breaks first if it is decided wrong, the most critical
+questions come first, and the agent backs its options with researched patterns, figures and
+sources. At the end the agent writes an exhaustive design doc for the topic.
 
 ![A grill in progress: the recommended option accepted on one question, a question asked in
 another one's discussion thread, both shipped with one Send, the agent's reply and next round
@@ -93,16 +95,36 @@ appears in the discussion panel when the agent is done. The agent answers
 threads, writes the tables, records your answers, and adds the next round of questions to
 the page.
 
+A card reads top-down by importance: an **impact** pill (blocker, high, medium, low) and a
+**Breaks first** line, the title with a one-sentence conclusion, the options (each may carry
+its own Breaks first line and a **More** fold), the recommendation's why, and **What changed**
+when the agent moved its recommendation (older moves fold under History). Risk callouts and
+figures follow; the body and the rest of the agent's content blocks (lists, tables, code,
+quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**. Rounds
+sort by impact first. **Sources** lists the agent's references: web links, and code chips
+that open the cited lines in a snippet popover (also inline as `[[path:line]]` in any text;
+secrets, `.git` and `node_modules` are never shown). **Diagram** next to Explore deeper asks
+the agent at once for a figure of how the options differ (a flow, a side-by-side comparison,
+or a sequence). **Matrix** switches a rated card's options to an options × axes table. In
+the header, **Map** draws the decision map (rounds as columns, dependencies as edges; click a
+node to see its lineage), and **Decided · N** opens a drawer with every answer in dependency
+order, its conclusion, and a durable marker on decisions that are hard to reverse.
+
+For a domain the skill knows, the agent starts from a **pack** in [`packs/`](packs/)
+(software product, business): its axes, what usually breaks first there, and where to
+research.
+
 New questions say how much attention they deserve: an **importance level** (Skim, Check, Decide
 carefully, or Your call) with a one-line reason; **Levels** in the header explains them. The
-question list puts Decide carefully and Your call first within each round and labels only
-those two. Under each option a row of chips rates it on user experience, technical
+question list sorts each round by impact, then puts Decide carefully and Your call first,
+and labels only those two levels. Under each option a row of chips rates it on user experience, technical
 correctness, risk, and cost (green good, yellow mixed, red poor), so the trade-offs read at
 a glance; the agent swaps in its own axes at the start only when those clearly do not fit
 the topic. Unrated axes and axes that do not apply show no chip. A Your-call question is
 taste, so it shows the agent's **My lean** and no chips. Older questions without a level
-show no pill; **Levels** is hidden when no question has a level. Rounds without levels
-keep their original order; otherwise, unlevelled questions sort with Check, ties use
+show no pill; **Levels** is hidden when no question has a level. Rounds without impact or
+levels keep their original order; otherwise, questions without an impact sort as medium,
+unlevelled questions sort with Check, ties use
 natural question-id order, and the default open-question selection follows that order.
 
 **Visualize** in the header asks the agent for one picture of the design so far: an
@@ -131,7 +153,8 @@ visual next to the design doc as
 
 **Finish grill** sends at once (after an inline confirm), including the same pending items
 as Send; the agent writes the design doc to the path shown in the header (default
-`docs/<topic>-design.md` in your project) and stops.
+`docs/<topic>-design.md` in your project), with the figures exported as SVG next to it and a
+**Sources** section, and stops.
 
 To pick up an unfinished grill, in the same project:
 
@@ -163,20 +186,23 @@ Session state lives outside your repo, so there is nothing to gitignore:
     listener.json  heartbeat written by a running `wait`
     serve.log      server output from `serve --detach`
     visual.html    the prototype or diagram, served at /visual
+    figures/       SVG figures the agent wrote, served at /figure
 ```
 
 `<project-key>` is the git common root of the project with slashes turned into dashes, so
 every worktree of a repo sees the same sessions; outside git it is the working directory.
 
 In this repo: `server.mjs` (the server and CLI), `page.html` (the page), `SKILL.md` (the
-prompt the agent follows), `test/`, and `design/` + `docs/design.md` (how it was designed).
+prompt the agent follows), `blocks.md` (how the agent composes a card), `packs/` (domain
+packs), `markdown.mjs` and `figure.mjs` (renderers the page inlines verbatim), `test/`, and
+`design/` + `docs/` (how it was designed; `docs/rich-grill-design.md` is the card contract).
 `design/record-demo.mjs` re-records the GIF above by driving the real page; it needs
 Playwright and `ffmpeg`.
 
 ## Server commands
 
 ```
-node server.mjs new      --topic T [--doc P]                  create a session, print its folder
+node server.mjs new      --topic T [--intent I] [--doc P]     create a session, print its folder
 node server.mjs serve    --session DIR [--port N] [--host ADDR | --lan] [--open | --open-command P] [--detach]
                                                           serve the page; print one line per Send
                                                           (--detach: in the background, output in serve.log)
@@ -185,6 +211,7 @@ node server.mjs pending  --session DIR                         print sends past 
 node server.mjs wait     --session DIR [--after N] [--timeout S]  block until the next send (exit 3 on timeout)
 node server.mjs url      --session DIR [--timeout S] [--all]   print the running server's url (--all adds the LAN URL)
 node server.mjs patch    --session DIR [--file P]              apply a JSON patch (stdin or P) to state.json
+node server.mjs figure   --session DIR --q ID [--index N] --out P.svg  export a question's Nth figure (from 1) as light SVG
 ```
 
 Loopback is the default. Pass `--lan` when you answer from a second machine on the
@@ -229,14 +256,22 @@ remain trusted: POSTs without an Origin header are allowed after the Host check.
 with an opaque origin, even when opened in a separate tab. They cannot read the grill's
 session responses or submit an accepted Send. This sandbox does not disable networking;
 the [visual brief](visual-brief.md#the-file) defines the artifact's offline requirements.
-POST bodies over 1 MB on `/send` and `/theme` are refused with 413.
+POST bodies over 1 MB on `/send` and `/theme` are refused with 413. `/figure?f=figures/<name>.svg`
+serves only regular files in the session's `figures/` folder (≤ 200 KB) as `image/svg+xml`
+under `default-src 'none'`, and the page shows them only through `<img>`. `/ref` serves at most
+80 lines of a file under the project root (resolved with realpath, so symlinks cannot escape),
+refusing `.git/`, `node_modules/`, `.env*`, keys, files over 1 MB and binaries.
 
 `GRILL_HOME` overrides `~/.grill-with-ui`.
 
 ## Tests
 
 ```sh
-node --test test/server.test.mjs
+node --test test/*.test.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/ask.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/map.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/blocks.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/refs.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/page.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual-visual.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
@@ -251,5 +286,10 @@ The manual-visual check covers explicit regeneration and sandbox isolation both 
 iframe and in a separate tab. The focused toggle check covers both drawing modes, the
 choice at Send time, and per-grill persistence. The listener check starts a `serve --detach`
 server and a real `wait`, and covers the page's "No agent is listening" status appearing,
-clearing, and returning. Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
+clearing, and returning. `test/*.test.mjs` covers the server, the markdown and figure
+renderers, and the parity of their inline copies in the page. The ask check covers immediate
+discussion messages and their queueing while the agent is busy; map covers impact sorting,
+Map, Decided and Matrix; blocks renders every block type and figure kind plus the worked
+example from `blocks.md`; refs covers What changed, Sources, the snippet popover and Diagram.
+Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
 from these browser checks.

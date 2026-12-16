@@ -2,8 +2,9 @@
 
 Read this before you write a round's questions. It is the vocabulary of a question card
 (fields, content blocks, figures, refs) with copy-paste examples, and the rules that order it.
-The schema and limits come from `docs/rich-grill-design.md`; this file is how to use them well.
-Every field here is optional for the validator; the rules below say when to give it.
+The schema comes from `docs/rich-grill-design.md` and the limits here match `patch`'s
+validator (`validateState` in `server.mjs`, which wins if they ever differ); this file is how to
+use them well. Every field here is optional for the validator; the rules below say when to give it.
 
 **Language.** The JSON keys and enums stay English. Every user-visible string (`title`,
 `tldr`, `breaks`, option `text`, block text, captions, labels, notes) is written in the
@@ -18,7 +19,10 @@ The page lays a card out top-down by importance, and you write it the same way:
 3. `options` with rating chips (and option `breaks`).
 4. `rec.why`, then `rec.changed` when the rec moved.
 5. Unfolded blocks: risk/warn callouts and figures by default, or any block with `"fold": false`.
-6. **Details** fold: `body` and every other block. It starts closed when the card has a `tldr`.
+6. **Details** fold (closed): `body` and every other block, including `"fold": true` ones.
+
+The fold exists only when the card has a `tldr`. Without one, `body` shows under the title and
+every block shows in order, `fold` ignored: another reason every non-trivial card gets a `tldr`.
 
 The **inverted-pyramid** rule: the user who reads only lines 1–2 knows what you recommend and
 what it costs; the user who reads to step 4 can decide; everything after is evidence they open
@@ -70,9 +74,12 @@ user learns to ignore the pill.
 
 ## 3. Content blocks
 
-Every block is `{ "type": "…", "fold"?: boolean, … }`. Limits: ≤ 12 per question, ≤ 4 per
-agent thread message. Text fields are block markdown (section 6) unless noted. A good card
-carries 2–5 blocks; each must change the decision or the user's confidence in it.
+Every block is `{ "type": "…", "fold"?: boolean, … }` with only the fields shown for its type:
+`patch` rejects an unknown type or field (a typo fails loudly). Limits: ≤ 12 per question, ≤ 4
+per agent thread message (only agent messages carry blocks and refs). Text fields are block
+markdown (section 6) unless noted, ≤ 4 000 chars; titles, captions and step titles ≤ 200;
+lists and steps 1–20 items. A good card carries 2–5 blocks; each must change the decision or
+the user's confidence in it.
 
 **callout**: one key point, coloured by tone (`info|tip|insight|warn|risk`). `risk`/`warn`
 show unfolded. Use for the one fact that must not be missed. Not for paragraphs of prose.
@@ -80,13 +87,15 @@ show unfolded. Use for the one fact that must not be missed. Not for paragraphs 
 { "type": "callout", "tone": "risk", "title": "Binding answers", "text": "A support bot's answer counts as the company's statement." }
 ```
 
-**list**: enumerations (`bullet|numbered|check`; check items are `{text, done}`). Use for
+**list**: enumerations (`style`: `bullet|numbered|check`, default bullet; items are strings,
+and only check items may be `{text, done}`). Use for
 3–7 parallel items. Not for an argument (that is prose) or a comparison (that is a table).
 ```json
 { "type": "list", "style": "check", "items": [{ "text": "Tenant filter applied in the query", "done": true }, { "text": "Filter covered by a test", "done": false }] }
 ```
 
-**table**: comparison with its own columns; `highlight` marks one column (0-based index).
+**table**: comparison with its own columns (≤ 8 columns, ≤ 40 rows, every row exactly one cell
+per column; cells are block markdown, headers inline); `highlight` marks one column (0-based index).
 Use when rows × columns carry data the option ratings cannot. Not to restate the ratings
 (the Matrix toggle already does).
 ```json
@@ -111,7 +120,8 @@ after. Not for abstract trade-offs.
 { "type": "beforeAfter", "before": { "title": "Today", "text": "Bot: *Refunds are possible within 60 days.* (no source)" }, "after": { "title": "With the gate", "text": "Bot: *I could not find this in our docs. I've passed you to a person.*" } }
 ```
 
-**metric**: numbers and estimates (`tone`: `good|mixed|poor|neutral`). Use for the 1–4 numbers
+**metric**: numbers and estimates (≤ 8 items; `value` a number or a plain string ≤ 40 chars,
+`label` ≤ 80, `hint` ≤ 300; `tone`: `good|mixed|poor|neutral`). Use for the 1–4 numbers
 the decision turns on, with how you got them in `hint`. Not for invented precision: say "≈"
 and the assumption.
 ```json
@@ -124,13 +134,13 @@ would be overkill. Not when options differ structurally (use a figure).
 { "type": "steps", "items": [{ "title": "Retrieve", "text": "top 8 chunks, tenant-filtered" }, { "title": "Gate", "text": "below threshold → handoff" }, { "title": "Answer", "text": "with citations" }] }
 ```
 
-**scenario**: "imagine user X does Y" (`tone`: `good|poor|neutral`). Use to make a failure or
+**scenario**: "imagine user X does Y" (`tone`: `good|mixed|poor|neutral`). Use to make a failure or
 benefit felt through one concrete person. Not as decoration on a skim question.
 ```json
 { "type": "scenario", "title": "A visitor asks an uncovered question", "text": "Asks about a discount that is not in the KB.", "outcome": "Option A: the bot invents one. Option B: handoff with transcript.", "tone": "poor" }
 ```
 
-**patterns**: researched prior art and anti-patterns (`verdict`: `use|consider|avoid`, `href`
+**patterns**: researched prior art and anti-patterns (≤ 10 items; `verdict`: `use|consider|avoid`, `href`
 to the source). Use after research (section 8) found something that bears on the options. Not
 for generic best practice the user already knows.
 ```json
@@ -139,8 +149,8 @@ for generic best practice the user already knows.
 
 **figure**: a diagram; see section 4.
 
-Unknown types are rejected by `patch`. Tones differ by block: callout has five, metric four,
-scenario three; use only the listed values.
+Tones differ by block: callout has five (`info|tip|insight|warn|risk`, `tone` required),
+metric and scenario four (`good|mixed|poor|neutral`); use only the listed values.
 
 ## 4. Figures
 
@@ -173,7 +183,9 @@ Flow (one design, left to right by `col`):
     { "from": "api", "to": "inbox", "label": "below threshold", "style": "dashed" } ] }
 ```
 
-Compare (one panel per option; `option` is the option letter, ≤ 3 chars):
+Compare (one panel per option; `option` must be one of the question's option letters, and
+`title` is required). The page stacks the panels in the card under option headers and marks
+the recommended one; the exported SVG puts them side by side:
 ```json
 { "type": "figure", "kind": "compare", "caption": "Where the tenant filter lives",
   "panels": [
@@ -198,11 +210,18 @@ Sequence (actors left to right, steps top to bottom):
 
 Fallback for anything else (a state chart, a hand-drawn layout): write an SVG to
 `<session>/figures/<name>.svg` (lower-case, digits, hyphens; ≤ 200 KB; it is shown through
-`<img>`, so no scripts or external assets) and add
+`<img>`, so no scripts or external assets) **before** the patch that references it (`patch`
+checks the file exists), then add
 `{ "type": "figure", "file": "figures/q3-states.svg", "caption": "…" }`.
 
 A **Diagram** click sends `{ "q": "q3", "type": "figure" }`: add one figure block to that
-question (in the send's one patch) of the kind that best shows how its options differ.
+question (in the send's one patch; `blocks` is replaced whole, so give the existing blocks
+too) of the kind that best shows how its options differ.
+
+Finish exports a question's figure blocks with
+`node server.mjs figure --session S --q q3 --index 2 --out docs/<slug>-q3-2.svg` (light
+theme). `--index` counts only that question's figure blocks, from 1 (default 1); figures on
+thread messages are not exported.
 
 ## 5. Refs: cite what you found
 
@@ -215,8 +234,13 @@ thread message:
   { "kind": "web", "href": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/", "title": "OWASP LLM01: Prompt Injection", "note": "indirect injection via retrieved documents" } ]
 ```
 
-- **Code refs**: `path` is relative to the session's `project` root; give `line` (and `end`
-  for a range). Cite only lines you actually read in this session. Secrets, `.env*`, keys,
+Limits: ≤ 12 refs per question, ≤ 6 per agent thread message; `note` ≤ 300, `title` ≤ 200;
+only the fields shown are accepted. The card shows them as a **Sources** row; a code chip
+opens a snippet popover.
+
+- **Code refs**: `path` is relative to the session's `project` root (no `.` or `..`
+  segments); `line` ≥ 1 is required, `end` (for a range) is ≥ `line` and at most `line` + 200.
+  Cite only lines you actually read in this session. Secrets, `.env*`, keys,
   `.git/`, `node_modules/` and binaries are refused by the server; do not cite them.
 - **Inline chips**: inside any block-markdown text write `[[src/answer/route.ts:42]]` or
   `[[src/answer/route.ts:42-60]]`; the user clicks it and sees the snippet. Use a chip at the
@@ -230,9 +254,11 @@ thread message:
 
 ## 6. Block markdown cheat sheet
 
-`body`, option `detail`, and text fields of blocks render as block markdown. Option `text`,
-explore pros/cons stay **inline only** (bold, italic, `code`, links, chips). Raw HTML never
-renders. Plain single-line text renders exactly as before.
+`body`, `rec.why`, option `detail`, thread message `text`, table cells, and text fields of
+blocks render as block markdown. `tldr`, `breaks`, option `text` and `breaks`, `rec.text`,
+`rec.changed`, term `def`, block titles, captions, labels and hints, and explore pros/cons stay
+**inline only** (bold, italic, `code`, links, chips). `title`, metric `value` and figure labels
+are plain text. Raw HTML never renders. Plain single-line text renders exactly as before.
 
 | Write | Renders as |
 |---|---|
@@ -261,7 +287,9 @@ rec (an answer, a finding, a thread point) and **what it changed** in the trade-
 { "id": "q4", "updated": true, "rec": { "option": "B", "why": "…", "changed": "Q2 settled one shared index for all tenants, so a filter after search would read other tenants' chunks; B filters inside the query." } }
 ```
 
-- The server moves the old rec to `recHistory`; never write `recHistory` yourself.
+- The server moves the old rec to `recHistory` (≤ 10, newest last); a patch naming
+  `recHistory` is rejected. The card shows the latest change as **What changed** under the
+  why and folds older ones under History. `changed` ≤ 300 chars.
 - Rewording only `why` with the same key(s) needs no `changed` and makes no history.
 - Pair it with `updated: true` on an open question, as SKILL.md says.
 - Bad: "Updated after discussion." Good: names the cause and the new weakest axis.

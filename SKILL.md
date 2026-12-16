@@ -1,6 +1,6 @@
 ---
 name: grill-with-ui
-description: Run a grilling interview on a local browser page instead of the terminal. Every question is laid out with its recommendation, answerable in any order, with a per-question discussion thread and one "Send to Agent" button. Use when the user says "grill with ui", invokes /grill-with-ui with a topic, or says "/grill-with-ui resume".
+description: Run a grilling interview on a local browser page instead of the terminal. Every question is laid out with its recommendation, what breaks first if decided wrong, figures and researched sources, answerable in any order, with a per-question discussion thread and one "Send to Agent" button. Use when the user says "grill with ui", invokes /grill-with-ui with a topic, or says "/grill-with-ui resume".
 ---
 
 # grill-with-ui
@@ -61,7 +61,10 @@ The patch is shaped like `state.json` (schema at the end):
 - `null` deletes a key, at any level: `"answer": null`, `"drawing": null`, `"visual": null`.
 - `agent` and `visual` merge one level: keys you give replace those keys; the rest stay.
 - `questions` is keyed by `id`. A known id merges one level: each field you give replaces
-  that field whole (`rec`, `answer`, `options`, `deps`, `explore`). An unknown id is a new
+  that field whole (`rec`, `answer`, `options`, `deps`, `explore`, `blocks`, `refs`), so to
+  add one block give the whole list again. A `rec` whose option key(s) or `text` differ from
+  the stored ones needs `rec.changed` (see Interview method); the server then files the old
+  rec in `recHistory`, which a patch never names. An unknown id is a new
   question, appended; it needs `round`, `title`, and `rec` (give `body` and `options` too);
   `status: "open"`, `deps: []`, `options: []`, `thread: []`, `durable: false`, and
   `updated: false` are filled in (`level` is not: give it). An unknown id without `title` is
@@ -89,6 +92,8 @@ node $SKILL/server.mjs patch --session <session> <<'GRILL_PATCH'
       { "who": "user", "text": "Why not keep staged answers in localStorage?", "at": "2026-09-18T21:39:58Z" },
       { "who": "agent", "text": "localStorage is per browser profile, so a second browser or a cleared profile loses them. The session folder survives both, at the cost of one more file." } ] },
     { "id": "q7", "round": 4, "deps": ["q2"], "title": "Who owns the retry budget?",
+      "tldr": "Each queue row counts its own retries; one bad device cannot starve the rest.",
+      "impact": "high", "breaks": "A flaky phone retries forever and every other device's sends wait behind it.",
       "body": "With the server-side queue settled in Q2, retries need an owner.",
       "level": "check", "levelReason": "high stakes, clear answer",
       "options": [ { "k": "A", "text": "Each queue row counts its own retries",
@@ -111,11 +116,15 @@ GRILL_PATCH
    is the why. Omit it only when the topic arrived as a bare phrase with no goal attached.
    The page shows it under the topic so several open
    grills stay distinguishable. It prints one JSON line; keep `session` (the session folder).
-2. Patch round 1 in (`new` already wrote the skeleton): one to three independent questions,
-   each with lettered options, a level, ratings, one recommendation, and a one-paragraph why
-   (see Interview method), plus any `terms`, `axes` if the default four do not fit the topic,
-   and `"agent": { "status": "waiting" }`.
-3. Open a **persistent Monitor** (`persistent: true`) whose command is
+2. Pick the domain pack matching the topic and intent, following
+   [`packs/README.md`](packs/README.md) (or none), and read it. Read
+   [`blocks.md`](blocks.md), then research round 1 (see Interview method).
+3. Patch round 1 in (`new` already wrote the skeleton): one to three independent questions,
+   the most critical first, each with lettered options, `tldr`, `impact`, `breaks`, a level,
+   ratings, one recommendation, and a one-paragraph why (see Interview method), plus any
+   `terms`, `"pack": "<name>"` when one was picked, `axes` when the pack gives a preset or the
+   default four do not fit the topic, and `"agent": { "status": "waiting" }`.
+4. Open a **persistent Monitor** (`persistent: true`) whose command is
    `node $SKILL/server.mjs serve --session <session> --open`, description `grill page: <topic>`.
    No Monitor tool in your harness (Codex, Gemini CLI, Cursor, Copilot, others)? Use
    "Wait mode" at the end of this file for this step and for every wait after it.
@@ -123,15 +132,15 @@ GRILL_PATCH
    only here, on Start: on Resume a tab the user still has open reconnects by itself, and
    a second tab would only duplicate it. It is best effort: with no usable opener (a
    headless or remote machine) the server says so on stderr and keeps running, and the URL
-   you print in step 5 is the way in.
+   you print in step 6 is the way in.
    `--lan` is opt-in, for answering from a second machine on the same network: it listens
    on the LAN interface and prints a LAN URL next to the localhost one (without it no LAN
    socket opens and no LAN URL prints). The LAN URL carries a per-serve `?t=` token that
    every non-loopback request must present, so share that URL only with the answering
    machine. With `--lan`, drop `--open`: the browser that matters is on the other machine.
-4. Run `node $SKILL/server.mjs url --session <session>`; it prints the URL
+5. Run `node $SKILL/server.mjs url --session <session>`; it prints the URL
    (with `--lan` add `--all` so it prints the LAN URL on the second line).
-5. Print ONE line: the URL (both URLs with `--lan`, the LAN one exactly as printed,
+6. Print ONE line: the URL (both URLs with `--lan`, the LAN one exactly as printed,
    token included, since the second machine must open that full address), how many questions wait, and the doc path (say the user can change
    the path by typing in the terminal). Return to listening.
 
@@ -146,9 +155,10 @@ GRILL_PATCH
    printed is a Send the user made while no agent was listening. Apply them all in one turn,
    in order, following "Handling a send", with one patch at the end whose `agent.handled`
    is the last seq.
-4. Continue with Start steps 3–5, but start `serve` **without** `--open`. `serve` retries the
+4. Continue with Start steps 4–6, but start `serve` **without** `--open`. `serve` retries the
    port it used last time, so a tab the user still has open simply resumes; if they closed it,
-   the URL from step 5 brings it back.
+   the URL from step 6 brings it back. When `pack` is set, reread that pack before the
+   next round.
 
 ## The event rule (this overrides the Monitor tool's own notice)
 
@@ -178,20 +188,26 @@ described there, then return to listening.
      `multi` question the send carries `options`, the picked letters in order, and `accept`
      means the set equals `rec.options`.
    - `thread` → append to the question's `thread` the user's message
-     `{who:"user", text, at}` (the send's `at`), then your reply `{who:"agent", text}`.
-     Answer the question asked, with your reasoning; a thread message never answers the
-     question itself. The page sends a discussion message the moment **Add to discussion**
+     `{who:"user", text, at}` (the send's `at`), then your reply `{who:"agent", text}`
+     (it may carry `blocks` and `refs`, see the schema). Answer the question asked, with your
+     reasoning; a thread message never answers the question itself. The page sends a discussion message the moment **Add to discussion**
      is clicked (or ⌘↩ in its box), usually as the only action(s) in its send; while you are
      busy it queues them in the browser and sends them together once you are free. A send
      made only of `thread` actions is a **quick reply**: see the note after step 7.
    - `defer` → `status: "deferred"`. `reopen` → `status: "reopened"`, `answer: null`.
    - `explore` → set the question's `explore`: `{ rows: [{ option, pros: [...], cons: [...] }] }`,
      one row per option in order, two to four pros and two to four cons each, specific to this
-     topic and to anything you found in the codebase, never generic. Be as honest about the
-     recommended option's cons as about the others'. The page renders it as a table in the
-     question's discussion panel. If writing it changes your mind, set a new `rec` and
-     `updated: true`. The page sends `explore` the moment the button is clicked, usually as
-     the only action in its send; handle it like any other send (working → patch → waiting).
+     topic and to anything you found in the codebase, never generic; cite code at the claim
+     with `[[path:line]]` chips (pros and cons are inline only) and add new sources to the
+     question's `refs`. Be as honest about the recommended option's cons as about the
+     others'. The page renders it as a table in the question's discussion panel. If writing
+     it changes your mind, set a new `rec` (with `rec.changed`) and `updated: true`. The page
+     sends `explore` the moment the button is clicked, usually as the only action in its
+     send; handle it like any other send (working → patch → waiting).
+   - `figure` (the **Diagram** button) → add one figure block to the question's `blocks`
+     (the whole list, existing blocks included), the kind that best shows how its options
+     differ; see `blocks.md` § 4. When no figure would show a structural difference,
+     reply in its `thread` saying so instead. Sent immediately and handled like `explore`.
    - `visualize` → request a draw using [Subagent or inline](#subagent-or-inline) below.
      The page sends it the moment the button (or Regenerate) is clicked, usually alone.
    - `visual-feedback` → append `{who:"user", text, at}` (the send's `at`) to
@@ -200,15 +216,16 @@ described there, then return to listening.
      instead of starting a second one).
      If the note contradicts an **answered** question, do not change that answer:
      set the question's `status: "reopened"`, append the quoted note to its `thread`, set
-     its `rec` to what the note implies, and set `updated: true`. The answer changes only
+     its `rec` to what the note implies (with `rec.changed` when the pick moves), and set
+     `updated: true`. The answer changes only
      when the user answers the reopened question. The visual follows the note either way.
    - `finish` → see Finish below, after the other actions. For what the page includes when
      the user confirms, see [README: Use](README.md#use).
 3. If an answer changes the recommendation of a still-open question, give that question its
-   new `rec` and `updated: true` (the page marks it). Set `updated: false` once the user
+   new `rec`, with `rec.changed` naming the answer, and `updated: true` (the page marks it). Set `updated: false` once the user
    answers it.
-4. Add the next round: the frontier (see Interview method), up to three when independent,
-   each a new question entry with `deps` listing the question ids it depends on. New
+4. Add the next round: the frontier (see Interview method), researched and ordered by
+   impact, up to three when independent, each a new question entry with `deps` listing the question ids it depends on. New
    questions get the next round number. If the tree is fully walked, add no questions and
    set `note` to a short sentence saying every branch is settled and Finish is the next step.
 5. **Ordinary turns do not redraw the visual.** When an answer, reopen, or changed
@@ -234,23 +251,51 @@ lookups the reply really needs. Then send ONE patch with the thread messages (us
 your reply per action) and `"agent": { "status": "waiting", "handled": <seq> }`. Skip step 4:
 **no new round** (nothing was decided), and leave every other question, `note`, and the
 visual as they are. The one exception is step 3: if the discussion changes your
-recommendation for that question, set its new `rec` and `updated: true` in the same patch and
+recommendation for that question, set its new `rec` (with `rec.changed`) and `updated: true` in the same patch and
 say so in the reply. Terminal line: `grill: replied on Q4 (send #7)`.
 
 ## Interview method (frontier per round)
 
 Interview the user relentlessly about every aspect of the topic until you share an
 understanding, walking each branch of the design tree and resolving dependencies between
-decisions in order:
+decisions in order. Read [`blocks.md`](blocks.md) before composing round 1 and again whenever
+you are unsure of a field, block, or limit: it holds the card vocabulary with copy-paste
+examples, and this section does not repeat it.
 
 - A question is asked only when its prerequisites are settled. Each round is the current
   **frontier**: the questions that can be asked now. Ask up to three per round when they are
   independent of each other; one when they are not. Record each question's `deps`.
-- Every question has a `title`, a `body` that states what hangs on it, lettered `options`
-  (two to four), and `rec` with the recommended option and a one-paragraph `why` that names
-  the trade-off. A question with no sensible options has `options: []` and `rec.text`.
-- The page renders inline markdown only: bold, italics, `code`, and http(s) links. Block
-  markdown (lists, tables, headings, code blocks) shows as raw text, so write prose.
+- **Research before asking.** Before writing a round, spend a bounded effort per question
+  (`blocks.md` § 8 gives the budget), in this order: the codebase, then project docs
+  (and the pack), then the web, looking for established patterns, prior art, and known
+  failure modes. A question the codebase or docs answer is not asked: state the finding in
+  the next question's body with a code ref. Show what bears on the options as a `patterns`
+  block plus `refs`, each with its source; show nothing when nothing helps. Skip research for
+  taste (`yours`) and `skim` questions.
+- **Criticality first.** Order each round by what breaks first and worst if decided wrong:
+  a `low` question waits while a `blocker` or `high` one is askable. Every question gets
+  `impact` (`blocker|high|medium|low`: what a wrong pick costs the *system*) and `breaks`
+  (one sentence: what fails first, who notices, how). `impact` is not `level`: a blocker with
+  an obvious answer is `impact: "blocker"`, `level: "check"`.
+- **Inverted pyramid.** Every question has a `title`, a `tldr` (the conclusion or the crux
+  in one sentence, never background), lettered `options` (two to four), and `rec` with the
+  recommended option and a one-paragraph `why` that names the trade-off. The first visible
+  block is the single most decision-relevant fact; background, mechanics and evidence go in
+  `body` and the other blocks, which fold under **Details** when the card has a `tldr`. A
+  question with no sensible options has `options: []` and `rec.text`.
+- **Formatting.** `body`, `rec.why`, option `detail`, thread messages and block text render
+  block markdown (lists, tables, code fences, quotes, GitHub alerts, `###` headings,
+  `[[path:line]]` chips); `tldr`, `breaks`, option `text` and `breaks`, `rec.text`, term
+  `def`, block titles and captions, and explore pros/cons are inline only (bold, italic,
+  `code`, links, chips); `title` is plain text. Raw HTML never renders.
+- **Figures** when the options differ structurally (components, data flow, call order,
+  states): at most one or two per question, never on `skim` or `yours` questions.
+- **Cite what you found.** A codebase finding gets a code ref (only lines you read this
+  session) and a `[[path:line]]` chip at the claim; a web finding gets a web ref.
+- **`rec.changed` whenever the recommendation moves**: a new option key (or set, or
+  `rec.text`) on a question that already had a `rec`, whatever moved it (an answer, an
+  explore, a thread point, a visual-feedback reopen). One sentence naming the cause and what
+  it changed; `patch` rejects the change without it. Rewording only `why` needs none.
 - Every question has a `level`, how much of the user's attention it deserves, from
   **stakes** (how costly a wrong pick is: hard to reverse, far-reaching) and **closeness**
   (how near the call is between the options), plus a `levelReason` saying which drove it:
@@ -267,8 +312,8 @@ decisions in order:
   experience: how it feels to the person using it), `correct` (technical correctness: works
   as intended, fits the system, not a burden to maintain), `risk` (what can go wrong and how
   badly, including lock-in), and `cost` (the recurring bill each time it runs: money,
-  tokens, latency; never build effort). Replace them only when they clearly do not fit the
-  topic (a pricing grill, a promo video), once, in the round 1 patch:
+  tokens, latency; never build effort). Replace them only when the pack gives a preset or they
+  clearly do not fit the topic (a pricing grill, a promo video), once, in the round 1 patch:
   `"axes": [{ "key": "reach", "name": "Reach" }, …]`. Never change them mid-grill.
 - Keep ratings and recommendation honest with each other. The `why` names the
   recommendation's **weakest axis** and what it gives up there ("Its weakest axis is risk:
@@ -283,13 +328,11 @@ decisions in order:
   toggle any number of options. Keep single choice whenever picking one rules out the
   others; never use `multi` to dodge a real trade-off, and never offer an "all of the above"
   option on a `multi` question.
-- If a question can be answered by exploring the codebase or the docs, explore instead of
-  asking, and mention what you found in the next question's body.
 - Maintain `terms` as vocabulary settles: `term`, one-sentence `def`, and `avoid` (words
   not to use for it). Use the terms consistently in later questions.
 - Set `durable: true` on a question whose decision passes all three gates: hard to reverse,
   surprising without context, a real trade-off. Everything else is a routine choice.
-  `durable` shapes only the doc (see Finish); the page shows the level, never `durable`.
+  `durable` shapes the doc (see Finish) and shows as a marker in the page's **Decided** drawer.
 - Stop asking when the tree is walked. Say so with `note`; do not pad with filler questions.
 
 ## Visualize
@@ -432,8 +475,15 @@ On a `finish` action, or when the user says finish in the terminal:
    **Verified facts** (anything you established by exploring rather than asking, if any);
    **Risks**; **Deferred**
    (deferred questions, with what would reopen them); **Open threads** (discussion points
-   that ended without a decision). Importance levels stay out of the doc. Do not compress: a
-   reader with no access to the session must be able to build from it.
+   that ended without a decision); **Sources** (the researched patterns with their verdicts,
+   every web ref with what it proves, and code refs as `path:line`). Each decision opens
+   with its `tldr` and gives its `impact` and `breaks` where they inform the reader; a
+   rejected option's `breaks` says why it lost. Export each figure block of an answered
+   question next to the doc with
+   `node $SKILL/server.mjs figure --session <session> --q <id> --index <n> --out docs/<slug>-<id>-<n>.svg`
+   (`--index` counts that question's figure blocks from 1) and link it in that decision.
+   Importance levels stay out of the doc. Do not compress: a reader with no access to the
+   session must be able to build from it.
 2. Patch `"finished": { "doc": … }` and `"agent": { "status": "waiting" }`
    (after a page Finish this is the send's one patch, with `handled`); the page shows the
    finished banner and locks staging.
@@ -454,7 +504,7 @@ On a `finish` action, or when the user says finish in the terminal:
 ## Wait mode (agents without a Monitor tool)
 
 Start the server with `node $SKILL/server.mjs serve --session <session> --detach --open`
-(macOS, Linux and Windows alike); `--open` follows Start step 3's rule, so drop it on resume
+(macOS, Linux and Windows alike); `--open` follows Start step 4's rule, so drop it on resume
 and with `--lan`. It puts the server in the background with its output in
 `<session>/serve.log`, prints the ready line with the URL once the server is listening, and exits;
 if a server for the session is already running it says so (`"already": true`) instead of
@@ -504,12 +554,15 @@ unique keys. When absent from state, it uses the default axes defined in Intervi
 non-empty ratings exist both before and after the patch, even if the ratings are rewritten.
 A supplied `levelReason` must be a string, and every supplied `level` requires a non-blank
 reason. `ratings` must be an object using only the grill's axis keys and the values shown
-below. For the Your-call rule, see Interview method; when changing a rated question to
+below. Blocks and refs are checked field by field: an unknown block type or field, a table row
+whose cell count differs from its columns, or a `file` figure whose SVG is not yet in
+`<session>/figures/` rejects the patch; [`blocks.md`](blocks.md) lists every field and limit. For the Your-call rule, see Interview method; when changing a rated question to
 `yours`, replace its `options` without ratings in the same patch.
 
 ```jsonc
 {
   "topic": "…", "intent": "why this grill exists, 1-2 sentences", "doc": "docs/x-design.md", "project": "/abs/path", "created": "ISO",
+  "pack": "software-product",                                  // optional; the packs/ file name without .md
   "agent": { "status": "waiting|working", "since": "ISO", "handled": 3 },
   "note": "optional short sentence shown above the question list",
   "finished": { "doc": "docs/x-design.md", "visual": "docs/x-visual.html", "at": "ISO" },  // only after Finish
@@ -525,14 +578,21 @@ below. For the Your-call rule, see Interview method; when changing a rated quest
   "axes": [{ "key": "ux", "name": "User experience" }, …],     // optional; absent = ux, correct, risk, cost
   "questions": [{
     "id": "q7", "round": 4, "deps": ["q2"], "title": "…", "body": "…",
+    "tldr": "…", "impact": "blocker|high|medium|low", "breaks": "…",  // inline; tldr ≤ 200 chars, breaks ≤ 240
     "level": "skim|check|careful|yours", "levelReason": "high stakes, close call",  // levelReason required with level
-    "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … } }],  // keys from axes; none on "yours"
+    "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … },  // keys from axes; none on "yours"
+                  "breaks": "…", "detail": "…" }],              // breaks inline ≤ 240; detail block markdown ≤ 2000, folded
     "multi": false,                                             // true: any number of options may be picked
-    "rec": { "option": "A", "why": "…" },                       // or { "text": "…", "why": "…" }; multi: { "options": ["A","C"], "why": "…" }
+    "rec": { "option": "A", "why": "…", "changed": "…" },       // or { "text": "…", "why": "…" }; multi: { "options": ["A","C"], "why": "…" }
+                                                                // changed (≤ 300): required when the key(s) or text change
+    "recHistory": [{ "option": "B", "why": "…", "at": "ISO", "replacedBecause": "…" }],  // server-kept, ≤ 10; a patch never names it
+    "blocks": [{ "type": "callout|list|table|code|quote|beforeAfter|metric|steps|scenario|patterns|figure", "fold": false, … }],  // ≤ 12; blocks.md
+    "refs": [{ "kind": "code", "path": "src/x.ts", "line": 42, "end": 60, "note": "…" },  // ≤ 12; path relative to project, end − line ≤ 200
+             { "kind": "web", "href": "https://…", "title": "…", "note": "…" }],
     "status": "open|answered|deferred|reopened", "durable": false, "updated": false,
     "answer": { "kind": "accept|option|text", "option": "A", "text": "…" },  // multi: { "kind": "accept|option", "options": ["A","C"] }
     "explore": { "at": "ISO", "rows": [{ "option": "A", "pros": ["…"], "cons": ["…"] }] },  // after an explore action
-    "thread": [{ "who": "user|agent", "text": "…", "at": "ISO" }]
+    "thread": [{ "who": "user|agent", "text": "…", "at": "ISO", "blocks": […], "refs": […] }]  // blocks ≤ 4, refs ≤ 6: agent messages only
   }]
 }
 ```
@@ -544,7 +604,7 @@ Send lines (`events.jsonl`, also printed by `serve`):
   { "q": "q15", "type": "answer", "kind": "accept|option|text", "option": "A", "text": "…" },
   { "q": "q16", "type": "answer", "kind": "accept|option", "options": ["A", "C"] },  // a multi question
   { "q": "q8",  "type": "thread", "text": "…" },
-  { "q": "q17", "type": "defer" }, { "q": "q3", "type": "reopen" }, { "q": "q9", "type": "explore" },
+  { "q": "q17", "type": "defer" }, { "q": "q3", "type": "reopen" }, { "q": "q9", "type": "explore" }, { "q": "q9", "type": "figure" },
   { "type": "visualize", "subagent": true }, { "type": "visual-feedback", "text": "…", "subagent": true },
   { "type": "finish", "subagent": true } ] }   // subagent: the page's Use subagent checkbox; absent means true
 ```

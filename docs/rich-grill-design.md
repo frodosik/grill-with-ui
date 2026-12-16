@@ -208,3 +208,37 @@ tests are unchanged. Explore pros/cons and option `text` stay inline-only.
 - Use a figure when options differ **structurally** (components, data flow, call order, state);
   never for skim/yours questions; at most one or two per question.
 - When changing a rec, always give `rec.changed`.
+
+## Implementation notes
+
+Where the code (`server.mjs`, `page.html`, `figure.mjs`) differs from or refines the text
+above; the code is the source of truth, and `blocks.md` follows it.
+
+- **Folds need a `tldr`.** Without one there is no Details fold at all: `body` shows under the
+  title and every block shows in order, `fold` ignored (the text above says the fold starts open).
+- **Compare figures** are stacked in the card (each panel drawn as its own flow under an
+  option header, the recommended one marked); `renderFigure` and the exported SVG keep them
+  side by side. Panels need `option` and `title`; on a question or its thread `option` must
+  be one of the question's letters.
+- **`/ref`** returns `{ path, start, end, line, last, total, lines }`: `line`/`last` are the
+  cited range, `start`/`end` the shown window. A single line gets ±6 lines of context, a range
+  ±3; a window over 80 lines is cut to the first 80 lines from `line`. A line past the end is 416.
+- **`/figure`** takes the full relative path: `/figure?f=figures%2F<name>.svg`.
+- **`figure` CLI**: `--index` is 1-based (default 1) and counts only the question's own figure
+  blocks; figures on thread messages cannot be exported. A `file` figure is copied as is.
+- **What changed** shows the latest `recHistory` entry under the why; the History fold lists
+  only the older entries. `rec.changed` is ≤ 300 chars; it stays on the rec, so the next move
+  needs a new one.
+- **Refs** are, like blocks, accepted on agent thread messages only. Code refs are checked
+  for shape only at patch time (`path` without `.`/`..` segments, ≤ 240 chars); existence and
+  the deny rules are enforced when `/ref` serves them. Ref `note` ≤ 300, web `title` ≤ 200.
+- **Strict blocks**: unknown fields on a block, item, ref or figure are rejected; table rows
+  must have exactly one cell per column; metric `value` is a number or a string ≤ 40 chars;
+  `scenario.tone` accepts `mixed` (the table above omits it). Limits not stated above: text
+  ≤ 4000, titles/captions ≤ 200, list/steps ≤ 20 items, metric ≤ 8, patterns ≤ 10, table ≤ 8
+  columns × 40 rows, code ≤ 8000 chars.
+- **`file` figures** are checked on disk only for questions the patch names, so the SVG must
+  exist before that patch; a later unrelated patch never fails on a removed file.
+- **Inline-only fields** also include `rec.text`, `rec.changed`, term `def`, block titles,
+  captions, labels and hints; `title` and metric `value` are plain text. `rec.why`, thread
+  message text and table cells are block markdown.

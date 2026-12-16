@@ -1933,6 +1933,8 @@ test("GET /ref: chips in pros, cons, price, context, unknowns and the grill-wide
   const s = await startServe(session); t.after(s.stop);
   for (const f of files) assert.equal((await fetch(s.ready.url + `ref?path=src/${f}.ts&line=1`)).status, 200, f);
   assert.equal((await fetch(s.ready.url + "ref?path=src/uncited.ts&line=1")).status, 403);
+});
+
 test("GET /ref: figure node refs (in question blocks and agent message blocks) are cited paths", async (t) => {
   const { project, session } = refProject();
   writeFileSync(join(project, "src", "node.ts"), "a\nb\nc\n");

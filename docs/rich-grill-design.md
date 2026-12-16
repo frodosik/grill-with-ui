@@ -90,7 +90,7 @@ The page renders an unknown type (from a newer agent) as nothing rather than bre
 
 ### Figures (`{ "type": "figure", ... }`)
 
-Rendered by the shared pure module `figure.mjs` (`renderFigure(spec, {theme}) → SVG string`),
+Rendered by the shared pure module `figure.mjs` (`renderFigure(spec, { palette }) → SVG string`),
 inlined into `page.html` exactly like `markdown.mjs`/`md()` with a parity test. Colours come
 from CSS variables when inlined in the page; the export path uses fixed light colours.
 
@@ -166,6 +166,28 @@ tests are unchanged. Explore pros/cons and option `text` stay inline-only.
 - **Matrix** toggle on a card with rated options: a table options × axes with the same chips,
   the recommended row marked, plus a `breaks` column when options carry `breaks`. The
   preference (list/matrix) persists in local storage.
+
+## Resolved details (normative)
+
+- `tldr` and `breaks` (question and option) are **inline** markdown (no blocks); `tldr` ≤ 200
+  chars, `breaks` ≤ 240. `option.detail` is block markdown ≤ 2000 chars.
+- **impact vs level**: `impact` is what a wrong pick costs the *system* (what breaks, how
+  badly); `level` is how much of the *user's attention* the question needs (stakes ×
+  closeness). They usually agree (blocker/high ⇒ check or careful), but a blocker with an
+  obvious answer is `check`, never `careful`. Sorting uses impact first, level second.
+- Tone sets per block: `callout` info|tip|insight|warn|risk; `metric` and `scenario`
+  good|mixed|poor|neutral; `figure` nodes default|accent|ok|warn|risk|muted.
+- `fold`: `true` always folds (even risk callouts), `false` always shows in the top section,
+  absent = default (risk/warn callouts and figures shown, everything else folded under
+  Details when the card has a `tldr`).
+- `table.highlight` is a 0-based column index. `list` `check` items may be plain strings
+  (= not done) or `{text, done}`.
+- Code refs require `line` ≥ 1; `end` ≥ `line`, `end − line` ≤ 200.
+- A `compare` figure on a question: each panel's `option`, when given, must be one of the
+  question's option letters.
+- `figure.mjs` validates the figure spec only: the server removes `type` and `fold` before
+  calling `validateFigure`. Render API is `renderFigure(spec, { palette })` with
+  `THEME_PALETTE` (CSS vars, default) and `LIGHT_PALETTE` (hex, for export).
 
 ## Agent rules (SKILL.md and the reference file `blocks.md`)
 

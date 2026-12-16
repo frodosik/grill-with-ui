@@ -1,0 +1,1153 @@
+<!doctype html>
+<!--
+  grill-with-ui · visual v2 (prototype, final — exported with the design doc)
+  Topic: «grill-with-ui 3000: як має виглядати» — change to the existing grill page (.grill-stable/page.html), drawn in place.
+  Base CSS is copied verbatim from page.html (tokens, light-dark(), type scale, controls); fonts are the page's own system stacks
+  (Iowan Old Style/Charter/Georgia serif, -apple-system/Segoe UI sans), so nothing loads from the network.
+  Chrome strings are translated to Ukrainian per the interviewer's brief (the live page chrome is English).
+  Questions reflected (all answered; no region is assumed):
+    Q1 A — three columns + Режим фокусу (header button + F key; card full width).
+    Q2 C — adaptive density by level: careful/blocker expanded, check medium (невідомо under Деталі), skim compact.
+    Q3 D — one summary line in the card + «Шлях до рішення» tab next to «Обговорення».
+    Q4 D — path tab = structured brief: оточення · за і проти кожного варіанта · чому переміг · невідомо і як дізнатися.
+    Q5 text (ядро + модулі) — agent instruction layout; not visual.
+    Q6 A — focus: question list as a compact strip on top, discussion as a slide-over from the right (Esc closes).
+    Q7 A–E — самодостатня картка: оточення, вже вирішено, за / проти / ціна per option, невідомо, first-screen budget.
+    Q8 A–D — the page computes «Вже вирішено» (deps + answers, optional one-line note) and the path summary
+             («N джерел · N варіантів розглянуто · N невідомих»), applies the budget (first за / first проти / ціна,
+             the rest under «Більше аргументів»); shared «Оточення grill» shown collapsed.
+    Q9 A — options carry pros[] / cons[] / price.
+    Q10 A — compact «Оточення» right under breaks: зараз · обмеження · зачіпає (any may be absent); the shared grill
+             context sits collapsed under it, as Q10's recommendation says.
+    Q11 A — source chips inline in the argument they support; figure nodes are clickable code refs (Q7 figure);
+             the general sources list lives only in the «Шлях до рішення» tab.
+    Q12 A — Explore deeper becomes «Адвокат диявола» (strongest case against + failure scenario, posted to Обговорення).
+    Q13 text (A + addition) — each «Невідомо» item: «Перевір» button + expandable «куди копати / що врахувати» field sent
+             with the request; items the agent cannot check show «перевірити можеш лише ти».
+  v2 changes vs v1: all «припущено» markers removed; Q8–Q13 added to the list (rounds 3–4) and applied to every card;
+  Оточення moved under breaks as three labelled one-liners; «Копнути глибше» → «Адвокат диявола»; Перевір on unknowns;
+  clickable figure on Q7; computed «Вже вирішено» and path summary; «Джерела» section in the path tab.
+-->
+<html lang="uk" data-theme="system">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>grill · grill-with-ui 3000: як має виглядати</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f7f4ee, #16130f); --panel: light-dark(#ffffff, #1e1a15); --ink: light-dark(#1f1c18, #ece7dd);
+    --ink-2: light-dark(#625b51, #b3aa9c); --ink-3: light-dark(#9a9285, #7d7568); --rule: light-dark(#e6e0d4, #322c24); --hover: light-dark(#efebe3, #2a241d);
+    --accent: light-dark(#9a3a26, #d9d1c3); --ok: light-dark(#3d6b4a, #7fb08d); --ok-soft: light-dark(#e3eee5, #1f2b22); --ok-deep: light-dark(#2f5a3b, #6ea07c); --ok-pulse: light-dark(#7fb08d, #a9d6b6);
+    --stage: light-dark(#b8791f, #d9a441); --stage-soft: light-dark(#f8ecd2, #2e2616); --warn-soft: light-dark(#fbe9e4, #38211b);
+    /* Text and ticks on an --accent or --ok fill. Those fills turn light in the dark theme, where white on them drops to 3:1 and below. */
+    --on-fill: light-dark(#ffffff, #16130f);
+    /* Importance levels and rating chips. In the dark theme the accent is a neutral off-white, so
+       red means only Decide carefully (its own --careful, which never moves with the accent) or a
+       poor rating. */
+    --accent-soft: light-dark(#fbefeb, #2c2720); --accent-line: light-dark(#e7c9c0, #4a4238);
+    --careful: light-dark(#9a3a26, #e0785c); --careful-soft: light-dark(#fbefeb, #38211b); --careful-line: light-dark(#e7c9c0, #5a2e24); --stage-line: light-dark(#ecd6ae, #4a3a1c);
+    --taste: light-dark(#5d4a86, #b4a2e0); --taste-soft: light-dark(#f1edf7, #251f33); --taste-line: light-dark(#d6cde6, #3d3352);
+    --check-ink: light-dark(#7f5413, #e0b45a); --skim-ink: light-dark(#625b51, #b3aa9c);
+    --chip-g-bg: light-dark(#e3eee5, #1f2b22); --chip-g-ink: light-dark(#2f5a3b, #8fc29d); --chip-g-line: light-dark(#c7dccb, #2f4a36);
+    --chip-x-bg: light-dark(#f8ecd2, #2e2616); --chip-x-ink: light-dark(#7f5413, #e0b45a); --chip-x-line: light-dark(#ead3a2, #4a3a1c);
+    --chip-p-bg: light-dark(#fbe4dd, #38211b); --chip-p-ink: light-dark(#9a3a26, #ec8b72); --chip-p-line: light-dark(#f0c7bb, #5a2e24);
+    /* Content blocks: the info tone (callouts, NOTE alerts) is the only hue the page did not have. */
+    --info: light-dark(#35628f, #8db4dc); --info-soft: light-dark(#eef3f9, #18212b); --info-line: light-dark(#cbdaea, #2b3b4f);
+    --serif: "Iowan Old Style", Charter, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--sans); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg);
+    display: grid; grid-template-rows: auto auto 1fr auto; grid-template-columns: 260px minmax(0, 1fr) 33vw; height: 100vh;
+  }
+  a { color: var(--accent); }
+  /* Rows are pinned: the banner is display:none most of the time, and auto-placement would
+     otherwise slide the content into the "auto" row and stretch the footer into the "1fr" row. */
+  #banner { grid-row: 1; grid-column: 1 / -1; display: none; padding: 9px 24px; font-size: 14px; background: var(--warn-soft); color: var(--accent); border-bottom: 1px solid var(--rule); }
+  #banner.show { display: block; } #banner.done { background: var(--ok-soft); color: var(--ok); }
+
+  header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 12px 24px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
+  header h1 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0; }
+  header .path { color: var(--ink-3); font-size: 13px; }
+  #intent { display: none; flex-basis: 100%; order: 10; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #intent.show { display: block; }
+  #intent.show.open { white-space: normal; }
+  #intent.show.clamped { cursor: pointer; }
+  header .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); } header .status .spin { color: var(--stage); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .dot.working { background: var(--stage); animation: pulse 1.2s ease-in-out infinite; }
+  .dot.gone { background: var(--ink-3); }
+  .dot.unheard { background: transparent; box-shadow: inset 0 0 0 1.5px var(--stage); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { display: inline-block; width: 11px; height: 11px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px; flex-shrink: 0; }
+  #progress { display: none; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; overflow: hidden; background: var(--stage-soft); }
+  header.working #progress { display: block; }
+  #progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--stage); animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { left: -30%; } to { left: 100%; } }
+  #levels-toggle, #terms-toggle, #visualize { font-size: 12px; padding: 4px 10px; }
+  #theme-toggle { display: inline-flex; align-items: center; padding: 4px 8px; }
+  #theme-toggle svg { display: none; width: 15px; height: 15px; }
+  #theme-toggle[data-mode="system"] .i-system, #theme-toggle[data-mode="light"] .i-light, #theme-toggle[data-mode="dark"] .i-dark { display: block; }
+  #visualize .spin { width: 9px; height: 9px; margin-right: 4px; }
+  #visualize:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
+  #subagent-opt { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+  #subagent-opt[hidden] { display: none; }
+  #subagent-opt input { margin: 0; accent-color: var(--accent); }
+  #subagent-opt label { cursor: pointer; }
+  .info { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--ink-3); color: var(--ink-3); font: italic 600 10px/1 var(--serif); cursor: help; }
+  .info:hover, .info:focus { color: var(--ink); border-color: var(--ink); outline: none; }
+  .info::after { content: attr(data-tip); display: none; position: absolute; top: calc(100% + 8px); right: -8px; width: 260px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.08); color: var(--ink-2); font: 12px/1.45 system-ui, sans-serif; font-style: normal; white-space: normal; text-align: left; z-index: 6; }
+  .info:hover::after, .info:focus::after { display: block; }
+  #terms { display: none; position: absolute; right: 24px; top: 100%; width: 420px; max-height: 60vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.08); z-index: 5; }
+  #terms.show { display: block; }
+  .term { padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 14px; } .term:last-child { border-bottom: 0; }
+  .term b { font-family: var(--serif); font-weight: 500; font-size: 15px; } .term .avoid { color: var(--ink-3); font-size: 12px; }
+  #levels { display: none; position: absolute; right: 24px; top: 100%; width: 400px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.08); z-index: 5; font-size: 13px; }
+  #levels.show { display: block; }
+  #levels h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .lv-row { display: grid; grid-template-columns: 22px 120px 1fr; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+  .lv-row:last-child { border-bottom: 0; }
+  .lv-row b { font-weight: 600; font-size: 13px; } .lv-row .d { color: var(--ink-2); }
+  .sdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .sdot.yours { border-radius: 1px; transform: rotate(45deg); width: 8px; height: 8px; }
+  .sdot.skim { background: transparent; border: 1.5px solid currentColor; }
+  .lvc-careful { color: var(--careful); } .lvc-yours { color: var(--taste); } .lvc-check { color: var(--stage); } .lvc-skim { color: var(--ink-3); }
+
+  nav { grid-row: 3; grid-column: 1; border-right: 1px solid var(--rule); overflow-y: auto; padding: 10px 0 24px; }
+  nav .note { margin: 6px 14px 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; color: var(--ink-2); }
+  nav .round { padding: 16px 20px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; }
+  nav .round.current { color: var(--accent); }
+  .item { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; align-items: baseline; padding: 8px 20px; cursor: pointer; }
+  .item:hover { background: var(--hover); }
+  .item.selected { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
+  .item .id { font-size: 12px; color: var(--ink-3); }
+  .item .t { font-size: 14px; }
+  /* Only Decide carefully and Your call rows carry a word; Skim and Check rows carry no mark. */
+  .item .sword { grid-column: 2; font-size: 11px; font-weight: 600; letter-spacing: .02em; margin-top: 1px; } .item .sword.done { opacity: .45; }
+  .item .mark { font-size: 11px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 4px; }
+  .item .mark svg { width: 12px; height: 12px; }
+  .mark.answered { color: var(--ok); } .mark.open, .mark.reopened { color: var(--accent); } .mark.staged { color: var(--stage); font-weight: 600; } .mark.pending { color: var(--stage); }
+  .item.updated .t::after { content: "updated"; font-size: 10px; color: var(--stage); margin-left: 6px; letter-spacing: .06em; text-transform: uppercase; }
+  nav .empty { padding: 20px; font-size: 13px; color: var(--ink-3); }
+
+  /* Visualize view: the list and card columns give way to the visual; the right panel becomes its feedback. */
+  #visual { grid-row: 3; grid-column: 1 / 3; display: none; grid-template-rows: auto 1fr; min-height: 0; background: var(--panel); }
+  body.visualize #visual { display: grid; } body.visualize nav, body.visualize main { display: none; }
+  #visual-strip { display: flex; align-items: center; gap: 14px; padding: 8px 24px; border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); background: var(--bg); }
+  #visual-strip .kind { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  #visual-strip .ver { color: var(--ink-3); } #visual-strip .ver b { color: var(--ink-2); font-weight: 600; }
+  #visual-stale { color: var(--stage); font-size: 12px; }
+  #visual-strip .right { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--stage); }
+  #visual-strip a { color: var(--ink-3); text-decoration: none; font-size: 13px; } #visual-strip a:hover { color: var(--accent); }
+  #visual-frame { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
+  #visual-wait { display: flex; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--ink-3); font-size: 14px; background: var(--panel); }
+  #visual-wait[hidden], #visual-frame[hidden] { display: none; }
+
+  /* Map view: a decision map from questions and deps; the right panel shows the picked node. */
+  #map { grid-row: 3; grid-column: 1 / 3; display: none; overflow: auto; min-height: 0; background: var(--panel); padding: 16px 24px; }
+  body.map #map { display: block; } body.map nav, body.map main { display: none; }
+  #map svg { display: block; font-family: var(--sans); }
+  #map .col-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; fill: var(--ink-3); }
+  #map .node { cursor: pointer; } #map .node rect { fill: var(--panel); stroke: var(--accent); }
+  #map .node.answered rect { fill: var(--ok-soft); stroke: var(--ok); } #map .node.deferred rect { fill: var(--bg); stroke: var(--ink-3); stroke-dasharray: 4 3; }
+  #map .node .nid { font-size: 11px; font-weight: 600; fill: var(--ink-3); } #map .node .nt { font-size: 12.5px; fill: var(--ink); }
+  #map .node.sel rect { stroke: var(--stage); fill: var(--stage-soft); }
+  #map .node .lvd { fill: currentColor; }
+  #map .edge { fill: none; stroke: var(--ink-3); stroke-width: 1.3; } #map .edge.hl { stroke: var(--stage); stroke-width: 2.2; }
+  #map .arrow { fill: var(--ink-3); }
+  #map svg.focus .node.dim, #map svg.focus .edge.dim { opacity: .25; }
+  #map .empty { color: var(--ink-3); font-size: 14px; }
+  .mapcard { padding: 0 22px 18px; overflow-y: auto; font-size: 14px; }
+  .mapcard h4 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0 0 8px; line-height: 1.2; }
+  .mapcard p { margin: 8px 0; color: var(--ink-2); } .mapcard p b { color: var(--ink); font-weight: 600; }
+  .mapcard .tldr { margin: 0 0 8px; font-size: 15px; }
+  .mapcard button { margin-top: 10px; }
+  #decided { display: none; position: absolute; right: 24px; top: 100%; width: 460px; max-height: 66vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.08); z-index: 5; font-size: 13.5px; }
+  #decided.show { display: block; }
+  #decided h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .dec { padding: 8px 6px; border-bottom: 1px solid var(--rule); cursor: pointer; border-radius: 4px; } .dec:hover { background: var(--hover); }
+  .dec .id { font-size: 11px; color: var(--ink-3); margin-right: 6px; } .dec b { font-weight: 600; }
+  .dec .pick { color: var(--ok); margin-top: 2px; } .dec.deferred .pick { color: var(--ink-3); } .dec .tl { color: var(--ink-2); font-size: 12.5px; margin-top: 2px; }
+  .dec .durable { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--taste); margin-left: 6px; border: 1px solid var(--taste-line); border-radius: 999px; padding: 1px 6px; }
+  .dec-open { padding: 10px 6px 4px; color: var(--ink-3); font-size: 12.5px; }
+  #decided-toggle, #map-toggle { font-size: 12px; padding: 4px 10px; }
+  main { grid-row: 3; grid-column: 2; overflow-y: auto; padding: 36px 44px 60px; background: var(--panel); }
+  .card { max-width: 680px; }
+  .crumb { font-size: 12px; color: var(--ink-3); display: flex; gap: 12px; flex-wrap: wrap; }
+  .crumb a { text-decoration: none; } .crumb .upd { color: var(--stage); }
+  .imp { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 4px 10px; border-radius: 999px; font-size: 12px; border: 1px solid; }
+  .imp b { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+  .imp .why-l { color: var(--ink-2); }
+  .imp.careful { color: var(--careful); border-color: var(--careful-line); background: var(--careful-soft); }
+  .imp.check { color: var(--check-ink); border-color: var(--stage-line); background: var(--stage-soft); }
+  .imp.skim { color: var(--skim-ink); border-color: var(--rule); background: var(--bg); }
+  .imp.yours { color: var(--taste); border-color: var(--taste-line); background: var(--taste-soft); }
+  /* Impact: what a wrong pick costs the system. Sits next to the level pill; blocker and high also mark the nav row. */
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; } .pills .imp { margin-top: 0; }
+  .imp.ip-blocker { color: var(--chip-p-ink); border-color: var(--chip-p-line); background: var(--chip-p-bg); }
+  .imp.ip-high { color: var(--chip-x-ink); border-color: var(--chip-x-line); background: var(--chip-x-bg); }
+  .imp.ip-medium, .imp.ip-low { color: var(--ink-2); border-color: var(--rule); background: var(--bg); }
+  .breaks { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 62ch; } .breaks b { color: var(--chip-p-ink); font-weight: 600; }
+  .tldr { margin: -4px 0 12px; font-size: 17px; line-height: 1.4; color: var(--ink); max-width: 62ch; }
+  .details { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); } .details summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); } .details .body { margin-top: 8px; }
+  .item .imk { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 6px; vertical-align: 1px; border: 1.5px solid var(--chip-p-ink); }
+  .item .imk.blocker { background: var(--chip-p-ink); } .item .imk.high { border-color: var(--chip-x-ink); }
+  .obreaks { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); } .obreaks b { font-weight: 600; color: var(--ink-3); }
+  /* Matrix: the same options as a table, options × axes, same chip colours. */
+  .optview { display: flex; justify-content: flex-end; gap: 0; margin: 18px 0 0; } .optview + .opts, .optview + .matrix { margin-top: 8px; }
+  .optview button { font-size: 12px; padding: 3px 10px; border-radius: 0; } .optview button:first-child { border-radius: 6px 0 0 6px; } .optview button:last-child { border-radius: 0 6px 6px 0; margin-left: -1px; }
+  .optview button.on { background: var(--hover); border-color: var(--ink-3); }
+  .matrix { width: 100%; border-collapse: collapse; margin: 24px 0 0; font-size: 14px; }
+  .matrix th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  .matrix td { padding: 9px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .matrix td.k { font-family: var(--serif); font-size: 17px; color: var(--ink-3); width: 28px; }
+  .matrix td.br { font-size: 12.5px; color: var(--ink-2); max-width: 22ch; }
+  .matrix .chip { display: inline-block; }
+  .mrow { cursor: pointer; } .mrow:hover td { background: var(--hover); }
+  .mrow.rec td.k, .mrow.rec .tag { color: var(--accent); } .mrow.rec td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .mrow .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+  .mrow.chosen td { background: var(--ok-soft); } .mrow.chosen td.k { color: var(--ok); }
+  .mrow.staged td { background: var(--stage-soft); } .mrow.staged td.k { color: var(--stage); } .mrow.pending td.k { color: var(--stage); }
+  .locked .mrow { cursor: default; }
+  .card.picked .matrix .mrow:not(.chosen):not(.staged):not(.pending) { opacity: .45; } .card.picked .matrix .mrow:hover { opacity: 1; }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 12px; }
+  .card h2 { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1.15; margin: 0; }
+  #explore { font-size: 13px; padding: 6px 12px; flex-shrink: 0; }
+  #explore:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
+  .title-acts { display: flex; gap: 8px; flex-shrink: 0; }
+  #diagram { font-size: 13px; padding: 6px 12px; flex-shrink: 0; }
+  #diagram:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
+  /* What changed: the latest rec change under the why, older ones folded. */
+  .rec-changed { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+  .rec-changed .rc-l, .rec-hist summary { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--stage); font-weight: 600; margin-right: 6px; }
+  .rec-changed b, .rec-hist b { color: var(--ink); font-weight: 600; } .rec-changed .was { color: var(--ink-3); font-weight: 500; text-decoration: line-through; text-decoration-color: var(--ink-3); }
+  .rc-t { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rec-hist { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); } .rec-hist summary { cursor: pointer; color: var(--ink-3); font-weight: 500; }
+  .rec-hist ol { margin: 4px 0 0; padding: 0 0 0 2px; list-style: none; display: grid; gap: 3px; } .rec-hist li { display: flex; gap: 8px; align-items: baseline; }
+  /* Sources: refs as chips at the bottom of the card's top section and under agent messages. */
+  .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; white-space: normal; }
+  .sources .b-label { margin-right: 4px; }
+  .msg .sources { margin-top: 8px; }
+  .src-chip.web { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; line-height: 1.35; padding: 1px 8px; border-radius: 5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink-2); text-decoration: none; }
+  .src-chip.web:hover { border-color: var(--ink-3); color: var(--accent); }
+  .src-chip .src-host { font-weight: 600; color: var(--ink); } .src-chip .src-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src-chip.web:hover .src-host { color: inherit; }
+  /* Snippet popover for a code-ref chip. */
+  #ref-pop { position: fixed; z-index: 20; display: flex; flex-direction: column; max-height: min(440px, 70vh); background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,.18); overflow: hidden; }
+  #ref-pop[hidden] { display: none; }
+  #ref-pop .rp-h { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--rule); }
+  #ref-pop .rp-path { font: 600 12.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  #ref-pop .rp-h button { font-size: 12px; padding: 3px 9px; border-radius: 6px; }
+  #ref-pop .rp-x { font-size: 18px; line-height: 1; padding: 2px 9px 4px; color: var(--ink-2); border-color: transparent; background: transparent; } #ref-pop .rp-x:hover { border-color: var(--rule); color: var(--ink); }
+  #ref-pop .rp-note { padding: 6px 14px; font-size: 12.5px; color: var(--ink-2); border-bottom: 1px solid var(--rule); }
+  #ref-pop .rp-body { overflow: auto; min-height: 0; }
+  #ref-pop table { border-collapse: collapse; width: 100%; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #ref-pop td { padding: 0 12px 0 0; vertical-align: top; white-space: pre; color: var(--ink); }
+  #ref-pop td.ln { padding: 0 10px 0 14px; text-align: right; color: var(--ink-3); user-select: none; width: 1%; border-right: 1px solid var(--rule); }
+  #ref-pop td.lc { padding-left: 12px; }
+  #ref-pop tr.hl td { background: var(--stage-soft); } #ref-pop tr.hl td.ln { color: var(--check-ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--stage); }
+  #ref-pop .rp-f { padding: 5px 14px; font-size: 11.5px; color: var(--ink-3); border-top: 1px solid var(--rule); }
+  #ref-pop .rp-wait, #ref-pop .rp-err { padding: 14px; font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+  #ref-pop .rp-err { color: var(--careful); }
+  .card .body { font-size: 15px; color: var(--ink-2); max-width: 62ch; margin: 0; white-space: pre-line; }
+  .card .body code, .opt code, .why code, .msg .text code, .mdx code, .blocks code, .tldr code, .breaks code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  .card .body a, .opt a, .why a, .msg .text a, .blocks a { color: var(--accent); }
+  .opts { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 8px; }
+  .opt { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  .opt .check { width: 20px; height: 20px; color: var(--ok); visibility: hidden; align-self: center; }
+  .opt .check svg, .mark svg { display: block; width: 100%; height: 100%; }
+  .opt .check path, .mark path { stroke: var(--on-fill); }
+  .opt:hover { border-color: var(--ink-3); }
+  .opt .k { font-family: var(--serif); font-size: 18px; line-height: 1.2; color: var(--ink-3); }
+  .opt.rec { border-color: var(--accent); } .opt.rec .k { color: var(--accent); }
+  .opt .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+  .opt.lean { border-color: var(--taste); } .opt.lean .k, .opt.lean .tag { color: var(--taste); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip { font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+  .chip.g { background: var(--chip-g-bg); color: var(--chip-g-ink); border-color: var(--chip-g-line); }
+  .chip.x { background: var(--chip-x-bg); color: var(--chip-x-ink); border-color: var(--chip-x-line); }
+  .chip.p { background: var(--chip-p-bg); color: var(--chip-p-ink); border-color: var(--chip-p-line); }
+  .opt.chosen { background: var(--ok-soft); border-color: var(--ok); } .opt.chosen .k, .opt.chosen .tag { color: var(--ok); } .opt.chosen .check { visibility: visible; }
+  /* Once an answer is picked (staged or recorded), everything but the picked box reads as disabled; hover or focus wakes a part back up. */
+  .card.picked .body, .card.picked .why, .card.picked .note-taste, .card.picked .answer-row, .card.picked .links, .card.picked .opt:not(.chosen):not(.staged):not(.pending) { opacity: .45; transition: opacity .15s; }
+  .card.picked .opt:not(.chosen):not(.staged):not(.pending):hover, .card.picked .answer-row:focus-within, .card.picked .links:hover { opacity: 1; }
+  .opt.text-answer { cursor: default; } .opt.text-answer .tag { color: var(--ok); } .opt.text-answer:hover { border-color: var(--ok); }
+  .opt.staged { border-color: var(--stage); box-shadow: 0 0 0 1px var(--stage); background: var(--stage-soft); }
+  .opt.pending { border-color: var(--stage); border-style: dashed; } .opt.pending .k { color: var(--stage); } .opt .check.pending { visibility: visible; color: var(--stage); display: flex; align-items: center; justify-content: center; }
+  .locked .opt { cursor: default; } .locked .opt:hover { border-color: var(--rule); }
+  .multi-hint { margin: 16px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .multi-hint + .opts { margin-top: 8px; }
+  .why { margin: 14px 0 0; font-size: 14px; color: var(--ink-2); white-space: pre-line; } .why b { color: var(--accent); font-weight: 600; }
+  .why.lean b { color: var(--taste); } .note-taste { margin: 10px 0 0; font-size: 13px; color: var(--taste); }
+  .staged-line { margin-top: 10px; font-size: 14px; color: var(--stage); } .staged-line a { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
+  .pending-line { margin-top: 10px; font-size: 14px; color: var(--stage); display: flex; align-items: center; gap: 8px; }
+  .answer-row { display: flex; gap: 8px; margin-top: 20px; align-items: flex-start; }
+  .links { margin-top: 12px; font-size: 13px; display: flex; gap: 14px; } .links a { color: var(--ink-3); text-decoration: none; } .links a:hover { color: var(--accent); }
+  textarea { width: 100%; min-height: 60px; font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); resize: vertical; color: var(--ink); }
+  textarea:focus { outline: none; border-color: var(--ink-3); }
+  button { font-family: var(--sans); font-weight: 500; font-size: 14px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--ink-3); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-fill); } button.primary:hover { border-color: var(--accent); }
+  button:disabled, button.primary:disabled { background: var(--ink-3); border-color: var(--ink-3); color: #fff; cursor: default; }
+  main .empty { color: var(--ink-3); font-size: 14px; }
+
+  aside { grid-row: 3; grid-column: 3; border-left: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+  aside .head { padding: 20px 22px 12px; }
+  aside .head h3 { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  aside .head .sub { font-family: var(--serif); font-size: 16px; margin-top: 4px; }
+  aside .head .count { font-size: 12px; color: var(--ink-3); margin-left: 8px; font-family: var(--sans); }
+  aside .msgs { overflow-y: auto; padding: 0 22px 12px; }
+  .msg { padding: 12px 0; border-top: 1px solid var(--rule); position: relative; }
+  .msg .who { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+  .msg.user .who { color: var(--stage); } .msg.agent .who { color: var(--accent); }
+  .msg.staged { background: var(--stage-soft); margin: 8px -10px 0; padding: 10px 28px 10px 10px; border-radius: 6px; border-top: 0; }
+  .msg.pending { opacity: .7; } .msg.pending .who { display: flex; align-items: center; gap: 6px; }
+  .msg .text { font-size: 14px; white-space: pre-line; }
+  .msg .rm { position: absolute; right: 8px; top: 8px; color: var(--ink-3); text-decoration: none; font-size: 14px; }
+  .empty-thread { padding: 12px 0; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--rule); }
+  .explore-head { padding: 12px 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; border-top: 1px solid var(--rule); }
+  .explore-wait { padding: 12px 0; font-size: 13px; color: var(--stage); border-top: 1px solid var(--rule); }
+  .procon { width: 100%; border-collapse: collapse; font-size: 13px; margin: 2px 0 10px; }
+  .procon th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--rule); }
+  .procon td { vertical-align: top; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); }
+  .procon td.k { font-family: var(--serif); font-size: 16px; color: var(--ink-2); width: 28px; } .procon td.k.rec { color: var(--accent); }
+  .procon ul { margin: 0; padding-left: 16px; } .procon li { margin: 0 0 3px; }
+  .procon .pro li::marker { color: var(--ok); } .procon .con li::marker { color: var(--accent); }
+  aside .compose { padding: 12px 22px 18px; border-top: 1px solid var(--rule); display: grid; gap: 8px; } aside .compose button { justify-self: end; }
+
+  footer { grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 12px 24px; border-top: 1px solid var(--rule); background: var(--panel); }
+  footer .staged-list { font-size: 13px; color: var(--ink-2); flex: 1; } footer .staged-list b { color: var(--stage); } footer .staged-list .sent { color: var(--stage); display: inline-flex; align-items: center; gap: 6px; }
+  #finish.ready { background: var(--ok); border-color: var(--ok); color: var(--on-fill); font-weight: 600; animation: ready 1.2s ease-in-out infinite; }
+  #finish.ready:hover { background: var(--ok-deep); border-color: var(--ok-deep); }
+  /* The inline confirm keeps the green so the eye stays on it, but stops blinking:
+     blinking means "you can act", solid green means "confirm here". */
+  #finish-yes.ready { background: var(--ok); border-color: var(--ok); color: var(--on-fill); font-weight: 600; }
+  #finish-yes.ready:hover { background: var(--ok-deep); border-color: var(--ok-deep); }
+  @keyframes ready { 0%, 100% { background-color: var(--ok); border-color: var(--ok); } 50% { background-color: var(--ok-pulse); border-color: var(--ok-pulse); } }
+  footer .hint { font-size: 12px; color: var(--ink-3); } footer .warn { font-size: 12px; color: var(--accent); }
+  footer .confirm { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; align-items: center; }
+  #finish:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); animation: none; } #finish .spin { margin-right: 4px; }
+
+  /* ---- block markdown (md) inside any text box ---- */
+  .mdx { white-space: pre-line; }
+  .mdx > :first-child { margin-top: 0; } .mdx > :last-child { margin-bottom: 0; }
+  .mdx p { margin: 0 0 .6em; }
+  .mdx ul, .mdx ol { margin: .3em 0 .65em; padding-left: 1.35em; } .mdx li { margin: .18em 0; } .mdx li > ul, .mdx li > ol { margin: .15em 0 .2em; }
+  .mdx li::marker { color: var(--ink-3); } .mdx ol > li::marker { font-variant-numeric: tabular-nums; }
+  .mdx .md-tasks, .b-list .md-tasks { list-style: none; padding-left: 0; }
+  .md-task { position: relative; padding-left: 25px; list-style: none; }
+  .md-box { position: absolute; left: 0; top: .2em; width: 15px; height: 15px; border: 1.5px solid var(--ink-3); border-radius: 4px; background: var(--panel); }
+  .md-task.done .md-box { background: var(--ok); border-color: var(--ok); }
+  .md-task.done .md-box::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--on-fill); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .md-task.done { color: var(--ink-2); }
+  .mdx .md-h { font-size: 13.5px; font-weight: 650; color: var(--ink); margin: 1em 0 .3em; }
+  .mdx h5.md-h { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .mdx hr { border: 0; border-top: 1px solid var(--rule); margin: .9em 0; }
+  .md-pre, .b-code pre { white-space: pre; overflow-x: auto; margin: .5em 0 .7em; padding: 10px 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--rule); font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); tab-size: 2; }
+  .card .body pre code, .msg .text pre code, .mdx pre code, .b-code pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; }
+  .md-quote { margin: .5em 0 .7em; padding: 1px 0 1px 12px; border-left: 3px solid var(--rule); color: var(--ink-2); }
+  .md-table, .b-scroll { overflow-x: auto; margin: .5em 0 .75em; white-space: normal; }
+  .md-table table, .b-table table { border-collapse: collapse; font-size: 13.5px; width: 100%; }
+  .md-table th, .b-table th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: bottom; }
+  .md-table td, .b-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--ink); }
+  .md-table .al-c { text-align: center; } .md-table .al-r { text-align: right; font-variant-numeric: tabular-nums; }
+  /* Code-ref chip: [[path:line]] */
+  .ref-chip { display: inline-flex; align-items: center; gap: 5px; font: 500 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 7px; margin: 0 1px; border-radius: 5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink-2); cursor: pointer; vertical-align: baseline; white-space: nowrap; }
+  .ref-chip:hover { border-color: var(--ink-3); color: var(--accent); }
+
+  /* ---- content blocks ---- */
+  .blocks { container-type: inline-size; display: grid; gap: 14px; margin-top: 20px; font-size: 14px; line-height: 1.5; color: var(--ink); max-width: 680px; }
+  .blocks .block { margin: 0; min-width: 0; }
+  .details .blocks { margin-top: 14px; } .details .body + .blocks { margin-top: 16px; }
+  .b-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .b-text { color: var(--ink-2); }
+  .blocks figcaption { margin-top: 7px; font-size: 12.5px; color: var(--ink-3); }
+  /* callout (also the GitHub alerts in md) */
+  .callout { --c-ink: var(--info); --c-soft: var(--info-soft); --c-line: var(--info-line); border: 1px solid var(--c-line); border-left: 3px solid var(--c-ink); background: var(--c-soft); border-radius: 8px; padding: 10px 14px 11px; margin: .5em 0 .75em; color: var(--ink); white-space: normal; }
+  .c-tip { --c-ink: var(--chip-g-ink); --c-soft: var(--chip-g-bg); --c-line: var(--chip-g-line); }
+  .c-insight { --c-ink: var(--taste); --c-soft: var(--taste-soft); --c-line: var(--taste-line); }
+  .c-warn { --c-ink: var(--chip-x-ink); --c-soft: var(--chip-x-bg); --c-line: var(--chip-x-line); }
+  .c-risk { --c-ink: var(--chip-p-ink); --c-soft: var(--chip-p-bg); --c-line: var(--chip-p-line); }
+  .callout-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .callout-h::before { content: "i"; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--c-ink); color: var(--on-fill); font: italic 700 11px/1 var(--serif); flex-shrink: 0; }
+  .c-tip .callout-h::before { content: "✓"; font: 700 10px/1 var(--sans); } .c-insight .callout-h::before { content: "✦"; font: 10px/1 var(--sans); }
+  .c-warn .callout-h::before, .c-risk .callout-h::before { content: "!"; font: 800 11px/1 var(--sans); } .c-risk .callout-h::before { border-radius: 4px; }
+  .callout-l { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink); }
+  .callout-title { font-weight: 600; font-size: 14.5px; color: var(--ink); }
+  .callout-b { margin-top: 5px; font-size: 14px; color: var(--ink); }
+  .callout-h + .callout-b { padding-left: 25px; }
+  /* list */
+  .b-list > ul, .b-list > ol { margin: 0; }
+  /* table */
+  .b-table .b-scroll { margin: 0; border: 1px solid var(--rule); border-radius: 8px; }
+  .b-table th { background: var(--bg); } .b-table tr:last-child td { border-bottom: 0; }
+  .b-table .hl { background: var(--accent-soft); } .b-table th.hl { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+  .b-cell { white-space: pre-line; }
+  /* code */
+  .b-code-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 12px; border: 1px solid var(--rule); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--hover); }
+  .b-lang { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-3); }
+  .b-copy { font-size: 11.5px; padding: 2px 9px; border-radius: 5px; background: var(--panel); color: var(--ink-2); }
+  .b-code pre { margin: 0; border-radius: 0 0 8px 8px; }
+  /* quote */
+  .b-quote blockquote { margin: 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--accent-line); font-family: var(--serif); font-size: 16.5px; line-height: 1.45; }
+  .b-quote blockquote .b-text { color: var(--ink); }
+  .b-quote figcaption { margin: 6px 0 0 19px; }
+  .b-src { font-size: 12px; color: var(--ink-3) !important; text-decoration: none; } .b-src:hover { color: var(--accent) !important; text-decoration: underline; }
+  /* before / after */
+  .b-ba { display: grid; grid-template-columns: 1fr 20px 1fr; gap: 6px; }
+  .b-ba-side { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 13px 11px; background: var(--bg); }
+  .b-ba-side.after { background: var(--ok-soft); border-color: var(--chip-g-line); } .b-ba-side.after .b-text { color: var(--ink); }
+  .b-ba-l { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; margin-bottom: 4px; } .after .b-ba-l { color: var(--chip-g-ink); }
+  .b-ba-arrow { align-self: center; text-align: center; color: var(--ink-3); font-size: 15px; }
+  @container (max-width: 500px) { .b-ba { grid-template-columns: 1fr; } .b-ba-arrow { transform: rotate(90deg); line-height: 1; } }
+  /* tones shared by metric tiles and scenarios */
+  .t-neutral { --t: var(--ink-3); --ts: var(--bg); --ti: var(--ink); }
+  .t-good { --t: var(--ok); --ts: var(--ok-soft); --ti: var(--chip-g-ink); }
+  .t-mixed { --t: var(--stage); --ts: var(--stage-soft); --ti: var(--chip-x-ink); }
+  .t-poor { --t: var(--careful); --ts: var(--careful-soft); --ti: var(--chip-p-ink); }
+  /* metric */
+  .b-metric { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  .b-tile { border: 1px solid var(--rule); border-top: 3px solid var(--t); border-radius: 8px; padding: 9px 12px 10px; background: var(--panel); }
+  .b-tile-l { font-size: 12px; color: var(--ink-2); }
+  .b-tile-v { font: 600 22px/1.2 var(--sans); color: var(--ti); margin-top: 3px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .b-tile-h { margin-top: 4px; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+  /* steps */
+  .b-steps { list-style: none; padding: 0; }
+  .b-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 11px; position: relative; padding-bottom: 12px; }
+  .b-steps li:last-child { padding-bottom: 0; }
+  .b-steps li:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--rule); }
+  .b-step-n { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); font: 600 12.5px/23px var(--sans); text-align: center; }
+  .b-step-c { padding-top: 3px; } .b-step-c b { font-weight: 600; } .b-step-c .b-text { font-size: 13.5px; margin-top: 1px; }
+  /* scenario */
+  .b-scn { border: 1px solid var(--rule); border-radius: 8px; padding: 11px 14px 12px; background: var(--panel); }
+  .b-scn-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; } .b-scn-h b { font-weight: 600; font-size: 14.5px; }
+  .b-scn-o { margin-top: 9px; padding: 7px 11px 8px; border-radius: 6px; background: var(--ts); border-left: 3px solid var(--t); }
+  .b-scn-o .b-label { color: var(--ti); display: block; margin-bottom: 1px; } .b-scn-o .b-text { color: var(--ink); }
+  /* patterns */
+  .b-pat { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+  .b-pat-h { padding: 7px 13px; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .b-pat-i { display: grid; grid-template-columns: 76px 1fr; gap: 10px; padding: 10px 13px 11px; border-bottom: 1px solid var(--rule); }
+  .b-pat-i:last-child { border-bottom: 0; }
+  .b-verdict { justify-self: start; align-self: start; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid; margin-top: 1px; }
+  .v-use .b-verdict { color: var(--chip-g-ink); background: var(--chip-g-bg); border-color: var(--chip-g-line); }
+  .v-consider .b-verdict { color: var(--chip-x-ink); background: var(--chip-x-bg); border-color: var(--chip-x-line); }
+  .v-avoid .b-verdict { color: var(--chip-p-ink); background: var(--chip-p-bg); border-color: var(--chip-p-line); }
+  .b-pat-n { font-weight: 600; margin-right: 8px; } .b-pat-i .b-text { font-size: 13.5px; margin-top: 2px; }
+  /* figure */
+  .b-fig-box { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); padding: 6px; }
+  .b-fig-box svg, .b-fig-box img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  .b-fig-box svg { min-width: var(--fig-min, 0); }
+  .b-cmp { display: grid; gap: 8px; }
+  .b-cmp-p { border: 1px solid var(--rule); border-radius: 8px; padding: 9px 10px 4px; }
+  .b-cmp-p.rec { border-color: var(--accent); }
+  .b-cmp-p .b-fig-box { border: 0; padding: 0; }
+  .b-cmp-h { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+  .b-cmp-k { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--hover); color: var(--ink-2); font: 600 12px/1 var(--sans); }
+  .b-cmp-p.rec .b-cmp-k { background: var(--accent); color: var(--on-fill); }
+  .b-cmp-h b { font-weight: 600; } .b-cmp-tag { margin-left: auto; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .b-cmp figcaption { margin-top: 0; }
+  /* option detail, folded under its option */
+  .odetail { margin-top: 7px; cursor: default; } .odetail summary { cursor: pointer; font-size: 12px; color: var(--ink-3); width: fit-content; }
+  .odetail summary:hover { color: var(--accent); } .odetail-b { margin-top: 5px; font-size: 13.5px; color: var(--ink-2); }
+  /* blocks under an agent message in the thread */
+  .msg .blocks { margin-top: 10px; gap: 10px; font-size: 13.5px; }
+  .msg .b-metric { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+
+  /* Narrow screens. The desktop layout is three fixed columns (260px / flexible
+     / 33vw) in a 100vh grid. At 390px the middle column is crushed and the option
+     cards fall off the right edge. Below 760px the three panes stack into one
+     scrolling page and the action bar sticks to the bottom, so there is no need to
+     switch the browser into desktop mode. Tablets (768px) keep the three columns:
+     that width already fits. */
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: none; height: auto; min-height: 100vh; }
+    #banner, header, nav, main, #visual, #map, aside, footer { grid-column: 1 / -1; grid-row: auto; }
+
+    /* buttons carry white-space:nowrap; without wrapping they shove the
+       status text past the right edge */
+    header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+    header h1 { font-size: 17px; flex-basis: 100%; }
+    header .status { margin-left: 0; }
+
+    /* the question list stays within reach without eating the screen */
+    nav { max-height: 24vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+
+    /* panes join the page scroll instead of each scrolling on its own */
+    main { overflow-y: visible; padding: 20px 16px 28px; }
+    .card h2 { font-size: 22px; }
+    .opts { margin-top: 16px; }
+    .opt { padding: 12px; gap: 10px; }
+
+    aside { border-left: 0; border-top: 1px solid var(--rule); grid-template-rows: auto auto auto; }
+    aside .msgs { overflow-y: visible; }
+
+    /* "Send to Agent" must always be reachable */
+    footer { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+
+    /* the fixed 420px width overflows a 390px screen */
+    #terms, #levels, #decided { left: 12px; right: 12px; width: auto; max-height: 50vh; }
+
+    /* #visual-frame is height:100%, so the pane needs a resolved height */
+    #visual { height: 78vh; }
+  }
+
+  /* Five looping animations had no escape hatch. The blanket reset below stops
+     everything that travels or rotates, but three of them are progress indicators
+     rather than decoration: freezing them removes the only sign that the agent is
+     working, because .spin has border-right-color:transparent and reads as a broken
+     ring, and #progress::after starts at left:-30% so a stopped one is invisible.
+     Those fade instead, legible with nothing moving. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+    /* spinner: stop rotating, close the ring so it does not look broken */
+    .spin { animation: pulse 1.6s ease-in-out infinite !important; border-right-color: currentColor !important; }
+    /* progress bar: stop travelling, become a full-width bar that pulses */
+    #progress::after { animation: pulse 1.6s ease-in-out infinite !important; left: 0 !important; width: 100% !important; }
+    /* status dot & Finish button: opacity/colour only, nothing moves — just slow them */
+    .dot.working { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
+    #finish.ready { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
+  }
+  /* ---------- prototype: new and changed parts ---------- */
+  #focus-toggle { font-size: 12px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 7px; }
+  body.focus #focus-toggle { background: var(--hover); border-color: var(--ink-3); }
+  kbd { font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; color: var(--ink-2); background: var(--bg); }
+  .navstrip { display: none; }
+  body.focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; }
+  body.focus nav { grid-row: 3; grid-column: 1; overflow: visible; padding: 0; border-right: 0; border-bottom: 1px solid var(--rule); background: var(--bg); }
+  body.focus .navlist { display: none; } body.focus .navstrip { display: flex; }
+  body.focus main { grid-row: 4; grid-column: 1; padding: 30px 48px 60px; }
+  body.focus footer { grid-row: 5; }
+  body.focus .card { max-width: 1080px; margin: 0 auto; }
+  .navstrip { align-items: center; gap: 2px; padding: 7px 24px; white-space: nowrap; overflow-x: auto; position: relative; }
+  .ns-r { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 6px 0 12px; } .ns-r:first-child { margin-left: 0; } .ns-r.current { color: var(--accent); }
+  .ns-i { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 9px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .ns-i:hover { background: var(--hover); }
+  .ns-i.selected { background: var(--panel); border-color: var(--rule); box-shadow: inset 0 -2px 0 var(--accent); }
+  .ns-i .id { font-size: 12px; color: var(--ink-3); } .ns-i .imk { margin-right: 0; }
+  .ns-i .mark { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; } .ns-i .mark svg { width: 12px; height: 12px; } .ns-i .mark.answered { color: var(--ok); } .ns-i .mark.open { color: var(--accent); } .ns-i .mark.staged { color: var(--stage); font-weight: 600; }
+  .ns-right { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-left: 16px; }
+  .ns-right button { font-size: 12px; padding: 4px 10px; } .ns-right button.on { background: var(--hover); border-color: var(--ink-3); }
+  .navstrip .imk { display: inline-block; width: 7px; height: 7px; border-radius: 1px; border: 1.5px solid var(--chip-p-ink); }
+  .navstrip .imk.blocker { background: var(--chip-p-ink); } .navstrip .imk.high { border-color: var(--chip-x-ink); }
+  body.focus aside { position: fixed; right: 0; top: var(--top, 0px); bottom: var(--bot, 0px); width: min(520px, 44vw); z-index: 8; background: var(--panel); border-left: 1px solid var(--rule); box-shadow: -14px 0 40px rgba(0,0,0,.16); transform: translateX(105%); transition: transform .2s ease; }
+  body.focus.slide aside { transform: none; }
+  .slide-x { display: none; } body.focus .slide-x { display: inline-flex; }
+  aside .head { position: relative; }
+  .tabs { display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--rule); margin-bottom: 10px; }
+  .tab { font: 600 11px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); background: none; border: 0; border-radius: 0; padding: 2px 0 9px; }
+  .tab:hover { color: var(--ink-2); border: 0; } .tab.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+  .tab .n { font-weight: 500; margin-left: 5px; color: var(--ink-3); letter-spacing: 0; }
+  .slide-x { margin-left: auto; font-size: 18px; line-height: 1; padding: 0 8px 4px; color: var(--ink-2); border-color: transparent; background: transparent; }
+  /* self-contained card */
+  .card { container-type: inline-size; }
+  .env { margin-top: 18px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); padding: 10px 14px 12px; }
+  .env-rows { display: grid; gap: 7px; margin: 8px 0 0; }
+  .env-row { display: grid; grid-template-columns: 112px 1fr; gap: 10px; font-size: 14px; }
+  .env-row dt { color: var(--ink-3); font-size: 12.5px; padding-top: 1px; } .env-row dd { margin: 0; color: var(--ink); }
+  .env.one { padding: 8px 14px 9px; font-size: 14px; color: var(--ink); } .env.one .b-label { margin-right: 8px; }
+  .decided-line { margin: 24px 0 0; padding: 2px 6px; font-size: 13.5px; color: var(--ink-2); max-width: 80ch; }
+  .decided-line .b-label { color: var(--ok); margin-right: 8px; }
+  .decided-line a { text-decoration: none; font-weight: 600; color: var(--ok); } .decided-line a:hover { text-decoration: underline; }
+  .args { margin-top: 9px; display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  .arg { display: grid; grid-template-columns: 50px 1fr; gap: 8px; align-items: baseline; }
+  .arg .al { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; }
+  .arg.pro .al { color: var(--chip-g-ink); } .arg.con .al { color: var(--chip-p-ink); } .arg.cost .al { color: var(--check-ink); }
+  .arg.cost .at { color: var(--ink); }
+  .opt .odetail { margin-top: 6px; } .odetail ul { margin: 4px 0 0; padding-left: 18px; } .odetail li { margin: 2px 0; }
+  .odetail .pro li::marker { color: var(--ok); } .odetail .con li::marker { color: var(--careful); }
+  .odetail .ml { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; font-weight: 700; margin-top: 6px; }
+  .odetail .ml.pro { color: var(--chip-g-ink); } .odetail .ml.con { color: var(--chip-p-ink); }
+  @container (min-width: 820px) {
+    .env-rows { grid-template-columns: repeat(3, 1fr); gap: 18px; } .env-row { grid-template-columns: 1fr; gap: 2px; }
+    .args { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } .arg { grid-template-columns: 1fr; gap: 2px; }
+    .opts { grid-template-columns: 1fr; }
+  }
+  .trail-line { display: inline-block; margin-top: 14px; font-size: 13px; color: var(--ink-2); text-decoration: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 12px; background: var(--bg); cursor: pointer; }
+  .trail-line:hover { border-color: var(--ink-3); color: var(--accent); } .trail-line b { color: var(--ink); font-weight: 600; } .trail-line .go { color: var(--accent); margin-left: 8px; } .trail-line > span:first-child { margin-right: 6px; }
+  .unk { margin-top: 26px; } .unk ol { margin: 6px 0 0; padding-left: 25px; display: grid; gap: 6px; font-size: 14px; }
+  .unk .how { display: block; color: var(--ink-2); font-size: 13px; } .unk .how b { color: var(--chip-x-ink); font-weight: 600; }
+  /* Q10: compact context under breaks; Q8 D: shared grill context, collapsed */
+  .ctx { margin: 12px 0 4px; padding: 8px 12px 9px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); max-width: 80ch; }
+  .ctx > .b-label { display: block; margin-bottom: 3px; }
+  .ctx dl { margin: 0; display: grid; gap: 2px; }
+  .ctx-r { display: grid; grid-template-columns: 82px 1fr; gap: 10px; font-size: 13.5px; line-height: 1.45; }
+  .ctx-r dt { color: var(--ink-3); font-size: 12px; padding-top: 1px; } .ctx-r dd { margin: 0; color: var(--ink); }
+  .genv { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--rule); }
+  .genv summary { cursor: pointer; font-size: 12px; color: var(--ink-3); width: fit-content; } .genv summary:hover { color: var(--accent); }
+  .genv dl { margin-top: 4px; } .genv .ctx-r dd { color: var(--ink-2); }
+  .opts { margin-top: 20px; }
+  /* Q13: Перевір on unknowns */
+  .u-act { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 5px; }
+  .u-check { font-size: 12px; padding: 3px 10px; border-radius: 6px; }
+  .u-hint { flex: 1; min-width: 200px; } .u-hint summary { cursor: pointer; font-size: 12px; color: var(--ink-3); padding-top: 3px; width: fit-content; } .u-hint summary:hover { color: var(--accent); }
+  .u-hint textarea { margin-top: 5px; min-height: 48px; font-size: 13px; padding: 7px 10px; }
+  .u-self { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--taste); border: 1px solid var(--taste-line); background: var(--taste-soft); border-radius: 999px; padding: 2px 8px; }
+  .u-sent { font-size: 12.5px; color: var(--stage); display: inline-flex; align-items: center; gap: 7px; }
+  /* Q11: figure nodes as code refs */
+  .fig-ref { cursor: pointer; } .fig-ref rect { fill: var(--panel); stroke: var(--rule); stroke-width: 1.2; }
+  .fig-ref:hover rect, .fig-ref:focus rect { stroke: var(--accent); } .fig-ref:focus { outline: none; }
+  .fig .fn { font: 500 13px var(--sans); fill: var(--ink); } .fig .fs { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink-3); }
+  .fig-ref:hover .fs { fill: var(--accent); }
+  .fig .fe { fill: none; stroke: var(--ink-3); stroke-width: 1.3; } .fig .fa { fill: var(--ink-3); } .fig .fl { font: 11px var(--sans); fill: var(--ink-3); }
+  .path .sources { margin-top: 4px; } .po-p { font-size: 12.5px; margin: 4px 0 0 !important; }
+  /* path tab */
+  .path { font-size: 13.5px; color: var(--ink); }
+  .ph { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; margin: 16px 0 6px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  .ph:first-of-type { border-top: 0; padding-top: 4px; }
+  .path p { margin: 4px 0; color: var(--ink-2); } .path p b { color: var(--ink); font-weight: 600; }
+  .po { padding: 8px 0; border-bottom: 1px solid var(--rule); } .po:last-child { border-bottom: 0; }
+  .po-h { display: flex; gap: 8px; align-items: baseline; } .po-h .k { font-family: var(--serif); font-size: 16px; color: var(--ink-3); } .po.rec .po-h .k, .po.rec .po-h .tg { color: var(--accent); }
+  .po-h .tg { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-left: auto; }
+  .po ul { margin: 3px 0 0; padding-left: 18px; } .po li { margin: 2px 0; color: var(--ink-2); }
+  .po .pro li::marker { color: var(--ok); } .po .con li::marker { color: var(--careful); }
+  .path ol { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 5px; } .path ol .how { display: block; color: var(--ink-2); font-size: 12.5px; }
+  .path .pf { margin-top: 14px; font-size: 12px; color: var(--ink-3); }
+  #toast { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--ink); color: var(--panel); font-size: 13px; padding: 8px 14px; border-radius: 8px; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 520px; text-align: center; }
+  #toast.show { opacity: 1; }
+  .card .opt .ref-chip, .card .opt a { cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<header>
+  <h1 id="topic">grill-with-ui 3000: як має виглядати</h1>
+  <span class="path">docs/grill-3000-design.md</span>
+  <span id="intent" class="show clamped" title="Натисни, щоб розгорнути">Визначити, як має виглядати і поводитись ідеальна сторінка grill-with-ui, щоб я бачив і відчував ідею, переваги й недоліки рішень, приймав якісні рішення і швидко відсікав дурниці.</span>
+  <button id="levels-toggle" type="button">Рівні</button>
+  <div id="levels"><h4>Рівні важливості · щільність картки</h4>
+    <div class="lv-row"><span class="sdot careful lvc-careful"></span><b>Вирішуй уважно</b><span class="d">Висока ціна й близький вибір. Картка розгорнута повністю: невідомо на першому екрані.</span></div>
+    <div class="lv-row"><span class="sdot yours lvc-yours"></span><b>Твій вибір</b><span class="d">Смак чи вподобання; в агента лише схильність.</span></div>
+    <div class="lv-row"><span class="sdot check lvc-check"></span><b>Перевір</b><span class="d">Ціна реальна, але відповідь ясна. Картка середня: невідомо — у «Деталях».</span></div>
+    <div class="lv-row"><span class="sdot skim lvc-skim"></span><b>Переглянь</b><span class="d">Низька ціна. Картка стисла: tldr і варіанти.</span></div>
+  </div>
+  <button id="terms-toggle" type="button">Терміни · 6</button>
+  <div id="terms"></div>
+  <button id="decided-toggle" type="button">Вирішено · 13</button>
+  <div id="decided"></div>
+  <button id="map-toggle" type="button" data-off>Карта</button>
+  <button id="visualize" type="button" data-off>Візуалізувати</button>
+  <button id="focus-toggle" type="button" title="Картка на всю ширину (F)"><span class="fl">Фокус</span><kbd>F</kbd></button>
+  <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">Агент чекає на тебе · з 17:28 · оброблено #14</span></span>
+  <button id="theme-toggle" type="button" data-mode="system" title="Тема: системна">
+    <svg class="i-system" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg>
+    <svg class="i-light" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3 3l1.3 1.3M11.7 11.7L13 13M13 3l-1.3 1.3M4.3 11.7L3 13"/></g></svg>
+    <svg class="i-dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+  </button>
+  <div id="progress"></div>
+</header>
+<nav id="nav"><div class="navlist" id="navlist"></div><div class="navstrip" id="navstrip"></div></nav>
+<main id="main"></main>
+<aside id="aside"></aside>
+<footer>
+  <span class="staged-list" id="staged-list"></span>
+  <span class="hint">⌘↩ надіслати</span>
+  <span id="finish-area"><button id="finish" type="button" class="ready" title="Усі питання вирішено. «Завершити» пише design doc.">Завершити grill</button></span>
+  <button class="primary" id="send" type="button" disabled>Надіслати агенту</button>
+</footer>
+<div id="ref-pop" hidden></div>
+<div id="toast"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const SNIPPETS = {"page.html": null, "blocks.md": {"start": 13, "lines": ["## 1. The card: inverted pyramid", "", "The page lays a card out top-down by importance, and you write it the same way:", "", "1. `impact` pill + `breaks` line: what is at stake.", "2. `title` + `tldr`: the question and its **conclusion** in one sentence.", "3. `options` with rating chips (and option `breaks`).", "4. `rec.why`, then `rec.changed` when the rec moved.", "5. Unfolded blocks: risk/warn callouts and figures by default, or any block with `\"fold\": false`.", "6. **Details** fold (closed): `body` and every other block, including `\"fold\": true` ones.", "", "The fold exists only when the card has a `tldr`. Without one, `body` shows under the title and", "every block shows in order, `fold` ignored: another reason every non-trivial card gets a `tldr`.", ""]}, "SKILL.md": {"start": 118, "lines": ["   grills stay distinguishable. It prints one JSON line; keep `session` (the session folder).", "2. Pick the domain pack matching the topic and intent, following", "   [`packs/README.md`](packs/README.md) (or none), and read it. Read", "   [`blocks.md`](blocks.md), then research round 1 (see Interview method).", "3. Patch round 1 in (`new` already wrote the skeleton): one to three independent questions,", "   the most critical first, each with lettered options, `tldr`, `impact`, `breaks`, a level,", "   ratings, one recommendation, and a one-paragraph why (see Interview method), plus any", "   `terms`, `\"pack\": \"<name>\"` when one was picked, `axes` when the pack gives a preset or the", "   default four do not fit the topic, and `\"agent\": { \"status\": \"waiting\" }`.", "4. Open a **persistent Monitor** (`persistent: true`) whose command is", "   `node $SKILL/server.mjs serve --session <session> --open`, description `grill page: <topic>`."]}, "state.json": {"start": 1, "lines": ["{", "  \"topic\": \"grill-with-ui 3000: як має виглядати\",", "  \"questions\": [", "    {", "      \"id\": \"q7\",", "      \"round\": 2,", "      \"deps\": [\"q2\", \"q3\"],", "      \"title\": \"Що обов'язково має бути на кожній картці…\",", "      \"impact\": \"blocker\", \"level\": \"careful\",", "      \"multi\": true,", "    }"]}};
+const PAGE_SNIPPETS = {"37": {"start": 33, "lines": ["  * { box-sizing: border-box; }", "  html, body { height: 100%; margin: 0; }", "  body {", "    font-family: var(--sans); font-size: 15px; line-height: 1.5; color: var(--ink); background: var(--bg);", "    display: grid; grid-template-rows: auto auto 1fr auto; grid-template-columns: 260px minmax(0, 1fr) 33vw; height: 100vh;", "  }", "  a { color: var(--accent); }", "  /* Rows are pinned: the banner is display:none most of the time, and auto-placement would", "     otherwise slide the content into the \"auto\" row and stretch the footer into the \"1fr\" row. */"]}, "1655": {"start": 1651, "lines": ["  const diagramming = isDiagramming(q.id);", "  const diagramBtn = (q.options || []).length && !lk", "    ? `<button id=\"diagram\" type=\"button\"${diagramming || gate.disabled ? \" disabled\" : \"\"} title=\"${esc(gate.disabled && gate.why ? gate.why : \"Ask t", "  const picked = (q.status === \"answered\" && q.answer) || !!s.answer || !!pendAnswer;", "  main.innerHTML = `<article class=\"card${lk ? \" locked\" : \"\"}${picked ? \" picked\" : \"\"}\">", "      <div class=\"crumb\">${crumb.join(\"\")}</div>", "      ${pill}", "      <div class=\"title-row\"><h2>${esc(q.title)}</h2>${exploreBtn || diagramBtn ? `<div class=\"title-acts\">${exploreBtn}${diagramBtn}</div>` : \"\"}</di", "      ${tldr ? `<p class=\"tldr\">${inline(tldr)}</p>` : mdBox(\"p\", \"body\", q.body)}", "      ${(opts || matrixHtml) && isMulti(q) ? `<p class=\"multi-hint\">Pick one or more</p>` : \"\"}", "      ${viewToggle}${matrixHtml}", "      ${opts ? `<ul class=\"opts\">${opts}</ul>` : \"\"}", "      ${why}${whatChanged(q)}${topBlocks}${sourcesHtml(q.refs, 12)}"]}, "1785": {"start": 1781, "lines": ["    + queuedAsks(q.id).map((a) => `<div class=\"msg user pending queued\"><div class=\"who\"><span class=\"spin\"></span>you · queued · goes out when the ag", "    + (s.thread || []).map((t, i) => `<div class=\"msg user staged\"><div class=\"who\">you · staged</div><div class=\"text mdx\">${md(t)}</div>${lk ? \"\" : ", "  const rec = q.rec || {};", "  let explore = \"\";", "  if (q.explore && Array.isArray(q.explore.rows) && q.explore.rows.length) {", "    const li = (xs) => `<ul>${(Array.isArray(xs) ? xs : []).map((x) => `<li>${inline(x)}</li>`).join(\"\")}</ul>`;", "    explore = `<div class=\"explore-head\">Pros and cons${q.explore.at ? \" · \" + timeOf(q.explore.at) : \"\"}</div>", "      <table class=\"procon\"><thead><tr><th></th><th>Pros</th><th>Cons</th></tr></thead><tbody>${q.explore.rows.map((r) =>", "        `<tr><td class=\"k${recKeys(q).includes(r.option) ? \" rec\" : \"\"}\">${esc(r.option)}</td><td class=\"pro\">${li(r.pros)}</td><td class=\"con\">${li(r", "  }", "  if (isExploring(q.id)) explore += `<div class=\"explore-wait\"><span class=\"spin\"></span> Exploring: the agent is writing a pros and cons table for th", "  aside.innerHTML = `", "    <div class=\"head\"><h3>Discussion</h3><div class=\"sub\">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class=\"count\">${thread.length} message${th"]}, "1169": {"start": 1166, "lines": ["const extLink = (href, label, cls) => `<a class=\"${cls}\" href=\"${esc(href)}\" target=\"_blank\" rel=\"noopener noreferrer\">${label}</a>`;", "// References (refs): code chips open the snippet popover like inline [[path:line]] chips; web chips", "// link out with the domain first. At most 12 on a card, 6 under a thread message.", "function sourcesHtml(refs, max) {", "  const chips = arr(refs).filter((r) => r && typeof r === \"object\").slice(0, max).map((r) => {", "    const note = strOf(r.note);", "    if (r.kind === \"code\" && typeof r.path === \"string\" && mdRefOk(r.path) && Number.isInteger(r.line) && r.line >= 1) {", "      const end = Number.isInteger(r.end) && r.end > r.line && r.end - r.line <= 200 ? r.end : 0;", "      const label = `${r.path}:${r.line}${end ? \"-\" + end : \"\"}`;", "      return `<button type=\"button\" class=\"ref-chip src-chip\" data-path=\"${esc(r.path)}\" data-line=\"${r.line}\"${end ? ` data-end=\"${end}\"` : \"\"}${note", "    }"]}, "1297": {"start": 1294, "lines": ["const DEFAULT_AXES = [{ key: \"ux\", name: \"User experience\" }, { key: \"correct\", name: \"Technical correctness\" }, { key: \"risk\", name: \"Risk\" }, { key:", "const axes = () => (S && Array.isArray(S.axes) && S.axes.length ? S.axes.filter((a) => a && typeof a.key === \"string\") : DEFAULT_AXES);", "const RATING_CLASS = { good: \"g\", mixed: \"x\", poor: \"p\" };", "function chipRow(o) {", "  const r = o && o.ratings && typeof o.ratings === \"object\" ? o.ratings : null;", "  if (!r) return \"\";", "  const chips = axes().filter((a) => typeof r[a.key] === \"string\" && Object.hasOwn(RATING_CLASS, r[a.key]))", "    .map((a) => `<span class=\"chip ${RATING_CLASS[r[a.key]]}\" title=\"${esc(a.name)}: ${esc(r[a.key])}\">${esc(a.name)}</span>`).join(\"\");", "  return chips ? `<div class=\"chips\">${chips}</div>` : \"\";"]}, "1693": {"start": 1690, "lines": ["    return `<li class=\"opt${cls}\" data-opt=\"${esc(o.k)}\"><span class=\"k\">${esc(o.k)}</span><span>${isRec ? `<div class=\"tag\">${yours ? \"My lean\" : \"Re", "  }).join(\"\");", "  const RATING_WORD = { good: \"good\", mixed: \"mixed\", poor: \"poor\" };", "  const matrixHtml = !matrix ? \"\" : `<table class=\"matrix\"><thead><tr><th></th><th>Option</th>${axes().map((a) => `<th>${esc(a.name)}</th>`).join(\"\")}", "    const { isRec, pending, cls } = optState(o); const r = o.ratings && typeof o.ratings === \"object\" ? o.ratings : {};", "    const cell = (a) => (typeof r[a.key] === \"string\" && Object.hasOwn(RATING_CLASS, r[a.key]) ? `<span class=\"chip ${RATING_CLASS[r[a.key]]}\" title=\"", "    return `<tr class=\"mrow${cls}\" data-opt=\"${esc(o.k)}\"><td class=\"k\">${esc(o.k)}${pending ? ` <span class=\"spin\"></span>` : \"\"}</td><td>${isRec ? `"]}};
+const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="currentColor"/><path d="M6 10.4l2.6 2.6L14 7.4" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LEVEL_NAMES = { careful: "Вирішуй уважно", yours: "Твій вибір", check: "Перевір", skim: "Переглянь" };
+const LEVEL_RANK = { careful: 0, yours: 1, check: 2, skim: 3 };
+const IMPACT_NAMES = { blocker: "Блокер", high: "Високий вплив", medium: "Середній вплив", low: "Низький вплив" };
+const IMPACT_RANK = { blocker: 0, high: 1, medium: 2, low: 3 };
+const AXES = [{ key: "ux", name: "Досвід користувача" }, { key: "correct", name: "Технічна коректність" }, { key: "risk", name: "Ризик" }, { key: "cost", name: "Вартість" }];
+const RC = { good: "g", mixed: "x", poor: "p" };
+const R = (ux, correct, risk, cost) => ({ ux, correct, risk, cost });
+const NOTE = "Новий принцип від тебе: те, що на екрані, — це все, що ти знаєш про продукт. Рішення приймаються з оточення проблеми й аргументів, а не з вайбів, спогадів і здогадок.";
+/* Q8 → D: shared grill context, written once by the agent, shown collapsed on every card. */
+const GRILL_CONTEXT = {
+  product: "grill-with-ui — скіл агента, що проводить design-інтерв'ю на локальній сторінці в браузері замість терміналу.",
+  stack: "Node-сервер `server.mjs` і одна сторінка `page.html` без збірки; стан у `state.json`; агент пише лише JSON-патчі ([[SKILL.md:123]]).",
+  limits: "Кожне слово агента — токени на кожне питання; на екрані все, що ти знаєш про продукт; сторінка працює офлайн.",
+};
+const TERMS = [
+  ["Картка", "Центральна частина сторінки з одним питанням: варіанти, рекомендація, блоки.", "форма, екран"],
+  ["Карта рішень", "Граф питань за раундами, де стрілки показують, яке рішення від якого залежить.", "дерево, схема"],
+  ["Режим фокусу", "Картка на всю ширину, список і обговорення сховані за кнопками.", "повноекранний режим"],
+  ["Шлях до рішення", "Вкладка в боковій панелі: що агент прочитав, які варіанти розглянув і відкинув, чому переміг рекомендований, що лишилось неперевіреним.", "trail, лог агента"],
+  ["Ядро", "Коротка частина інструкцій скіла, яку агент читає на кожному grill; решта — модулі, які він читає лише коли потрібно.", "основний файл"],
+  ["Самодостатня картка", "Картка, з якої можна прийняти рішення, навіть якщо це єдине, що ти знаєш про продукт: є оточення проблеми і всі аргументи за і проти кожного варіанта.", "повна картка, детальна картка"],
+];
+
+/* Inline text: **bold**, `code`, [[path:line]] code-ref chip, {{host|title}} web source. */
+function inline(t) {
+  return esc(t)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[\[([A-Za-z0-9_.\/-]+):(\d+)(?:-(\d+))?\]\]/g, (_, p, a, b) => `<button type="button" class="ref-chip" data-path="${p}" data-line="${a}"${b ? ` data-end="${b}"` : ""} title="Показати ${p}:${a}${b ? "-" + b : ""}">${p}:${a}${b ? "-" + b : ""}</button>`)
+    .replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, (_, h, tt) => `<a href="#" class="src-chip web" data-web="${h}" title="${h} — ${tt}"><span class="src-host">${h}</span><span class="src-t">${tt}</span></a>`)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+const SRC_RE = /\[\[[^\]]+\]\]|\{\{[^}]+\}\}/g;
+
+/* ---------- questions (state.json). Option fields per Q9 → A: pros[] / cons[] (strongest first) / price. Card context per Q10 → A: context { now, limits, affects }, any may be absent. ---------- */
+const QS = [
+ { id: "q1", round: 1, title: "Яка основна форма сторінки?", impact: "high", level: "careful", levelReason: "висока ціна, близький вибір", answer: ["A"], rec: ["A"], deps: [],
+   tldr: "Раджу лишити три колонки і додати **режим фокусу**: діаграми й таблиці отримують усю ширину, а навігація не ламається.",
+   breaks: "Якщо форма не та, діаграми й таблиці стають дрібними або губиться відчуття «де я в дереві рішень», і все інше доведеться перекладати заново.",
+   context: { now: "Три колонки: список питань 260 px, картка, обговорення 33vw ([[page.html:37]]).", limits: "Нові блоки (таблиці, порівняння, sequence) у середній колонці вже тісні.", affects: "Тебе на кожному питанні й усі блоки, які малює агент." },
+   options: [
+    { k: "A", s: "Три колонки + фокус", text: "Три колонки, як зараз, плюс **режим фокусу** (картка на всю ширину однією кнопкою або клавішею F)", r: R("good","good","good","good"),
+      pros: ["Зберігає швидкий перехід між питаннями й обговорення поруч; F дає діаграмам усю ширину.", "Нічого з того, що вже працює, не переїжджає."], cons: ["Якщо фокус ховається надто глибоко, ним ніхто не користується і картка лишається тісною."], price: "Одна кнопка й клавіша в шапці; на вузьких екранах фокус — єдиний нормальний режим." },
+    { k: "B", s: "Документ-бриф", text: "Документ-бриф: одна колонка, питання йдуть розділами згори вниз, обговорення висувається збоку", r: R("mixed","mixed","mixed","good"),
+      pros: ["Читається як документ згори вниз, без перемикань."], cons: ["Після 15+ питань губиться відчуття, де ти в дереві рішень, і доводиться довго гортати."], price: "Навігація по питаннях і список поруч." },
+    { k: "C", s: "Карта першою", text: "Карта першою: **карта рішень** як головний екран, картка відкривається панеллю", r: R("mixed","mixed","poor","good"),
+      pros: ["Залежності між рішеннями видно одразу."], cons: ["На першому раунді карта майже порожня й нічого не пояснює, а на 30+ питаннях перетворюється на кашу."], price: "Картка стає вузькою панеллю на кожному питанні." },
+   ],
+   why: "A зберігає те, що вже працює (швидкий перехід між питаннями й обговорення поруч), і знімає головну проблему, тісноту, однією кнопкою. B добре читається як документ, але гірше для навігації в дереві. C ефектний, але карта корисна як друга точка зору, а не як головний екран.",
+   unknown: [{ t: "Як фокус поводиться на екрані 390 px?", how: "відкрити сторінку у вузькому вікні й увімкнути F." }], thread: [] },
+ { id: "q3", round: 1, title: "Як показувати дослідження агента: патерни, prior art, джерела?", impact: "high", level: "careful", levelReason: "висока ціна, близький вибір", answer: ["D"], rec: ["D"], deps: [],
+   tldr: "Раджу **D**: у картці один рядок-підсумок, а повний **«Шлях до рішення»** у боковій панелі.",
+   breaks: "Якщо дослідження сховане окремо, ти не бачиш, на чому стоїть рекомендація, і не можеш відсікти слабкі аргументи.",
+   context: { now: "Патерни й джерела агент кладе в картку блоками; повного шляху до рішення немає.", limits: "Кожен рядок у картці — токени й увага; стіна тексту — реальний ризик.", affects: "Тебе, коли перевіряєш рекомендацію, і агента, який пише дослідження." },
+   options: [
+    { k: "A", s: "У картці", text: "У картці: блок патернів з вердиктом і рядок джерел (код і веб)", r: R("mixed","good","good","mixed"), pros: ["Дослідження видно без кліку."], cons: ["Якщо агент додаватиме патерни до кожного питання, картки розбухнуть."], price: "+10–20 рядків на кожну картку." },
+    { k: "B", s: "Окрема вкладка", text: "Окрема вкладка «Дослідження» в боковій панелі кожного питання", r: R("mixed","good","mixed","mixed"), pros: ["Картка лишається чистою."], cons: ["Вкладку відкривають рідко, і дослідження перестає впливати на рішення."], price: "Дослідження поза полем зору." },
+    { k: "C", s: "Спільна панель", text: "Одна спільна панель досліджень на весь grill", r: R("mixed","mixed","mixed","good"), pros: ["Одне місце для всіх джерел."], cons: ["Зв'язок «цей патерн → це питання» губиться, і панель стає звалищем посилань."], price: "Прив'язка аргументів до питання." },
+    { k: "D", s: "Рядок + вкладка", text: "Гібрид: у картці один рядок-підсумок, а в боковій панелі вкладка **«Шлях до рішення»**", r: R("good","good","good","mixed"),
+      pros: ["Рядок у картці нагадує, що за рекомендацією щось стоїть, і веде туди одним кліком.", "Твоя ідея з обговорення: видно, які джерела прочитано і які варіанти розглянуто."], cons: ["Висновки («чому переміг») залишаються на чесності моделі."], price: "Токени агента на шлях для кожного складного питання." },
+   ],
+   why: "D тримає картку чистою (один рядок-підсумок), а все дослідження живе у вкладці поруч. На відміну від B, рядок у картці постійно нагадує, що за рекомендацією щось стоїть.",
+   unknown: [{ t: "Чи відкриватимеш ти вкладку на складних питаннях?", how: "після двох grill скажи, скільки разів відкривав шлях.", self: true }],
+   thread: [
+    { who: "ти", at: "16:23", text: "Якщо я правильно зрозумів, то краще B, щоб не створювати стіну тексту з новим UI.\nПоясни детальніше що конкретно має бути і як це має виглядати за твоєю пропозицією." },
+    { who: "агент", at: "16:24", text: "Так, ризик стіни тексту ти вловив правильно, і твоя ідея «шляху до рішення» сильніша за мою пропозицію A. Тому я додав варіант **D** (гібрид) і тепер рекомендую його.\n\n1. **У картці — лише один рядок** під рекомендацією.\n2. **У боковій панелі — вкладка «Шлях до рішення»** поруч з «Обговоренням».\n3. **Посилання на код клікабельні з прев'ю**: клік по [[page.html:1655]] відкриває фрагмент файлу." },
+    { who: "ти", at: "16:49", text: "Думаю не треба покладатися на те, що агент щось там додав, він має вже мати готове, коли буде потрібно." },
+    { who: "агент", at: "16:49", text: "Згоден. **Шлях — це частина питання, а не окрема дія**: агент пише його разом з питанням, без «додай потім»." },
+   ] },
+ { id: "q2", round: 1, title: "Скільки інформації показувати одразу?", impact: "medium", level: "check", levelReason: "висока ціна, ясна відповідь", answer: ["C"], rec: ["C"], deps: [],
+   tldr: "Раджу адаптивно: питання «Вирішуй уважно» розгорнуті повністю, «Переглянь» показують лише tldr і варіанти.",
+   breaks: "Якщо все розгорнуто, важливе тоне в деталях. Якщо все згорнуто, ти приймаєш складне рішення, не побачивши ризиків.",
+   context: { now: "Картка вже має tldr, breaks, діаграми, таблиці й блоки патернів." },
+   options: [
+    { k: "A", s: "Усе розгорнуто", text: "Усе розгорнуто завжди", r: R("poor","good","mixed","good"), pros: ["Нічого не сховано."], cons: ["Довгі картки, ключовий ризик опиняється нижче першого екрана."], price: "Гортання на кожному питанні." },
+    { k: "B", s: "Завжди стисло", text: "Завжди стисло: tldr, breaks і варіанти, решта під Details", r: R("mixed","good","mixed","good"), pros: ["Короткі картки."], cons: ["На складних питаннях ризики й діаграми ховаються, і їх легко пропустити."], price: "Клік на кожному складному питанні." },
+    { k: "C", s: "Адаптивно за рівнем", text: "Адаптивно за рівнем: careful і blocker розгорнуті, check середньо, skim стисло", r: R("good","good","good","good"), pros: ["Увага йде туди, де рішення справді складне."], cons: ["Якщо агент неправильно поставить рівень, важливе питання покажеться стисло."], price: "Агент ставить рівень кожному питанню." },
+   ],
+   why: "C витрачає твою увагу там, де рішення справді складне, і не змушує гортати там, де все очевидно. Ризик лише в тому, що агент помилиться з рівнем, а це видно по плашці рівня.",
+   unknown: [{ t: "Як часто агент помиляється з рівнем?", how: "порахувати перекласифікації за 3 grill." }], thread: [] },
+ { id: "q7", round: 2, title: "Що обов'язково має бути на кожній картці, щоб вона була самодостатньою?", impact: "blocker", level: "careful", levelReason: "висока ціна, близький вибір", multi: true, answer: ["A", "B", "C", "D", "E"], rec: ["A", "B", "C", "D", "E"], deps: ["q2", "q3"],
+   depNote: { q2: "careful і blocker розгорнуті, тож ця картка повна", q3: "дослідження — у вкладці «Шлях до рішення»" },
+   tldr: "Раджу чотири обов'язкові частини: **оточення проблеми**, **за і проти кожного варіанта прямо в картці**, **що вже вирішено і як це впливає**, **що невідомо** — і **бюджет першого екрана**, щоб вони не стали стіною тексту.",
+   breaks: "Якщо картка не самодостатня, ти вирішуєш з пам'яті й здогадок: пропускаєш обмеження, яке агент знав, але не показав, і обираєш варіант, що ламається першим.",
+   context: { now: "За і проти з'являються лише після Explore deeper, у бічній панелі ([[page.html:1785-1789]]).", limits: "Кожен рядок картки — токени на кожне питання; колонка картки ~560 px ([[blocks.md:17-22]]).", affects: "Тебе на кожному майбутньому grill і агента, що пише картки." },
+   options: [
+    { k: "A", s: "Оточення проблеми", text: "**Оточення проблеми**: що є зараз, обмеження, кого це зачіпає — окремий блок угорі картки", r: R("good","good","good","mixed"),
+      pros: ["Видно, чому привабливий загалом варіант не підходить саме тут.", "Як в ADR: контекст фіксується разом з рішенням {{adr.github.io|Architecture Decision Records}}"], cons: ["Картка довшає на 3 рядки ще до варіантів.", "Дублює body, якщо агент не прибере повтор."], price: "+3 рядки й ~100 токенів на картку." },
+    { k: "B", s: "За і проти під варіантом", text: "**За і проти кожного варіанта** прямо під варіантом, завжди", r: R("good","good","good","mixed"),
+      pros: ["Рекомендація перестає виглядати єдиним розумним вибором; таблиця з [[page.html:1785-1789]] переїжджає в картку.", "Окрема кнопка більше не потрібна для звичайного рішення."], cons: ["5 варіантів × 3 рядки — ще пів екрана у вузькій колонці.", "Токени на кожен варіант кожного питання."], price: "+3 рядки на варіант." },
+    { k: "C", s: "Що вже вирішено", text: "**Що вже вирішено і як це впливає**: короткий рядок з попередніх рішень, від яких залежить питання", r: R("good","good","good","good"),
+      pros: ["Не суперечиш сам собі між раундами; посилання Q2 → C ведуть до відповіді."], cons: ["Якщо `deps` неповні, рядок дає хибну впевненість."], price: "1 рядок; дані вже є в [[state.json:7]]." },
+    { k: "D", s: "Невідомо і як дізнатися", text: "**Що невідомо і як дізнатися**: прогалини, яких агент не зміг закрити, кожна з кроком перевірки", r: R("good","good","good","good"),
+      pros: ["Здогадки не маскуються під факти; кожна прогалина має крок перевірки.", "Те, що агент не зміг перевірити, і є тема для обговорення з тобою."], cons: ["Агент може писати формальні «невідомо» для галочки."], price: "Блок на 2–4 рядки; на check-картках — у «Деталях»." },
+    { k: "E", s: "Бюджет першого екрана", text: "**Бюджет першого екрана**: для кожного варіанта лише найсильніше «за», найсильніше «проти» і **ціна**; оточення — до 3 рядків; усе інше під «Більше аргументів»", r: R("good","good","mixed","good"),
+      pros: ["Перший екран читається за ~30 секунд, а ціна кожного варіанта — одним рядком.", "Ти сам визначаєш глибину: «Більше аргументів» — лише коли вагаєшся."], cons: ["Якщо агент обере не найсильніший аргумент, вирішальне «проти» сховається під «Більше», і ти його не побачиш.", "Правило «проти = breaks варіанта» треба тримати в інструкціях ([[blocks.md:19]])."], price: "Агент мусить поставити найсильніше першим; решта — на клік." },
+   ],
+   why: "A–D дають розуміння проблеми, а E не дає їм тебе перевантажити: на першому екрані лише те, що вирішує вибір, і **ціна** кожного варіанта одним рядком. Найслабша вісь E — ризик: агент може винести на перший екран не найсильніший аргумент. Тому правило для агента: «проти» на першому екрані — це те, що зламається першим, і воно збігається з breaks варіанта.",
+   changed: { was: "A–D", now: "A–E", at: "17:06", text: "Ти слушно звернув увагу на перевантаження: без жорсткого бюджету чотири обов'язкові частини перетворюють картку на стіну тексту." },
+   unknown: [
+    { t: "Чи вміщається перший екран у 1280 × 800?", how: "відкрити цю картку у звичайному режимі й у фокусі (F) і зробити знімки." },
+    { t: "Чи агент ставить найсильніше «проти» першим?", how: "звірити перше «проти» з breaks на 5 картках наступного grill." },
+    { t: "Чи вистачає тобі трьох рядків оточення, щоб вирішувати без пам'яті?", how: "після двох grill скажи, де бракувало.", self: true },
+   ],
+   figure: true,
+   ba: { before: "Заголовок, tldr, варіанти з кольоровими оцінками, рекомендація. За і проти — лише після **Explore deeper**. Оточення і попередні рішення треба пам'ятати самому.", after: "**Оточення** → **вже вирішено** → варіанти, у кожного **за / проти / ціна** → рекомендація → **невідомо і як дізнатися**." },
+   body: "Це базове правило для всіх майбутніх grill, тому воно критичніше за решту питань.",
+   devil: "**Адвокат диявола проти A–E.** Найсильніше проти: п'ять обов'язкових частин множать токени на кожне питання, а на 15+ питаннях агент почне заповнювати їх для галочки — і картка знову стане стіною, тільки рівною.\n\n**Сценарій провалу:** grill на 20 питань; на check-картках оточення й «невідомо» однакові з шаблону, ти перестаєш їх читати й пропускаєш єдине важливе обмеження в Q14.\n\n**Чи міняє це рекомендацію:** ні. Бюджет E і щільність за рівнем (Q2 → C) тримають check-картки короткими, а сторінка сама рахує похідне (Q8). Але перевір пункт 2 у «Невідомо».",
+   thread: [
+    { who: "ти", at: "17:05", text: "Ну тут треба подумати, як не перегрузитись «важливою інфою», щоб не втратити концентрацію і не читати купу лишнього, але при цьому мати хороше розуміння проблеми та мати можливість вибрати оптимальне рішення розуміючи його ціну" },
+    { who: "агент", at: "17:06", text: "Так, чотири обов'язкові частини без обмежень — це рецепт стіни тексту. Тому я додав варіант **E: бюджет першого екрана** і тепер рекомендую A–D разом з ним.\n\n1. **Перший екран** (~30 секунд): tldr, breaks, один рядок «вже вирішено», оточення до 3 рядків. Для кожного варіанта три рядки: **за**, **проти**, **ціна**.\n2. **«Більше аргументів»** — коли вагаєшся.\n3. **«Шлях до рішення»** у боковій панелі." },
+   ] },
+ { id: "q4", round: 2, title: "З чого складається «Шлях до рішення»?", impact: "high", level: "careful", levelReason: "висока ціна, близький вибір", answer: ["D"], rec: ["D"], deps: ["q3"],
+   depNote: { q3: "шлях живе у вкладці поруч з «Обговоренням»" },
+   tldr: "Раджу **D**: шлях — це звичайний структурований бриф: оточення, аргументи за і проти кожного варіанта, чому переміг, що невідомо.",
+   breaks: "Якщо структура вільна, модель пише гладку прозу, яку не перевіриш. Якщо розділів забагато, шлях заповнюється для галочки.",
+   context: { now: "Після Q3 → D шлях — частина питання, але структури ще немає.", limits: "Без механіки «сервер перевіряє»: якість інструкцій важливіша.", affects: "Агента (пише шлях на кожне careful-питання) і тебе (читаєш, коли рішення складне)." },
+   options: [
+    { k: "A", s: "П'ять розділів", text: "П'ять фіксованих розділів, усі пише модель: що вирішуємо, що прочитано, що розглянуто, чому переміг, що не перевірено", r: R("good","mixed","mixed","poor"), pros: ["Передбачувана структура на кожному питанні."], cons: ["«Що прочитано» дублює посилання і перетворюється на список назв файлів без сенсу."], price: "Токени на 5 розділів, навіть порожніх." },
+    { k: "B", s: "Вільний текст", text: "Вільний markdown-текст від моделі", r: R("mixed","poor","poor","good"), pros: ["Найдешевше для агента."], cons: ["Немає місця для «невідомо», тож незручне зникає з тексту першим."], price: "Ти не перевіриш, на чому стоїть висновок." },
+    { k: "C", s: "Три розділи + перевірка", text: "Модель пише три розділи, джерела сервер бере з refs і позначає ✓ перевірено або ⚠ не знайдено", r: R("good","good","mixed","good"), pros: ["Джерела перевіряються автоматично."], cons: ["Механіка перевірки стає центром уваги, а якість самих аргументів — другорядною."], price: "Код перевірки в сервері." },
+    { k: "D", s: "Структурований бриф", text: "Структурований бриф: **оточення**, **за і проти кожного варіанта**, чому переміг, **що невідомо і як дізнатися**; джерела — посилання прямо в аргументах", r: R("good","good","good","mixed"), pros: ["Видно оточення й аргументи без пам'яті про розмови; джерела стоять у самих аргументах."], cons: ["Якщо агент пише аргументи загальними словами («гнучкіше», «простіше»), бриф виглядає повним, але нічого не доводить."], price: "Більше токенів на careful і blocker; для skim бриф коротший." },
+   ],
+   why: "D відповідає твоєму принципу напряму: з брифу видно, у якому оточенні приймається рішення і що говорить за і проти кожного варіанта, без пам'яті про попередні розмови.",
+   unknown: [{ t: "Скільки токенів коштує повний бриф на одне питання?", how: "заміряти на Q4 і Q7 цього grill." }, { t: "Чи писатиме агент конкретні аргументи, а не загальні слова?", how: "перевірити 5 брифів наступного grill: кожен аргумент прив'язаний до продукту." }], thread: [] },
+ { id: "q5", round: 2, title: "Як розкласти інструкції скіла, щоб агент витрачав мінімум токенів?", impact: "high", level: "check", levelReason: "висока ціна, ясна відповідь", answer: [], answerText: "ядро + модулі на вимогу, також не знаю на скільки статичний код цього UI, чи не муситиме агент писати купу коду щоразу? Можемо це якось оптимізувати, щоб не робити постійно марної роботи агенту, а зосередитись на важливих рішеннях?", rec: ["A"], deps: ["q2"],
+   depNote: { q2: "щільність за рівнем — правило, що лишається в ядрі" },
+   tldr: "Раджу **ядро + модулі на вимогу**: агент на старті читає ~650 рядків замість ~1230, а Visualize, wait mode, Resume, Finish і схему — лише коли вони потрібні.",
+   breaks: "Якщо все в одному великому файлі, кожен grill платить ~23k токенів ще до першого питання, а довгі інструкції модель гірше виконує.",
+   context: { now: "На старті агент читає SKILL.md (~610 рядків), blocks.md (~400) і пакет ([[SKILL.md:123]])." },
+   options: [
+    { k: "A", s: "Ядро + модулі", text: "Ядро (~230 рядків) + модулі на вимогу (visualize, wait-mode, resume, finish, schema) + blocks.md без прикладу", r: R("good","good","mixed","good"), pros: ["~650 рядків на старті замість ~1230, без втрати гарантій."], cons: ["Агент може не відкрити потрібний модуль; тому в ядрі таблиця «коли що читати»."], price: "5 нових файлів і таблиця тригерів." },
+    { k: "B", s: "Один скорочений файл", text: "Один файл, але скорочений: прибрати повтори й довгі пояснення", r: R("mixed","good","good","mixed"), pros: ["Один файл, нічого не загубиш."], cons: ["Лишиться ~400 рядків на кожен старт, і з кожною фічею файл знову ростиме."], price: "~400 рядків на кожен старт." },
+    { k: "C", s: "Мінімальне ядро", text: "Мінімальне ядро (~100 рядків), решта — довідник, який агент шукає сам", r: R("mixed","mixed","poor","good"), pros: ["Найменше читання на старті."], cons: ["Гарантії (одна відправка — один патч, правило handled) випадуть з ядра, і grill почне ламатися непомітно."], price: "Гарантії, що тримають grill цілим." },
+   ],
+   why: "A вдвічі зменшує те, що агент читає на старті, і не втрачає жодної гарантії: усе, що потрібне на кожен хід, лишається в ядрі.",
+   unknown: [{ t: "Чи агент справді відкриває модуль за тригером?", how: "прогнати resume і visualize й подивитись, що він прочитав." }], thread: [] },
+ { id: "q6", round: 2, title: "Як працює режим фокусу?", impact: "medium", level: "check", levelReason: "висока ціна, ясна відповідь", answer: ["A"], rec: ["A"], deps: ["q1"],
+   depNote: { q1: "тут лише поведінка фокусу" },
+   tldr: "Раджу кнопку і клавішу **F**: картка на всю ширину, обговорення висувається справа поверх картки, список питань ховається в рядок угорі.",
+   breaks: "Якщо в фокусі обговорення зникає зовсім, ти втрачаєш швидкий діалог з агентом.",
+   context: { now: "Три колонки й кнопка фокусу є; лишилось вирішити, що в ньому видно." },
+   options: [
+    { k: "A", s: "Висувна панель", text: "Кнопка і клавіша F; картка на всю ширину, обговорення — висувна панель справа поверх, список — компактний рядок Q1 · Q2 · Q3 угорі", r: R("good","good","good","good"), pros: ["Уся ширина картці, обговорення — одним кліком."], cons: ["Висувна панель поверх картки закриває частину широкої діаграми, поки відкрита."], price: "Край картки під панеллю, поки вона відкрита (Esc закриває)." },
+    { k: "B", s: "Автофокус", text: "Фокус вмикається сам, коли в картці є широка діаграма чи таблиця", r: R("mixed","mixed","mixed","good"), pros: ["Нічого не треба натискати."], cons: ["Сторінка стрибає між режимами, коли переходиш між питаннями, і це дратує."], price: "Передбачуваність сторінки." },
+    { k: "C", s: "Вузька колонка", text: "Кнопка і F, а в фокусі обговорення лишається вузькою колонкою справа (без списку питань)", r: R("mixed","good","good","good"), pros: ["Обговорення завжди видно."], cons: ["Виграш у ширині лише третина: діаграми стають лише трохи більшими."], price: "Дві третини виграшу в ширині." },
+   ],
+   why: "A дає картці всю ширину і не забирає обговорення: воно одним кліком висувається поверх і так само ховається.",
+   unknown: [{ t: "Чи закриває панель важливу частину широкої діаграми?", how: "відкрити Q1 у фокусі й висунути обговорення." }], thread: [] },
+ { id: "q8", round: 3, title: "Що сторінка має рахувати сама, щоб агент не писав зайвого?", impact: "high", level: "check", levelReason: "висока ціна, ясна відповідь", multi: true, answer: ["A", "B", "C", "D"], rec: ["A", "B", "C", "D"], deps: ["q5", "q7"],
+   depNote: { q5: "сторінка — статичний код, агент її не верстає" },
+   tldr: "Раджу, щоб сторінка сама будувала рядок «вже вирішено», підсумок «Шляху до рішення» і бюджет першого екрана, а **спільне оточення** агент писав один раз на весь grill.",
+   breaks: "Якщо агент щоразу пише те, що можна вивести з даних, кожне питання дорожчає, а він ще й помиляється в похідному (наприклад, неправильно переказує твої попередні відповіді).",
+   context: { now: "Агент пише лише JSON; повне питання ~1,8 тис. токенів, частина — похідне.", limits: "Сторінка не вміє оцінювати важливість аргументу; це лишається агенту." },
+   options: [
+    { k: "A", s: "«Вже вирішено» рахує сторінка", text: "**«Вже вирішено» рахує сторінка** з `deps` і твоїх відповідей: «Q1 → A: три колонки + фокус»", r: R("good","good","good","good"), pros: ["Не перекручує твої відповіді: рядок збирається з `deps` і `answer` ([[state.json:7]])."], cons: ["Сторінка показує лише сам вибір, а не як він обмежує це питання; пояснення агент дописує одним рядком."], price: "Кілька рядків коду в сторінці." },
+    { k: "B", s: "Підсумок шляху рахує сторінка", text: "**Підсумок «Шляху до рішення»** рахує сторінка: N джерел · N варіантів розглянуто · N невідомих", r: R("good","good","good","good"), pros: ["Лічильник завжди збігається з вкладкою; агент нічого не рахує вручну."], cons: ["Лічильник показує кількість, а не якість: «5 джерел» може бути 5 слабких посилань."], price: "Кілька рядків коду в сторінці." },
+    { k: "C", s: "Бюджет застосовує сторінка", text: "**Бюджет першого екрана** застосовує сторінка: показує перше «за», перше «проти» і ціну, решту сама ховає під «Більше аргументів»", r: R("good","good","mixed","good"), pros: ["Кожна картка має однаковий перший екран без зусиль агента."], cons: ["Сторінка не знає, який аргумент найсильніший, тому агент має ставити найсильніший першим."], price: "Агент упорядковує аргументи, а не верстає." },
+    { k: "D", s: "Спільне оточення grill", text: "**Спільне оточення grill** (продукт, стек, обмеження) агент пише один раз; картка показує його згорнутим, а питання додає лише свою специфіку", r: R("good","good","mixed","good"), pros: ["Продукт, стек і обмеження пишуться один раз, а не в кожному питанні."], cons: ["Якщо специфіку питання не дописати, оточення на картці стає загальним і не пояснює саме це рішення."], price: "Специфіка питання в кожному «Оточенні»." },
+   ],
+   why: "Усі чотири прибирають з роботи агента те, що механічно виводиться з даних: так кожне питання дешевше, а похідне не перекручується. Агент лише впорядковує (найсильніше першим) і дописує специфіку, а решту робить код.",
+   unknown: [{ t: "Чи вистачить `deps`, щоб «вже вирішено» було повним?", how: "відрендерити 13 питань цього grill і звірити з картою рішень." }], thread: [] },
+ { id: "q9", round: 3, title: "Як записувати за, проти і ціну кожного варіанта?", impact: "high", level: "check", levelReason: "висока ціна, ясна відповідь", answer: ["A"], rec: ["A"], deps: ["q7"],
+   tldr: "Раджу окремі поля варіанта: `pros`, `cons`, `price`. Тоді сторінка сама будує перший екран і матрицю, а агент не верстає таблиці.",
+   breaks: "Якщо за і проти живуть у вільному тексті, сторінка не може застосувати бюджет першого екрана, і кожна картка виглядає по-своєму.",
+   context: { now: "У варіанта є `text`, `ratings`, `breaks` і `detail` ([[page.html:1297]]).", limits: "Для Q8 → C сторінка мусить сама розкласти за, проти й ціну." },
+   options: [
+    { k: "A", s: "Поля pros / cons / price", text: "Поля варіанта: `pros` і `cons` (списки, найсильніше першим) і `price` (один рядок)", r: R("good","good","good","good"), pros: ["Сторінка будує перший екран і матрицю з тих самих полів ([[page.html:1693]])."], cons: ["Агент може написати загальні аргументи («гнучкіше»); структура не рятує від порожніх слів."], price: "Три нові поля в схемі." },
+    { k: "B", s: "Розділи в detail", text: "Домовленість у `detail`: розділи «За:», «Проти:», «Ціна:» в markdown", r: R("mixed","poor","mixed","good"), pros: ["Нуль змін у схемі."], cons: ["Сторінка мусить розбирати текст, і одна помилка у форматі ламає перший екран."], price: "Розбір тексту в сторінці." },
+    { k: "C", s: "Блок-таблиця", text: "Блок-таблиця на питання: рядки — варіанти, колонки — за, проти, ціна", r: R("mixed","mixed","good","mixed"), pros: ["Усі аргументи видно разом."], cons: ["Аргументи відірвані від варіантів: щоб порівняти, треба переводити погляд між таблицею і картками."], price: "Окремий блок на кожне питання." },
+   ],
+   why: "A дає сторінці дані, а не текст: вона показує перший аргумент на першому екрані, решту ховає і будує з тих самих полів матрицю. Якість аргументів — питання інструкцій: «проти» №1 збігається з breaks.",
+   unknown: [{ t: "Чи писатиме агент конкретні аргументи, а не «гнучкіше»?", how: "звірити 10 аргументів наступного grill з правилом «про цей продукт»." }], thread: [] },
+ { id: "q10", round: 3, title: "Де і як показувати оточення проблеми?", impact: "medium", level: "check", levelReason: "висока ціна, ясна відповідь", answer: ["A"], rec: ["A"], deps: ["q8", "q7"],
+   tldr: "Раджу компактний блок **«Оточення»** одразу під breaks: три мітки (зараз · обмеження · зачіпає), по рядку кожна, і згорнуте спільне оточення grill під ним.",
+   breaks: "Якщо оточення внизу або в тексті body, ти починаєш порівнювати варіанти, ще не знаючи обмежень, і обираєш привабливе, а не придатне.",
+   context: { now: "Контекст розкиданий по `body` і блоках.", limits: "Бюджет Q7 → E: оточення — до трьох рядків." },
+   options: [
+    { k: "A", s: "Поле context під breaks", text: "Поле `context` з трьома частинами (`now`, `limits`, `affects`), окремий компактний блок під breaks", r: R("good","good","good","good"), pros: ["Обмеження видно до варіантів, і їх не більше трьох рядків."], cons: ["Не кожне питання має всі три частини; без дозволу пропускати агент заповнюватиме порожні для галочки."], price: "Поле `context` у схемі; будь-яку частину можна пропустити." },
+    { k: "B", s: "Абзац у body", text: "Вільний абзац «Оточення» на початку body", r: R("mixed","mixed","mixed","good"), pros: ["Нічого не міняти в схемі."], cons: ["Абзац розростається, і бюджет у три рядки не дотримується."], price: "Бюджет тримається лише на дисципліні агента." },
+    { k: "C", s: "У «Шляху до рішення»", text: "Оточення в боковій панелі, у вкладці «Шлях до рішення»", r: R("poor","good","poor","good"), pros: ["Картка коротша."], cons: ["Ти бачиш варіанти раніше за обмеження: саме те, від чого захищає Q7."], price: "Обмеження після варіантів." },
+   ],
+   why: "A ставить обмеження перед варіантами і тримає їх у межах трьох рядків, бо це три короткі поля, а не абзац; будь-яку частину можна пропустити.",
+   unknown: [{ t: "Чи вистачає трьох рядків на складних питаннях?", how: "скажи після двох grill, де бракувало.", self: true }], thread: [] },
+ { id: "q12", round: 4, title: "Що тепер робить кнопка Explore deeper?", impact: "medium", level: "careful", levelReason: "висока ціна, близький вибір", answer: ["A"], rec: ["A"], deps: ["q9"],
+   tldr: "Раджу перетворити її на **«Адвокат диявола»**: агент будує найсильнішу справу *проти* рекомендації і шукає, що зламається першим.",
+   breaks: "Якщо Explore лишити як є, вона дублює за/проти, які тепер і так є на картці, і стає марною кнопкою.",
+   context: { now: "Explore давала таблицю за/проти в панелі ([[page.html:1785-1789]]); після Q9 → A вони є в кожному варіанті.", limits: "Кожен запуск — окремий хід агента.", affects: "Тебе, коли сумніваєшся в рекомендації." },
+   options: [
+    { k: "A", s: "Адвокат диявола", text: "**Адвокат диявола**: найсильніший аргумент проти рекомендації, сценарій, де вона провалюється, і чи міняє це рекомендацію", r: R("good","good","good","mixed"), pros: ["Змушує агента атакувати власну рекомендацію конкретним сценарієм провалу."], cons: ["Агент може критикувати власну рекомендацію м'яко; тому інструкція вимагає конкретний сценарій провалу."], price: "Хід агента, але лише на запит." },
+    { k: "B", s: "Копни глибше", text: "**Копни глибше**: додаткове дослідження (більше джерел, цифри, крайні випадки) у «Більше аргументів»", r: R("mixed","good","good","poor"), pros: ["Корисно, коли бракує даних."], cons: ["Дає більше тексту, а не краще рішення."], price: "Найдорожчий варіант за токенами." },
+    { k: "C", s: "Прибрати кнопку", text: "Прибрати кнопку, бо за і проти вже на картці", r: R("mixed","good","mixed","good"), pros: ["Менше кнопок."], cons: ["Немає способу перевірити рекомендацію на міцність, коли сумніваєшся."], price: "Перевірка на міцність." },
+   ],
+   why: "A — найкращий інструмент проти рішень «з вайбів»: він змушує агента атакувати власну рекомендацію конкретним сценарієм провалу. Якщо атака вдалася, рекомендація змінюється (з поясненням, що змінилося).",
+   unknown: [{ t: "Чи атакуватиме агент власну рекомендацію досить жорстко?", how: "натиснути «Адвокат диявола» на Q7 і подивитися, чи є конкретний сценарій провалу." }], thread: [] },
+ { id: "q11", round: 4, title: "Де стоять посилання на джерела, щоб їх не пропустити?", impact: "medium", level: "check", levelReason: "висока ціна, ясна відповідь", answer: ["A"], rec: ["A"], deps: ["q4", "q9"],
+   tldr: "Раджу посилання **прямо в аргументі**, який вони підтверджують (чип біля «за» чи «проти»), а клікабельні вузли діаграм — у вузлах, що відповідають коду.",
+   breaks: "Якщо джерела внизу повідомлення, ти їх не бачиш (як було з рядком SOURCES), і аргумент виглядає як думка агента, а не факт з коду.",
+   context: { now: "Чипи стоять рядком SOURCES унизу ([[page.html:1169]]); вузли діаграм не клікаються.", limits: "Ти вже пропустив цей рядок у цьому grill." },
+   options: [
+    { k: "A", s: "Чип в аргументі", text: "Чип прямо в аргументі (`pros`/`cons`/тексті) + у вузла діаграми може бути посилання (клік → прев'ю); загальний рядок джерел лишається лише у «Шляху до рішення»", r: R("good","good","good","good"), pros: ["Видно, на якому джерелі стоїть кожен аргумент."], cons: ["Якщо одне джерело підтримує кілька аргументів, чип повторюється, і картка стає строкатою."], price: "Інколи повторений чип." },
+    { k: "B", s: "Рядок угорі", text: "Рядок джерел угорі повідомлення чи картки, а не внизу", r: R("mixed","good","mixed","good"), pros: ["Джерела видно одразу."], cons: ["Видно, що джерела є, але не видно, який аргумент на якому стоїть."], price: "Зв'язок аргумент → джерело." },
+    { k: "C", s: "Як зараз", text: "Як зараз: рядок SOURCES унизу", r: R("poor","good","poor","good"), pros: ["Нічого не міняти."], cons: ["Джерела пропускаються, як уже сталося в цьому grill."], price: "Джерела, які ніхто не бачить." },
+   ],
+   why: "A показує зв'язок «цей факт → це джерело» там, де ти читаєш аргумент, тож одразу видно, що доведено, а що лише думка.",
+   unknown: [{ t: "Чи не стає картка надто строкатою від чипів?", how: "подивись на Q7: там чипи прямо в аргументах і у вузлах схеми.", self: true }], thread: [] },
+ { id: "q13", round: 4, title: "Що робити з пунктами «невідомо»?", impact: "medium", level: "check", levelReason: "висока ціна, ясна відповідь", answer: [], answerText: "A і щоб до перевір можна було дописати якесь своє уточнення, чи напрямок куди копати і тп.", rec: ["A"], deps: ["q7"],
+   tldr: "Раджу кнопку **«Перевір»** біля кожного невідомого: один клік, і агент іде перевіряти (код, документи, веб) і повертає відповідь у обговорення.",
+   breaks: "Якщо невідоме лише перелічене, воно так і лишається невідомим, а рішення ухвалюється на здогадці.",
+   context: { now: "«Невідомо і як дізнатися» зараз просто текст.", limits: "Деякі речі агент перевірити не може: продакшн-дані, думка клієнта." },
+   options: [
+    { k: "A", s: "Кнопка «Перевір»", text: "Кнопка «Перевір» біля кожного пункту: агент перевіряє, відповідає в обговоренні й оновлює картку, якщо змінилась рекомендація", r: R("good","good","good","mixed"), pros: ["Невідоме стає дією в один клік."], cons: ["Деякі речі агент перевірити не може, і кнопка обіцяє більше, ніж може дати; там стоїть «перевірити можеш лише ти»."], price: "Хід агента на кожну перевірку." },
+    { k: "B", s: "Заготовка в обговоренні", text: "Невідоме автоматично стає повідомленням в обговоренні, яке ти можеш відправити або видалити", r: R("mixed","good","good","good"), pros: ["Нічого не губиться."], cons: ["Обговорення засмічується заготовками, які ніхто не відправляє."], price: "Чисте обговорення." },
+    { k: "C", s: "Лише текст", text: "Лише текст, перевірка на тобі", r: R("poor","good","poor","good"), pros: ["Нуль роботи агента."], cons: ["Невідоме лишається невідомим."], price: "Рішення на здогадці." },
+   ],
+   why: "A перетворює невідоме з попередження на дію в один клік. Для пунктів, які агент перевірити не може, він ставить мітку «перевірити можеш лише ти» замість кнопки.",
+   unknown: [{ t: "Скільки перевірок на grill ти реально запускатимеш?", how: "подивись після наступного grill.", self: true }], thread: [] },
+];
+const byId = (id) => QS.find((q) => q.id === id);
+const local = { sel: "q7", tab: "talk", staged: {}, drafts: {}, extra: {}, checked: {}, hints: {} };
+
+const isFull = (q) => q.level === "careful" || q.level === "yours" || q.impact === "blocker";
+const sorted = (list) => list.slice().sort((a, b) => IMPACT_RANK[a.impact] - IMPACT_RANK[b.impact] || LEVEL_RANK[a.level] - LEVEL_RANK[b.level] || a.id.localeCompare(b.id, undefined, { numeric: true }));
+const rounds = () => { const m = new Map(); for (const q of QS) { if (!m.has(q.round)) m.set(q.round, []); m.get(q.round).push(q); } return [...m].map(([r, l]) => [r, sorted(l)]); };
+const keyLabel = (ks) => (ks.length > 2 && ks.join("") === "ABCDE".slice(0, ks.length) ? `${ks[0]}–${ks[ks.length - 1]}` : ks.join(", "));
+const threadOf = (q) => q.thread.concat(local.extra[q.id] || []);
+const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const answerLabel = (q) => (q.answer.length ? keyLabel(q.answer) : "текст");
+
+/* Q8 → B: sources counted by the page from the chips inside arguments and context. */
+function sourcesOf(q) {
+  const texts = [q.context.now, q.context.limits, q.context.affects].concat(...q.options.map((o) => o.pros.concat(o.cons, [o.price])));
+  const set = new Set(); texts.filter(Boolean).forEach((t) => (t.match(SRC_RE) || []).forEach((m) => set.add(m)));
+  return [...set];
+}
+
+/* ---------- nav: list and focus strip ---------- */
+function markHtml(q) {
+  const s = local.staged[q.id];
+  if (s && s.length) return `<span class="mark staged">підготовлено</span>`;
+  return `<span class="mark answered">${CHECK}${esc(answerLabel(q))}</span>`;
+}
+function renderNav() {
+  const cur = 4;
+  let h = `<div class="note">${esc(NOTE)}</div>`;
+  let st = "";
+  for (const [r, list] of rounds()) {
+    h += `<div class="round${r === cur ? " current" : ""}"><span>Раунд ${r}${r === cur ? " · поточний" : ""}</span><span>${list.length}</span></div>`;
+    st += `<span class="ns-r${r === cur ? " current" : ""}">Р${r}</span>`;
+    for (const q of list) {
+      const imk = q.impact === "blocker" || q.impact === "high" ? `<span class="imk ${q.impact}" title="${IMPACT_NAMES[q.impact]}"></span>` : "";
+      const word = q.level === "careful" ? `<span class="sword lvc-careful done">${LEVEL_NAMES.careful}</span>` : "";
+      h += `<div class="item${q.id === local.sel ? " selected" : ""}" data-q="${q.id}" title="${LEVEL_NAMES[q.level]} · ${esc(q.levelReason)}"><span class="id">${q.id.toUpperCase()}</span><span class="t">${imk}${esc(q.title)}</span>${markHtml(q)}${word}</div>`;
+      st += `<span class="ns-i${q.id === local.sel ? " selected" : ""}" data-q="${q.id}" title="${esc(q.title)}"><span class="id">${q.id.toUpperCase()}</span>${imk}${markHtml(q)}</span>`;
+    }
+  }
+  const slideOn = document.body.classList.contains("slide");
+  const n = threadOf(byId(local.sel)).length;
+  st += `<span class="ns-right"><button type="button" data-open="talk" class="${slideOn && local.tab === "talk" ? "on" : ""}">Обговорення · ${n}</button><button type="button" data-open="path" class="${slideOn && local.tab === "path" ? "on" : ""}">Шлях до рішення</button></span>`;
+  $("navlist").innerHTML = h; $("navstrip").innerHTML = st;
+  document.querySelectorAll("#nav .selected").forEach((el) => { if (el.offsetParent) el.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+  document.querySelectorAll("#nav [data-q]").forEach((el) => (el.onclick = () => { local.sel = el.dataset.q; render(); }));
+  document.querySelectorAll("#navstrip [data-open]").forEach((b) => (b.onclick = () => { const was = slideOn && local.tab === b.dataset.open; local.tab = b.dataset.open; setSlide(!was); }));
+}
+
+/* ---------- card ---------- */
+function chips(o) { return `<div class="chips">${AXES.map((a) => `<span class="chip ${RC[o.r[a.key]]}" title="${a.name}: ${o.r[a.key]}">${a.name}</span>`).join("")}</div>`; }
+function optHtml(q, o) {
+  const isRec = q.rec.includes(o.k), chosen = q.answer.includes(o.k), staged = (local.staged[q.id] || []).includes(o.k);
+  const morePro = o.pros.slice(1), moreCon = o.cons.slice(1); /* Q8 → C: the page applies the first-screen budget */
+  const more = morePro.length || moreCon.length
+    ? `<details class="odetail"><summary>Більше аргументів</summary><div class="odetail-b">${morePro.length ? `<div class="ml pro">Ще за</div><ul class="pro">${morePro.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>` : ""}${moreCon.length ? `<div class="ml con">Ще проти</div><ul class="con">${moreCon.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>` : ""}</div></details>` : "";
+  return `<li class="opt${isRec ? " rec" : ""}${chosen ? " chosen" : ""}${staged ? " staged" : ""}" data-opt="${o.k}"><span class="k">${o.k}</span><span>${isRec ? `<div class="tag">Рекомендовано</div>` : ""}${inline(o.text)}${chips(o)}
+    <div class="args"><div class="arg pro"><span class="al">За</span><span class="at">${inline(o.pros[0])}</span></div><div class="arg con"><span class="al">Проти</span><span class="at">${inline(o.cons[0])}</span></div><div class="arg cost"><span class="al">Ціна</span><span class="at">${inline(o.price)}</span></div></div>${more}</span><span class="check">${CHECK}</span></li>`;
+}
+/* Q10 → A: compact block right under breaks; Q8 → D: shared grill context collapsed under it. */
+function contextHtml(q) {
+  const c = q.context, rows = [["зараз", c.now], ["обмеження", c.limits], ["зачіпає", c.affects]].filter(([, v]) => v);
+  return `<section class="ctx"><span class="b-label">Оточення</span><dl>${rows.map(([l, v]) => `<div class="ctx-r"><dt>${l}</dt><dd>${inline(v)}</dd></div>`).join("")}</dl>
+    <details class="genv"><summary>Оточення grill · продукт, стек, обмеження</summary><dl><div class="ctx-r"><dt>продукт</dt><dd>${inline(GRILL_CONTEXT.product)}</dd></div><div class="ctx-r"><dt>стек</dt><dd>${inline(GRILL_CONTEXT.stack)}</dd></div><div class="ctx-r"><dt>обмеження</dt><dd>${inline(GRILL_CONTEXT.limits)}</dd></div></dl></details></section>`;
+}
+/* Q8 → A: the page builds «Вже вирішено» from deps and the recorded answers; depNote is the agent's optional one line. */
+function decidedHtml(q) {
+  if (!q.deps.length) return "";
+  const parts = q.deps.map((id) => {
+    const d = byId(id); const pick = d.answer.length ? `${keyLabel(d.answer)}` : "текст";
+    const what = d.answer.length === 1 ? d.options.find((o) => o.k === d.answer[0]).s.toLowerCase() : d.answer.length ? d.answer.map((k) => d.options.find((o) => o.k === k).s.toLowerCase()).join(", ") : `«${d.answerText.split(",")[0]}»`;
+    const note = q.depNote && q.depNote[id] ? ` — ${inline(q.depNote[id])}` : "";
+    return `<a href="#" data-go="${id}">${id.toUpperCase()} → ${esc(pick)}</a>: ${esc(what)}${note}`;
+  });
+  return `<p class="decided-line"><span class="b-label">Вже вирішено</span>${parts.join(" · ")}</p>`;
+}
+/* Q13 → A + your addition: «Перевір» with a «куди копати» field that goes with the request; «перевірити можеш лише ти» where the agent cannot. */
+function unknownHtml(q) {
+  return `<div class="callout c-warn unk"><div class="callout-h"><span class="callout-l">Невідомо і як дізнатися</span></div><ol>${q.unknown.map((u, i) => {
+    const key = q.id + ":" + i, sent = local.checked[key];
+    const act = u.self ? `<span class="u-self">перевірити можеш лише ти</span>`
+      : sent ? `<span class="u-sent"><span class="spin"></span>агент перевіряє · відповідь буде в обговоренні</span>`
+      : `<button type="button" class="u-check" data-u="${i}" title="Агент перевірить і відповість в обговоренні">Перевір</button><details class="u-hint"${local.hints[key] ? " open" : ""}><summary>куди копати / що врахувати</summary><textarea data-hint="${i}" placeholder="Напрямок, файл, що врахувати — піде разом із запитом…">${esc(local.hints[key] || "")}</textarea></details>`;
+    return `<li>${inline(u.t)}<span class="how"><b>Як дізнатися:</b> ${inline(u.how)}</span><div class="u-act">${act}</div></li>`;
+  }).join("")}</ol></div>`;
+}
+/* Q11 → A: figure nodes are clickable code refs. */
+function figureHtml() {
+  const node = (x, label, sub, path, line, end) => `<g class="fig-ref" data-path="${path}" data-line="${line}"${end ? ` data-end="${end}"` : ""} tabindex="0" role="button"><title>Показати ${path}:${line}${end ? "-" + end : ""}</title><rect x="${x}" y="20" width="176" height="54" rx="8"/><text x="${x + 88}" y="43" text-anchor="middle" class="fn">${label}</text><text x="${x + 88}" y="61" text-anchor="middle" class="fs">${path}:${line}${end ? "-" + end : ""}</text></g>`;
+  const edge = (x1, x2, label) => `<path class="fe" d="M${x1} 47H${x2 - 6}" marker-end="url(#ar)"/><text x="${(x1 + x2) / 2}" y="36" text-anchor="middle" class="fl">${label}</text>`;
+  return `<figure class="block fig"><div class="b-fig-box"><svg viewBox="0 0 660 96" width="660" height="96" role="img" aria-label="Звідки береться картка"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="fa"/></marker></defs>
+    ${node(8, "Питання в state.json", "", "state.json", 7)}${edge(184, 242, "deps, pros, cons")}${node(242, "renderMain · картка", "", "page.html", 1655)}${edge(418, 476, "порядок")}${node(476, "Порядок картки", "", "blocks.md", 17, 22)}</svg></div>
+    <figcaption>Звідки береться картка · клік по вузлу відкриває код</figcaption></figure>`;
+}
+function renderMain() {
+  const q = byId(local.sel); const full = isFull(q); const skim = q.level === "skim";
+  const staged = local.staged[q.id] || [];
+  const crumb = `<div class="crumb"><span>${q.id.toUpperCase()} · раунд ${q.round}</span>${q.deps.length ? `<span>після ${q.deps.map((d) => `<a href="#" data-go="${d}">${d.toUpperCase()}</a>`).join(", ")}</span>` : "<span>корінь</span>"}${q.changed ? `<span class="upd">рекомендацію оновлено</span>` : ""}</div>`;
+  const pills = `<div class="pills"><div class="imp ${q.level}"><b>${LEVEL_NAMES[q.level]}</b><span class="why-l">${esc(q.levelReason)}</span></div><div class="imp ip-${q.impact}" title="Скільки коштує системі хибний вибір"><b>${IMPACT_NAMES[q.impact]}</b></div></div><p class="breaks"><b>Ламається першим:</b> ${inline(q.breaks)}</p>`;
+  const acts = `<div class="title-acts"><button id="devil" type="button" title="Найсильніший аргумент проти рекомендації і сценарій, де вона провалюється">Адвокат диявола</button><button id="diagram" type="button" title="Попросити агента намалювати варіанти">Діаграма</button></div>`;
+  const why = `<p class="why"><b>Чому ${esc(keyLabel(q.rec))}.</b> ${inline(q.why)}</p>`;
+  const changed = q.changed ? `<p class="rec-changed"><span class="rc-l">Що змінилося</span><span class="was">${q.changed.was}</span> → <b>${q.changed.now}</b> · ${inline(q.changed.text)} <span class="rc-t">${q.changed.at}</span></p>` : "";
+  const ns = sourcesOf(q).length, no = q.options.length, nu = q.unknown.length;
+  const trail = `<a class="trail-line" id="trail" title="Відкрити вкладку «Шлях до рішення»"><span>📚</span><b>${ns}</b> ${plural(ns, "джерело", "джерела", "джерел")} · <b>${no}</b> ${plural(no, "варіант", "варіанти", "варіантів")} розглянуто · <b>${nu}</b> ${plural(nu, "невідоме", "невідомих", "невідомих")}<span class="go">відкрити шлях →</span></a>`;
+  const ba = q.ba ? `<div class="blocks"><figure class="block b-ba-wrap"><div class="b-ba"><div class="b-ba-side"><div class="b-ba-l">Зараз</div><div class="b-text">${inline(q.ba.before)}</div></div><div class="b-ba-arrow">→</div><div class="b-ba-side after"><div class="b-ba-l">Самодостатня картка</div><div class="b-text">${inline(q.ba.after)}</div></div></div></figure></div>` : "";
+  const detailsInner = (q.body ? `<p class="body">${inline(q.body)}</p>` : "") + ba + (!full && !skim ? unknownHtml(q) : "");
+  const textAns = q.answerText ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Твоя відповідь</div><div class="ans">${inline(q.answerText)}</div></span><span class="check">${CHECK}</span></li>` : "";
+  const stagedLine = staged.length ? `<div class="staged-line">Підготовлено: ${staged.length > 1 ? "варіанти" : "варіант"} ${esc(keyLabel(staged))}<a href="#" id="clear-staged">очистити</a></div>` : "";
+  const controls = `<div class="answer-row"><textarea id="free" placeholder="Змінити відповідь або додати нюанс…"></textarea><button id="stage-text" type="button" title="Підготувати текст (⌘↩)">Підготувати текст</button></div>
+    <div class="links"><a href="#" id="reopen">Перевідкрити це питання</a></div>`;
+  $("main").innerHTML = `<article class="card picked">
+    ${crumb}${pills}
+    ${skim ? "" : contextHtml(q)}
+    <div class="title-row"><h2>${esc(q.title)}</h2>${acts}</div>
+    <p class="tldr">${inline(q.tldr)}</p>
+    ${skim ? "" : decidedHtml(q)}
+    ${q.multi ? `<p class="multi-hint">Обери один або кілька</p>` : ""}
+    <ul class="opts">${q.options.map((o) => optHtml(q, o)).join("")}${textAns}</ul>
+    ${why}${changed}
+    <div>${trail}</div>
+    ${q.figure ? `<div class="blocks">${figureHtml()}</div>` : ""}
+    ${full ? unknownHtml(q) : ""}
+    ${detailsInner ? `<details class="details"><summary>Деталі</summary>${detailsInner}</details>` : ""}
+    ${stagedLine}${controls}
+  </article>`;
+  const main = $("main");
+  main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); local.sel = a.dataset.go; render(); }));
+  main.querySelectorAll(".opt").forEach((li) => (li.onclick = (e) => {
+    if (e.target.closest("button, a, summary, details")) return;
+    toast("Це питання вже вирішене. Щоб змінити відповідь, перевідкрий його.");
+  }));
+  const cs = $("clear-staged"); if (cs) cs.onclick = (e) => { e.preventDefault(); local.staged[q.id] = []; render(); };
+  $("trail").onclick = () => { local.tab = "path"; if (document.body.classList.contains("focus")) setSlide(true); else render(); };
+  $("devil").onclick = () => {
+    const rec = q.options.find((o) => o.k === q.rec[0]);
+    const text = q.devil || `**Адвокат диявола проти ${keyLabel(q.rec)}.** Найсильніше проти: ${rec.cons[0]}\n\n**Сценарій провалу:** саме це стається на першому ж grill, де ${rec.s.toLowerCase()} — не те, що ти очікуєш, і ти помічаєш це запізно.\n\n**Чи міняє це рекомендацію:** ні; ціна — «${rec.price}».`;
+    (local.extra[q.id] = local.extra[q.id] || []).push({ who: "агент", at: "зараз", text });
+    local.tab = "talk"; if (document.body.classList.contains("focus")) setSlide(true); else render();
+  };
+  main.querySelectorAll("[data-hint]").forEach((t) => (t.oninput = () => (local.hints[q.id + ":" + t.dataset.hint] = t.value)));
+  main.querySelectorAll(".u-check").forEach((b) => (b.onclick = () => {
+    const i = +b.dataset.u, key = q.id + ":" + i, hint = (local.hints[key] || "").trim();
+    local.checked[key] = true;
+    (local.extra[q.id] = local.extra[q.id] || []).push({ who: "ти", at: "зараз", text: `**Перевір:** ${q.unknown[i].t}${hint ? "\n**Куди копати:** " + hint : ""}` }, { who: "агент", at: "зараз", text: "Прототип: тут агент повернув би результат перевірки й оновив би картку, якщо зміниться рекомендація." });
+    render();
+  }));
+  ["diagram", "stage-text", "reopen"].forEach((id) => { const b = $(id); if (b) b.onclick = (e) => { e.preventDefault(); toast("Прототип: ця дія піде агенту у справжній сторінці."); }; });
+}
+
+/* ---------- side panel: Обговорення / Шлях до рішення (Q4 → D brief; Q11 → A: the general sources list lives only here) ---------- */
+function pathHtml(q) {
+  const c = q.context;
+  const env = [["Що є зараз", c.now], ["Обмеження", c.limits], ["Кого зачіпає", c.affects]].filter(([, v]) => v).map(([l, v]) => `<p><b>${l}.</b> ${inline(v)}</p>`).join("");
+  const dec = q.deps.length ? `<p><b>Вже вирішено.</b> ${q.deps.map((id) => { const d = byId(id); return `<a href="#" data-go="${id}">${id.toUpperCase()} → ${esc(answerLabel(d))}</a>`; }).join(", ")}.</p>` : "";
+  const po = q.options.map((o) => `<div class="po${q.rec.includes(o.k) ? " rec" : ""}"><div class="po-h"><span class="k">${o.k}</span><b>${esc(o.s)}</b><span class="tg">${q.rec.includes(o.k) ? "рекомендовано" : ""}</span></div>
+      <div class="odetail"><div class="ml pro">За</div></div><ul class="pro">${o.pros.map((x) => `<li>${inline(x)}</li>`).join("")}</ul><div class="odetail"><div class="ml con">Проти</div></div><ul class="con">${o.cons.map((x) => `<li>${inline(x)}</li>`).join("")}</ul><p class="po-p"><b>Ціна.</b> ${inline(o.price)}</p></div>`).join("");
+  const srcs = sourcesOf(q);
+  return `<div class="msgs path">
+    <div class="ph">Оточення</div>${env}${dec}
+    <div class="ph">За і проти кожного варіанта</div>${po}
+    <div class="ph">Чому переміг рекомендований</div><p>${inline(q.why)}</p>
+    <div class="ph">Що невідомо і як дізнатися</div><ol>${q.unknown.map((u) => `<li>${inline(u.t)}<span class="how">→ ${inline(u.how)}${u.self ? " · перевірити можеш лише ти" : ""}</span></li>`).join("")}</ol>
+    <div class="ph">Джерела</div>${srcs.length ? `<div class="sources">${srcs.map((s) => inline(s)).join("")}</div>` : `<p>Це рішення стоїть на твоїх відповідях і обговоренні, без окремих джерел.</p>`}
+    </div>`;
+}
+function renderAside() {
+  const q = byId(local.sel); const th = threadOf(q);
+  const tabs = `<div class="tabs"><button type="button" class="tab${local.tab === "talk" ? " on" : ""}" data-tab="talk">Обговорення<span class="n">${th.length}</span></button><button type="button" class="tab${local.tab === "path" ? " on" : ""}" data-tab="path">Шлях до рішення</button><button type="button" class="slide-x" title="Закрити (Esc)" aria-label="Закрити">×</button></div>`;
+  const head = `<div class="head">${tabs}<div class="sub">${q.id.toUpperCase()} · ${esc(q.title)}${local.tab === "talk" ? `<span class="count">${th.length} ${plural(th.length, "повідомлення", "повідомлення", "повідомлень")}</span>` : ""}</div></div>`;
+  let body;
+  if (local.tab === "path") body = pathHtml(q) + "<div></div>";
+  else {
+    const msgs = th.map((m) => `<div class="msg ${m.who === "агент" ? "agent" : "user"}"><div class="who">${esc(m.who)} · ${esc(m.at)}</div><div class="text mdx">${inline(m.text)}</div></div>`).join("");
+    body = `<div class="msgs">${msgs || `<div class="empty-thread">Поки нічого. Спитай що завгодно про це питання; агент відповість тут одразу.</div>`}</div>
+      <div class="compose"><textarea id="thread-in" placeholder="Копнути глибше в ${q.id.toUpperCase()}…">${esc(local.drafts[q.id] || "")}</textarea><button id="stage-thread" type="button" title="Надіслати агенту зараз; він відповість тут (⌘↩)">Додати в обговорення</button></div>`;
+  }
+  $("aside").innerHTML = head + body;
+  $("aside").querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { local.tab = b.dataset.tab; render(); }));
+  $("aside").querySelector(".slide-x").onclick = () => setSlide(false);
+  $("aside").querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); local.sel = a.dataset.go; render(); }));
+  const ms = $("aside").querySelector(".msgs"); if (ms && local.tab === "talk") ms.scrollTop = ms.scrollHeight;
+  const ti = $("thread-in");
+  if (ti) {
+    ti.oninput = () => (local.drafts[q.id] = ti.value);
+    $("stage-thread").onclick = () => {
+      const t = ti.value.trim(); if (!t) return;
+      (local.extra[q.id] = local.extra[q.id] || []).push({ who: "ти", at: "зараз", text: t }, { who: "агент", at: "зараз", text: "Прототип: тут агент одразу відповів би на твоє повідомлення." });
+      local.drafts[q.id] = ""; render();
+    };
+  }
+}
+function renderFooter() {
+  $("staged-list").innerHTML = "Усі 13 питань вирішено. Нічого не підготовлено.";
+  $("send").disabled = true;
+}
+function render() { renderNav(); renderMain(); renderAside(); renderFooter(); }
+
+/* ---------- focus mode and slide-over ---------- */
+function measure() {
+  const h = document.querySelector("header").getBoundingClientRect().bottom, f = document.querySelector("footer").getBoundingClientRect().height;
+  document.body.style.setProperty("--top", h + "px"); document.body.style.setProperty("--bot", f + "px");
+}
+function setFocus(on) {
+  document.body.classList.toggle("focus", on); document.body.classList.remove("slide");
+  document.querySelector("#focus-toggle .fl").textContent = on ? "Вийти з фокусу" : "Фокус";
+  measure(); render();
+}
+function setSlide(on) { document.body.classList.toggle("slide", on); render(); }
+$("focus-toggle").onclick = () => setFocus(!document.body.classList.contains("focus"));
+window.addEventListener("resize", measure);
+
+/* ---------- popovers in the header ---------- */
+$("terms").innerHTML = TERMS.map(([t, d, a]) => `<div class="term"><b>${esc(t)}</b> — ${esc(d)}<div class="avoid">не кажемо: ${esc(a)}</div></div>`).join("");
+$("decided").innerHTML = `<h4>Вирішено</h4>` + sorted(QS).sort((a, b) => a.round - b.round).map((q) => `<div class="dec" data-go="${q.id}"><span class="id">${q.id.toUpperCase()}</span><b>${esc(q.title)}</b><div class="pick">✓ ${q.answer.length ? esc(keyLabel(q.answer)) + " · " + esc(q.answer.map((k) => q.options.find((o) => o.k === k).s).join(", ")) : "твоя відповідь: «" + esc(q.answerText.slice(0, 60)) + "…»"}</div></div>`).join("");
+$("decided").querySelectorAll("[data-go]").forEach((d) => (d.onclick = () => { local.sel = d.dataset.go; closePops(); render(); }));
+const POPS = [["levels-toggle", "levels"], ["terms-toggle", "terms"], ["decided-toggle", "decided"]];
+function closePops(except) { POPS.forEach(([, p]) => { if (p !== except) $(p).classList.remove("show"); }); }
+POPS.forEach(([b, p]) => ($(b).onclick = (e) => { e.stopPropagation(); closePops(p); $(p).classList.toggle("show"); }));
+POPS.forEach(([, p]) => $(p).addEventListener("click", (e) => e.stopPropagation()));
+document.addEventListener("click", (e) => { closePops(); if (!e.target.closest("#ref-pop, .ref-chip, .fig-ref")) hidePop(); });
+$("intent").onclick = () => { $("intent").classList.toggle("open"); measure(); };
+document.querySelectorAll("[data-off]").forEach((b) => (b.onclick = () => toast("Прототип: «" + b.textContent + "» тут неактивне.")));
+$("send").onclick = () => toast("Прототип: нічого не надсилається.");
+$("finish").onclick = () => toast("Прототип: «Завершити grill» запише design doc у справжній сторінці.");
+const THEMES = ["system", "light", "dark"], THEME_W = { system: "системна", light: "світла", dark: "темна" };
+$("theme-toggle").onclick = () => { const b = $("theme-toggle"); const m = THEMES[(THEMES.indexOf(b.dataset.mode) + 1) % 3]; b.dataset.mode = m; b.title = "Тема: " + THEME_W[m]; document.documentElement.dataset.theme = m; };
+
+/* ---------- code-ref snippet popover (chips and figure nodes) ---------- */
+function hidePop() { $("ref-pop").hidden = true; }
+function openPop(c) {
+  const path = c.dataset.path, line = +c.dataset.line, end = +(c.dataset.end || line);
+  const sn = (path === "page.html" ? PAGE_SNIPPETS[String(line)] : SNIPPETS[path]) || { start: line, lines: ["…"] };
+  const label = `${path}:${line}${end !== line ? "-" + end : ""}`;
+  const pop = $("ref-pop");
+  pop.innerHTML = `<div class="rp-h"><span class="rp-path" title="${esc(label)}">${esc(label)}</span><button type="button" class="rp-copy">Копіювати шлях:рядок</button><button type="button" class="rp-x" title="Закрити (Esc)" aria-label="Закрити">×</button></div>
+    <div class="rp-body"><table><tbody>${sn.lines.map((t, i) => { const n = sn.start + i; return `<tr${n >= line && n <= end ? ` class="hl"` : ""}><td class="ln">${n}</td><td class="lc">${esc(t) || " "}</td></tr>`; }).join("")}</tbody></table></div>
+    <div class="rp-f">.grill-stable/${esc(path)} · рядки ${sn.start}–${sn.start + sn.lines.length - 1}</div>`;
+  pop.hidden = false;
+  const r = c.getBoundingClientRect(), W = Math.min(620, innerWidth - 24);
+  pop.style.width = W + "px"; pop.style.left = Math.max(12, Math.min(r.left, innerWidth - W - 12)) + "px";
+  const ph = pop.getBoundingClientRect().height;
+  pop.style.top = (r.bottom + 6 + ph < innerHeight ? r.bottom + 6 : Math.max(12, r.top - ph - 6)) + "px";
+  pop.querySelector(".rp-x").onclick = hidePop;
+  pop.querySelector(".rp-copy").onclick = (ev) => { ev.target.textContent = "Скопійовано"; try { navigator.clipboard.writeText(label); } catch (_) {} };
+  const hl = pop.querySelector("tr.hl"); if (hl) hl.scrollIntoView({ block: "center" });
+}
+document.addEventListener("click", (e) => {
+  const w = e.target.closest(".src-chip.web"); if (w) { e.preventDefault(); toast("Прототип: веб-джерело " + w.dataset.web + " відкрилося б у новій вкладці."); return; }
+  const c = e.target.closest(".ref-chip, .fig-ref"); if (!c) return;
+  e.preventDefault(); e.stopPropagation(); openPop(c);
+});
+
+/* ---------- keys: F focus, Esc closes, ⌘↩ send ---------- */
+document.addEventListener("keydown", (e) => {
+  const typing = e.target.closest && e.target.closest("textarea, input");
+  if (e.key === "Escape") {
+    if (!$("ref-pop").hidden) return hidePop();
+    if (document.querySelector("#levels.show, #terms.show, #decided.show")) return closePops();
+    if (document.body.classList.contains("slide")) return setSlide(false);
+    if (typing) e.target.blur();
+    return;
+  }
+  if (!typing && (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".fig-ref")) { e.preventDefault(); openPop(e.target.closest(".fig-ref")); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") $("send").click(); return; }
+  if (e.code === "KeyF") { e.preventDefault(); setFocus(!document.body.classList.contains("focus")); }
+});
+let tt; function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("show"), 2600); }
+
+render(); measure();
+</script>
+</body>
+</html>

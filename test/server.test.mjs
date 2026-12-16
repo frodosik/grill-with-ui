@@ -282,11 +282,27 @@ test("serve: a request body over 1 MB is refused with 413 and nothing lands; a l
   assert.equal(themeBig.status, 413, "/theme has the same cap");
 
   assert.equal(readFileSync(join(session, "events.jsonl"), "utf8"), "", "no oversize send landed");
-  const ok = await post(s.ready.url, { actions: [{ q: "q1", type: "thread", text: "é".repeat(200 * 1024) }] });
-  assert.equal(ok.status, 200, "a long (400 KB) multibyte thread message is well under the cap");
+  // Each text is capped at 8000 chars, so a large send is many long messages.
+  const long = Array.from({ length: 40 }, (_, i) => ({ q: "q1", type: "thread", text: String(i).padEnd(8000, "é") }));
+  const ok = await post(s.ready.url, { actions: long });
+  assert.equal(ok.status, 200, "40 long (16 KB) multibyte thread messages are well under the cap");
   await s.out.nth(2);
   const landed = JSON.parse(readFileSync(join(session, "events.jsonl"), "utf8"));
-  assert.equal(landed.actions[0].text, "é".repeat(200 * 1024), "multibyte text split across chunks survives intact");
+  assert.deepEqual(landed.actions.map((a) => a.text), long.map((a) => a.text), "multibyte text split across chunks survives intact");
+});
+
+test("serve: /send caps each action's text and hint at 8000 chars with a one-line 400; nothing lands", async (t) => {
+  const { session } = newSession(tmp("grill-cap-"));
+  const s = await startServe(session); t.after(s.stop);
+  for (const [i, a] of [[0, { q: "q1", type: "thread", text: "x".repeat(8001) }], [1, { q: "q1", type: "check", item: 0, text: "u", hint: "h".repeat(8001) }]]) {
+    const r = await post(s.ready.url, { actions: i ? [{ q: "q1", type: "defer" }, a] : [a] });
+    assert.equal(r.status, 400);
+    const k = i ? "hint" : "text";
+    assert.deepEqual(await r.json(), { error: `actions[${i}].${k} is 8001 chars; at most 8000` });
+  }
+  assert.equal(readFileSync(join(session, "events.jsonl"), "utf8"), "", "no over-long send landed");
+  const ok = await post(s.ready.url, { actions: [{ q: "q1", type: "answer", kind: "text", text: "y".repeat(8000) }, { q: "q1", type: "check", item: 0, text: "u", hint: "z".repeat(8000) }] });
+  assert.equal(ok.status, 200, "exactly 8000 chars is allowed");
 });
 
 test("url: prints the running server's url; fails fast when there is none", async (t) => {
@@ -1994,4 +2010,62 @@ test("patch: explore is a devil's advocate {against, scenario, holds}; legacy ro
   rejected(session, ex({ against: "a", scenario: "s", holds: true, verdict: "x" }), /q1\.explore: unknown field "verdict"/);
   rejected(session, ex({ at: T0 }), /q1\.explore must be \{"at","against","scenario","holds"\}/);
   rejected(session, ex({ against: "a", scenario: "s", holds: true, rows: "x" }), /q1\.explore\.rows must be an array/);
+});
+
+test("GET /ref: a ref or kind+path the page never renders cites nothing (unrendered q.ref, option/rec/user-message refs, explore, terms)", async (t) => {
+  const project = realpathSync(tmp("grill-unref-"));
+  const files = ["qref", "qcode", "optref", "reccode", "userref", "usernode", "explore", "nodeless", "seq", "codeblock", "term", "levelreason", "title", "shown"];
+  for (const f of files) writeFileSync(join(project, `${f}.txt`), "one\ntwo\n");
+  const { session } = newSession(project, "Unrendered refs");
+  // The PoC from the review: patch refuses the unrendered key outright …
+  applied(session, { questions: [qn("q1", 1)] });
+  rejected(session, { questions: [{ id: "q1", ref: "qref.txt:1" }] }, /q1: unknown field "ref" \(allowed: id, round, .*\)/);
+  // … and a hand-written state.json that carries such refs still serves none of them.
+  const st = stateOf(session);
+  Object.assign(st.questions[0], {
+    ref: "qref.txt:1", id: "q1", extra: { kind: "code", path: "qcode.txt", line: 1 }, levelReason: "[[levelreason.txt:1]]", title: "[[title.txt:1]]",
+    rec: { option: "A", why: "w", src: { kind: "code", path: "reccode.txt", line: 1 } },
+    options: [{ k: "A", text: "a", ref: "optref.txt:1", id: "x" }],
+    explore: { at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"], src: { kind: "code", path: "explore.txt", line: 1 } }] },
+    blocks: [{ type: "figure", kind: "sequence", actors: [{ id: "a", label: "A", ref: "seq.txt:1" }, { id: "b", label: "B" }], steps: [{ from: "a", to: "b", label: "x" }] },
+      { type: "code", text: "see [[codeblock.txt:1]]" }, { type: "callout", tone: "info", text: "x", node: { id: "n", ref: "nodeless.txt:1" } }],
+    thread: [{ who: "user", text: "hi", refs: [{ kind: "code", path: "userref.txt", line: 1 }], blocks: [{ type: "figure", kind: "flow", nodes: [{ id: "n", label: "N", ref: "usernode.txt:1" }] }] },
+      { who: "agent", text: "see [[shown.txt:1]]" }],
+  });
+  st.terms = [{ term: "T", def: "[[term.txt:1]]", src: { kind: "code", path: "term.txt", line: 1 } }];
+  writeFileSync(join(session, "state.json"), JSON.stringify(st));
+  const s = await startServe(session); t.after(s.stop);
+  for (const f of files) {
+    const r = await fetch(s.ready.url + `ref?path=${f}.txt&line=1`);
+    assert.equal(r.status, f === "shown" ? 200 : 403, f);
+  }
+});
+
+test("patch: unknown keys on a question, an option or a rec are rejected, naming the allowed keys; an old state.json still validates", () => {
+  // An old session: none of the card, path or block fields, and a legacy explore.
+  const old = { ...qn("q1", 1), explore: { at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"] }] }, answer: { kind: "accept" }, status: "answered" };
+  const session = seeded({ questions: [old, qn("q2", 1, { multi: true, rec: { options: ["A", "B"], why: "both" } })] });
+  applied(session, { note: "still patchable" });
+  rejected(session, { questions: [{ id: "q1", sources: [] }] }, /q1: unknown field "sources" \(allowed: id, round, deps, title, body, tldr, impact, breaks, level, levelReason, context, options, unknowns, rejected, multi, rec, recHistory, blocks, refs, status, durable, updated, answer, explore, thread\)/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "a", pro: ["x"] }] }] }, /q1\.options\[0\]: unknown field "pro" \(allowed: k, text, ratings, breaks, detail, pros, cons, price\)/);
+  rejected(session, { questions: [{ id: "q1", rec: { option: "A", why: "w", reason: "x" } }] }, /q1\.rec: unknown field "reason" \(allowed: option, options, text, why, changed\)/);
+  rejected(session, { questions: [{ id: "q9", round: 1, title: "New", rec: { option: "A", why: "w" }, lede: "x" }] }, /q9: unknown field "lede"/);
+  // Every documented field passes together.
+  applied(session, { questions: [{ id: "q3", round: 2, deps: ["q1"], title: "T", body: "b", tldr: "t", impact: "high", breaks: "b", level: "check", levelReason: "r",
+    context: { now: "n" }, options: [{ k: "A", text: "a", ratings: { ux: "good" }, breaks: "b", detail: "d", pros: ["p"], cons: ["c"], price: "p" }, { k: "B", text: "b" }],
+    unknowns: [{ text: "u", how: "h", userOnly: false }], rejected: [{ text: "r", why: "w" }], multi: false, rec: { option: "A", why: "w" },
+    blocks: [{ type: "callout", tone: "info", text: "x" }], refs: [{ kind: "web", href: "https://example.com" }], status: "open", durable: true, updated: false,
+    explore: { against: "a", scenario: "s", holds: true }, thread: [{ who: "agent", text: "x" }] }] });
+  applied(session, { questions: [{ id: "q3", rec: { option: "B", why: "w2", changed: "because" } }] });
+  assert.equal(stateOf(session).questions[2].recHistory.length, 1);
+});
+
+test("patch: a legacy explore (rows) with extra keys is accepted and never blocks later patches", () => {
+  const session = seeded({ questions: [qn("q1", 1, { explore: { at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"] }], summary: "old page field", by: "agent" } })] });
+  applied(session, { questions: [{ id: "q1", tldr: "a later patch on the same question" }] });
+  applied(session, { questions: [qn("q2", 1)] });
+  applied(session, { questions: [{ id: "q1", explore: { at: T0, rows: [{ option: "B", pros: [], cons: ["c"] }], verdict: "kept" } }] });
+  assert.equal(stateOf(session).questions[0].explore.verdict, "kept");
+  // Without rows, an explore is a devil's advocate and stays strict.
+  rejected(session, { questions: [{ id: "q1", explore: { against: "a", scenario: "s", holds: true, verdict: "x" } }] }, /q1\.explore: unknown field "verdict"/);
 });

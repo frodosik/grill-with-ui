@@ -111,6 +111,19 @@ try {
   const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".ctx"), i(".tldr"), i(".opts"), i(".why"), i(".card > .blocks"), i(".details")]; });
   ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: context, tldr, options, why, top blocks, Details " + order);
   ok(await count(".card .ctx .ref-chip") >= 1, "a [[path:a-b]] chip in the context renders as a chip");
+  // Placement per the fold rules, by type: the risk callout and the compare figure on top; patterns,
+  // scenario (and metric, should the example carry one) under Details, never on top.
+  const has = (t) => worked.blocks.some((b) => b.type === t);
+  ok(await inTop(".callout.c-risk") === worked.blocks.filter((b) => b.type === "callout" && b.tone === "risk" && b.fold !== true).length && await inFold(".callout.c-risk") === 0, "worked example: the risk callout is on top");
+  ok(await inTop(".b-cmp") === (cmp ? 1 : 0) && await inFold(".b-fig") === 0, "worked example: the compare figure is on top, no figure under Details");
+  for (const [t, sel] of [["patterns", ".b-pat"], ["scenario", ".b-scn"], ["metric", ".b-metric"]]) {
+    const n = worked.blocks.filter((b) => b.type === t && b.fold !== false).length;
+    ok(await inTop(sel) === worked.blocks.filter((b) => b.type === t && b.fold === false).length && await inFold(sel) === n, `worked example: ${t} ${n ? "under Details" : "absent"} (${n})`);
+  }
+  ok(has("patterns") && has("scenario"), "the worked example still carries patterns and scenario");
+  const ctxChip = page.locator('.card .ctx .ref-chip[data-path="src/answer/route.ts"]');
+  ok(await ctxChip.count() === 1 && (await ctxChip.getAttribute("data-line")) === "42" && (await ctxChip.getAttribute("data-end")) === "60", "the context's [[src/answer/route.ts:42-60]] chip carries data-line 42 and data-end 60");
+  ok(await count(".b-cmp svg text") > 5 && (await page.locator(".b-cmp figcaption").first().textContent()) === cmp.caption, "compare figure drawn with its caption");
   ok(await count(".card .opt .oargs:not(.more) > .oa-pro") === worked.options.length && await count(".card .opt .oargs:not(.more) > .oa-con") === worked.options.length && await count(".card .opt .oargs:not(.more) > .oa-price") === worked.options.length, "every option shows for, against and price on the first screen");
   ok(await count(".card .unk li") === worked.unknowns.length, "the unknowns are listed");
   const withDetail = worked.options.filter((o) => o.detail).map((o) => o.k);
@@ -174,6 +187,15 @@ try {
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
   const cardBox = await page.locator(".card").boundingBox();
   ok(cardBox.width <= 681, "the card keeps its width with wide figures and tables: " + cardBox.width);
+
+  // Render budget: 60 rich questions (the worked example, copied) render in under 100 ms.
+  const many = Array.from({ length: 60 }, (_, i) => ({ ...worked, id: `p${i + 1}`, round: 3 + Math.floor(i / 10), deps: [] }));
+  // Written directly: the state carries a hand-written "chart" block, so a patch would be refused.
+  const st2 = JSON.parse(readFileSync(stFile, "utf8")); st2.questions.push(...many.map((q) => ({ status: "open", options: [], ...q }))); writeFileSync(stFile, JSON.stringify(st2));
+  await page.waitForFunction(() => document.querySelectorAll(".item").length >= 64, null, { timeout: 8000 });
+  await open("p30");
+  const ms = await page.evaluate(() => { const runs = []; for (let i = 0; i < 5; i++) { const t = performance.now(); render(); runs.push(performance.now() - t); } return runs.sort((a, b) => a - b)[2]; });
+  ok(ms < 100, `render() with 64 questions (60 rich) takes ${ms.toFixed(1)} ms (median of 5); budget 100 ms`);
 
   ok(errors.length === 0, "no page errors: " + errors.join("; "));
   console.log(`blocks e2e: ${passed} checks passed; screenshots in ${shots}`);

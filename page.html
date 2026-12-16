@@ -1542,7 +1542,9 @@ const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a)
 const lastPending = () => local.pending[local.pending.length - 1] || null;
 const isExploring = (id) => pendingActions(id).some((a) => a.type === "explore");
 const isDiagramming = (id) => pendingActions(id).some((a) => a.type === "figure");
-const isChecking = (id, item) => pendingActions(id).some((a) => a.type === "check" && a.item === item);
+// A Check names its unknown by text (index as a fallback for a send without one), so a reorder or an
+// edit of the unknowns while it is pending never moves the spinner to another item.
+const isChecking = (id, item, text) => pendingActions(id).some((a) => a.type === "check" && (typeof a.text === "string" ? a.text === text : a.item === item));
 // Immediate requests (Devil's advocate, Diagram, Check) do not mark the question "sent" in the list.
 const IMMEDIATE = ["explore", "figure", "check"];
 const pendingOfType = (t) => local.pending.flatMap((p) => p.actions.filter((a) => a.type === t));
@@ -1568,6 +1570,10 @@ function stagedCount() {
 // typedAnswers names those so the footer can say they will not be sent.
 const typed = (d, k) => (d && typeof d[k] === "string" ? d[k].trim() : "");
 const typedNotes = () => Object.entries(local.drafts).filter(([id, d]) => typed(d, "thread") && (id === "__visual" ? hasVisual() : !!byId(id))).map(([id, d]) => ({ id, text: typed(d, "thread") }));
+// A typed Check direction goes only with its Check, never with Send; typedHints names the questions
+// that have one, so the footer can say so.
+const typedHints = () => Object.entries(local.drafts).filter(([id, d]) => id !== "__visual" && byId(id) && d && isPlainObj(d.hints)
+  && Object.entries(d.hints).some(([i, t]) => typeof t === "string" && t.trim() && unknownsOf(byId(id)).some((x) => String(x.i) === i))).map(([id]) => id);
 const typedAnswers = () => Object.entries(local.drafts).filter(([id, d]) => id !== "__visual" && typed(d, "free") && byId(id)).map(([id]) => id);
 function carryTyped() {
   for (const { id, text } of typedNotes()) {
@@ -1672,8 +1678,9 @@ async function explore(id) {
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); commit(); }
 }
 
-// Check skips staging like Devil's advocate: one click asks the agent to investigate unknowns[item],
-// with the reader's optional direction (the hint draft) as `hint`. The answer lands in the discussion.
+// Check skips staging like Devil's advocate: one click asks the agent to investigate unknowns[item]
+// (named by its text, which the agent matches first), with the reader's optional direction (the hint
+// draft) as `hint`. The answer lands in the discussion.
 const hintsOf = (id) => { const d = local.drafts[id]; return d && isPlainObj(d.hints) ? d.hints : {}; };
 const hintOf = (id, item) => (typeof hintsOf(id)[item] === "string" ? hintsOf(id)[item] : "");
 function setHint(id, item, text) {
@@ -1684,8 +1691,8 @@ function setHint(id, item, text) {
 }
 async function check(id, item) {
   const q = byId(id), u = q && arr(q.unknowns)[item];
-  if (!u || u.userOnly === true || locked() || sendState(false).disabled || isChecking(id, item) || flushing) return;
-  const a = { q: id, type: "check", item }, hint = hintOf(id, item).trim();
+  if (!u || u.userOnly === true || locked() || sendState(false).disabled || isChecking(id, item, u.text) || flushing) return;
+  const a = { q: id, type: "check", item, text: u.text }, hint = hintOf(id, item).trim();
   if (hint) a.hint = hint;
   const actions = [a];
   flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
@@ -1701,7 +1708,7 @@ async function diagram(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); document.body.classList.toggle("map", activeView() === "map"); document.body.classList.toggle("focus", focusOn()); document.body.classList.toggle("slide", focusOn() && slideOpen); renderBanner(); renderStrip(); renderHeader(); renderNav(); renderMain(); renderMap(); renderVisual(); renderAside(); renderFooter(); })); }
+function render() { if (!focusOn()) slideOpen = false; withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); document.body.classList.toggle("map", activeView() === "map"); document.body.classList.toggle("focus", focusOn()); document.body.classList.toggle("slide", focusOn() && slideOpen); renderBanner(); renderStrip(); renderHeader(); renderNav(); renderMain(); renderMap(); renderVisual(); renderAside(); renderFooter(); })); }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -1922,10 +1929,10 @@ const unknownsOf = (q) => arr(q.unknowns).map((u, i) => ({ u, i })).filter(({ u 
 function unknownActions(q, i, u, where = "c") {
   if (u.userOnly === true) return `<div class="u-act"><span class="unk-you">Only you can check this</span></div>`;
   if (locked()) return "";
-  if (isChecking(q.id, i)) return `<div class="u-act"><span class="u-sent" role="status"><span class="spin"></span>Checking… · the answer lands in the discussion</span></div>`;
+  if (isChecking(q.id, i, u.text)) return `<div class="u-act"><span class="u-sent" role="status"><span class="spin"></span>Checking… · the answer lands in the discussion</span></div>`;
   const gate = sendState(false), hint = hintOf(q.id, i);
   return `<div class="u-act"><button type="button" class="u-check" data-check="${i}"${gate.disabled ? " disabled" : ""} title="${esc(gate.disabled && gate.why ? gate.why : "The agent checks this (code, docs, web) and answers in the discussion")}">Check</button>`
-    + `<details class="u-hint"${foldAttr(`${q.id}:hint:${i}`, !!hint.trim())}><summary>Direction</summary><textarea id="hint-${where}-${i}" data-hint="${i}" rows="2" placeholder="Where to dig / what to consider (optional, goes with the check)">${esc(hint)}</textarea></details></div>`;
+    + `<details class="u-hint"${foldAttr(`${q.id}:hint:${i}`, !!hint.trim())}><summary>Direction</summary><textarea id="hint-${where}-${i}" data-hint="${i}" rows="2" maxlength="2000" placeholder="Where to dig / what to consider (optional, goes with the check)">${esc(hint)}</textarea></details></div>`;
 }
 const unknownItems = (q, where) => unknownsOf(q).map(({ u, i }) => `<li data-unk="${i}"><div class="unk-t">${inline(u.text)}</div>${strOf(u.how) ? `<div class="unk-how"><b>How to find out:</b> ${inline(u.how)}</div>` : ""}${unknownActions(q, i, u, where)}</li>`).join("");
 function unknownsHtml(q, where = "c") {
@@ -1936,7 +1943,7 @@ function unknownsHtml(q, where = "c") {
 function wireChecks(root, q) {
   root.querySelectorAll("[data-check]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); check(q.id, Number(b.dataset.check)); }));
   root.querySelectorAll("textarea[data-hint]").forEach((t) => (t.oninput = () => {
-    setHint(q.id, t.dataset.hint, t.value); save();
+    setHint(q.id, t.dataset.hint, t.value); save(); renderFooter();
     document.querySelectorAll(`textarea[data-hint="${t.dataset.hint}"]`).forEach((o) => { if (o !== t) o.value = t.value; });
   }));
 }
@@ -2039,7 +2046,7 @@ function renderMain() {
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
   const controls = lk ? "" : `
       <div class="answer-row">
-        <textarea id="free" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
+        <textarea id="free" maxlength="8000" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
         <button id="stage-text" type="button" title="Stage text (⌘↩)">Stage text</button>
       </div>
       <div class="links">${isMulti(q) && recKeys(q).length > 1 ? `<a href="#" id="accept-rec">Accept the recommended ${esc(keyLabel(rec))}</a>` : ""}${isOpen(q) ? `<a href="#" id="defer">Defer this question</a>` : `<a href="#" id="reopen">Reopen this question</a>`}</div>`;
@@ -2062,7 +2069,7 @@ function renderMain() {
       ${(opts || matrixHtml) && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${viewToggle}${matrixHtml}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
-      ${why}${whatChanged(q)}${rich ? pathSummaryHtml(q) : ""}${topBlocks}${unkTop}
+      ${why}${whatChanged(q)}${rich || sourceCount(q) ? pathSummaryHtml(q) : ""}${topBlocks}${unkTop}
       ${tldr && (strOf(q.body) || restBlocks || unkFold) ? `<details class="details"${foldAttr(q.id, dens === "full")}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}${unkFold}</details>` : ""}
       ${stagedLine}${controls}
     </article>`;
@@ -2213,7 +2220,7 @@ function renderAside() {
   aside.innerHTML = tab === "path" ? head + `<div class="msgs path" role="tabpanel" aria-label="Path to decision">${pathHtml(q)}</div><div></div>` : `
     ${head}
     <div class="msgs" role="tabpanel" aria-label="Discussion">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here right away.</div>`)}</div>
-    ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Send to the agent now; it replies here (⌘↩)">Add to discussion</button></div>`}`;
+    ${lk ? "" : `<div class="compose"><textarea id="thread-in" maxlength="8000" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Send to the agent now; it replies here (⌘↩)">Add to discussion</button></div>`}`;
   aside.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { if (local.asideTab !== b.dataset.tab) { local.asideTab = b.dataset.tab; commit(); } }));
   aside.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
   aside.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => setFold(f.dataset.fold, f.open, f.dataset.def === "1")));
@@ -2310,7 +2317,7 @@ function renderFeedback(aside) {
   aside.innerHTML = `
     <div class="head"><h3>Visual feedback</h3><div class="sub">${v.kind === "diagram" ? "Diagram" : "Prototype"} · v${esc(v.version)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
     <div class="msgs">${msgs || `<div class="empty-thread">Nothing yet. Say what is wrong or missing in the visual; the agent redraws it on the next send. If a note contradicts an answered question, that question is reopened for you.</div>`}</div>
-    ${lk ? "" : `<div class="compose"><textarea id="feedback-in" placeholder="Feedback on the visual…">${esc(d.thread || "")}</textarea><button id="stage-feedback" type="button" title="Stage feedback (⌘↩)">Add feedback</button></div>`}`;
+    ${lk ? "" : `<div class="compose"><textarea id="feedback-in" maxlength="8000" placeholder="Feedback on the visual…">${esc(d.thread || "")}</textarea><button id="stage-feedback" type="button" title="Stage feedback (⌘↩)">Add feedback</button></div>`}`;
   aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
   if (lk) return;
   $("stage-feedback").onclick = () => { const t = $("feedback-in").value.trim(); if (t) stageFeedback(t); };
@@ -2333,10 +2340,12 @@ function renderFooter() {
     : `<span class="sent"><span class="spin"></span>Sent #${lp.seq} · waiting for the agent</span>`, queued].filter(Boolean).join(" · ");
   const loose = typedAnswers().map((id) => esc(id).toUpperCase());
   const note = loose.length ? ` <span class="warn" id="unstaged-note">${loose.length > 1 ? "Typed answers on " + loose.join(", ") + " are" : "Typed answer on " + loose[0] + " is"} not staged and will not be sent; press Stage text to include ${loose.length > 1 ? "them" : "it"}.</span>` : "";
+  const dirs = typedHints().map((id) => esc(id).toUpperCase());
+  const dirNote = dirs.length ? ` <span class="warn" id="unsent-hints">Typed direction on ${dirs.join(", ")} ${dirs.length > 1 ? "is not sent; press Check on each" : "is not sent; press Check"}.</span>` : "";
   const lost = local.lostAsks || [];
   const lostNote = lost.length ? ` <span class="warn" id="lost-asks">${lost.length} queued discussion message${lost.length === 1 ? " was" : "s were"} not sent: ${[...new Set(lost)].map((id) => esc(id).toUpperCase()).join(", ")} ${new Set(lost).size === 1 ? "is" : "are"} gone. <a href="#" id="lost-asks-ok">Dismiss</a></span>` : "";
   const unsent = locked() && local.asks.length ? ` ${local.asks.length} discussion message${local.asks.length === 1 ? " was" : "s were"} not sent.` : "";
-  list.innerHTML = (locked() ? "This grill is finished." + unsent : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note) + lostNote;
+  list.innerHTML = (locked() ? "This grill is finished." + unsent : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note + dirNote) + lostNote;
   const lo = $("lost-asks-ok"); if (lo) lo.onclick = (e) => { e.preventDefault(); local.lostAsks = []; commit(); };
   const fa = $("finish-area");
   if (locked()) fa.innerHTML = "";
@@ -2388,12 +2397,16 @@ function copyText(text, btn, label) {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
 }
 // ---- focus mode: the card at full width, a question strip on top, the discussion as a slide-over ----
-const focusOn = () => !!local.focus && activeView() === "questions" && qs().length > 0;
+// Focus mode is a wide-screen layout (its CSS sits under min-width: 761px): on a narrow screen the
+// panes stack and the preference waits, unused, until the window is wide again.
+const WIDE = window.matchMedia("(min-width: 761px)");
+const focusOn = () => !!local.focus && WIDE.matches && activeView() === "questions" && qs().length > 0;
+WIDE.addEventListener("change", () => { if (S) render(); });
 function setFocus(on) { local.focus = on; slideOpen = false; commit(); }
 function setSlide(on) { slideOpen = on; render(); }
 function renderStrip() {
   const ft = $("focus-toggle"), strip = $("qstrip");
-  ft.hidden = !(S && qs().length) || activeView() !== "questions";
+  ft.hidden = !(S && qs().length) || activeView() !== "questions" || !WIDE.matches;
   ft.classList.toggle("on", focusOn()); ft.setAttribute("aria-pressed", String(focusOn()));
   if (!focusOn()) { strip.innerHTML = ""; return; }
   const cur = curRound();
@@ -2427,7 +2440,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "f" && e.key !== "F") return;
   const t = e.target;
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || (t && t.closest && t.closest("input, textarea, select, [contenteditable]"))) return;
-  if (!(S && qs().length) || activeView() !== "questions") return;
+  if (!(S && qs().length) || activeView() !== "questions" || !WIDE.matches) return;
   e.preventDefault(); setFocus(!local.focus);
 });
 // A click outside the slide-over closes it; composedPath still holds the clicked element's

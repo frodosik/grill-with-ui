@@ -158,8 +158,8 @@ completion notice is not user input either, but act on it in that turn per
    - `explore` (**Devil's advocate**) → attack your own rec: patch `explore: { against,
      scenario, holds }`; if it does not hold, also change `rec` (new `rec.changed`) and set
      `updated: true`. See `blocks.md` § 11.
-   - `check` (`q`, `item`, optional `hint`) → the user pressed **Check** on `unknowns[item]`:
-     investigate, reply in the thread with refs, update the question. See `blocks.md` § 12.
+   - `check` (`q`, `text`, `item`, optional `hint`) → the user pressed **Check** on the unknown
+     whose text is `text` (match by text; `item`, its index, only as a fallback): investigate, reply in the thread with refs, update the question. See `blocks.md` § 12.
    - `figure` (**Diagram**) → `blocksAppend` one figure, the kind that best shows how the
      options differ (`blocks.md` § 6). When no figure would show a structural difference,
      reply in the thread saying so.

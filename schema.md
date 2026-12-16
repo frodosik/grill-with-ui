@@ -51,6 +51,10 @@ Reference for every field. You write `state.json` only through `patch` (merge ru
 
 Patch-only keys on a question: `blocksAppend`, `refsAppend` (SKILL.md).
 
+A question, an option and a rec carry only the keys above; any other key rejects the patch (the
+error lists the allowed keys; a key already in state.json is dropped with `null`). A legacy
+`explore` with `rows` may carry other keys: they are ignored, never rejected.
+
 ## Validator notes
 
 - `axes`, `level`, `levelReason`, and `ratings` are optional in stored state (`new` writes
@@ -74,7 +78,9 @@ Patch-only keys on a question: `blocksAppend`, `refsAppend` (SKILL.md).
 
 ## Send lines
 
-`events.jsonl`, also printed by `serve` and `wait`:
+`events.jsonl`, also printed by `serve` and `wait`. Each action's `text` and `hint` is at most
+8000 chars: `/send` refuses a longer one with a one-line 400 and nothing lands (the page's boxes
+stop there; the Direction box at 2000).
 
 ```jsonc
 { "type": "send", "seq": 12, "at": "ISO", "session": "/abs/session/folder", "actions": [
@@ -83,7 +89,7 @@ Patch-only keys on a question: `blocksAppend`, `refsAppend` (SKILL.md).
   { "q": "q8",  "type": "thread", "text": "…" },
   { "q": "q17", "type": "defer" }, { "q": "q3", "type": "reopen" },
   { "q": "q9", "type": "explore" },                                // Devil's advocate
-  { "q": "q7", "type": "check", "item": 0, "hint": "…optional user direction…" },  // Check on unknowns[item]
+  { "q": "q7", "type": "check", "item": 0, "text": "…the unknown's text…", "hint": "…optional user direction…" },  // Check: find the unknown by text, item (index) as fallback
   { "q": "q9", "type": "figure" },
   { "type": "visualize", "subagent": true }, { "type": "visual-feedback", "text": "…", "subagent": true },
   { "type": "finish", "subagent": true } ] }   // subagent: the Use subagent checkbox; absent means true

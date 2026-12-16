@@ -122,9 +122,10 @@ try {
   await page.locator(".gctx summary").click();
   ok(!(await isOpen(".gctx")), "closed again");
 
-  // Old card: no computed lines, no args, its detail keeps the More fold; the refs move to the Sources fold.
+  // Old card: no computed lines, no args, its detail keeps the More fold; its refs show through the path summary.
   await open("q8");
-  ok(await count(".ctx .ctx-rows") === 0 && await count(".ctx-decided") === 0 && await count(".pathsum") === 0 && await count(".oargs") === 0 && await count(".unk") === 0, "an old card has no context rows, decided line, path summary, args or unknowns");
+  ok(await count(".ctx .ctx-rows") === 0 && await count(".ctx-decided") === 0 && await count(".oargs") === 0 && await count(".unk") === 0, "an old card has no context rows, decided line, args or unknowns");
+  ok(/^\d+ sources? · \d+ options? considered · open path →$/.test(await text(".pathsum")), "an old card with refs keeps its sources discoverable: a path summary: " + await text(".pathsum"));
   ok(await count(".card > p.body") === 1 && await count("details.details") === 0 && (await text(".odetail summary")) === "More", "old card: body in place, no Details, the option keeps More");
   ok(await count(".card .sources") === 0 && await count(".card .srcfold") === 0, "old card: no Sources on the card either");
 

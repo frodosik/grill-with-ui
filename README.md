@@ -108,8 +108,9 @@ how to find out; the body and the rest of the agent's content blocks (lists, tab
 quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**.
 Sources are inline chips: web links, and code chips that open the cited lines in a snippet
 popover (`[[path:line]]` in any text; secrets, `.git` and `node_modules` are never shown); the
-card has no separate Sources list. Cards with a conclusion or any of these fields also show a
-one-line path summary (sources, options considered, unknowns) with an **open path →** link.
+card has no separate Sources list. Cards with a conclusion, any of these fields, or any sources (`refs` or
+inline chips, old cards included) also show a one-line path summary (sources, options
+considered, unknowns) with an **open path →** link.
 
 **Path to decision** is a tab next to **Discussion** in the side panel (also in the Focus
 slide-over, whose top strip has its own **Path to decision** button; the tab choice is
@@ -124,8 +125,10 @@ numbers can differ.
 **Check** on an unknown (in the card and in the Path tab) asks the agent at once to
 investigate it, like Devil's advocate: one check per unknown at a time ("Checking…" until the
 agent handles it), and it shares the one-request-at-a-time guard with Devil's advocate. The
-**Direction** toggle opens a box for where to dig (sent trimmed with the check; Ctrl/⌘+Enter
-there sends). Unknowns the agent marked `userOnly` say "Only you can check this"; Check is
+**Direction** toggle opens a box for where to dig (up to 2000 chars, sent trimmed with the
+check; Ctrl/⌘+Enter there sends). A direction typed but not sent is never sent by Send: the
+footer warns "Typed direction on Q3 is not sent; press Check". The check names its unknown by
+text, so a reorder of the unknowns while it is pending keeps "Checking…" on the right item. Unknowns the agent marked `userOnly` say "Only you can check this"; Check is
 gone after Finish. A check does not mark the question "sent" in the list.
 How much opens by default follows the question's level: *Decide carefully* and blockers open
 everything, *Check* shows the first screen, *Skim* shows one line of for and against and keeps
@@ -135,7 +138,9 @@ the same popover when clicked (or Enter); exported SVGs leave the marks out.
 **Focus** in the header (or the **F** key, unless you are typing) widens the card to the full
 window, turns the question list into a strip on top, and moves the discussion into a slide-over
 (×, Esc or a click outside closes it); the choice is remembered. It exists only on screens
-wider than 760px and in the questions view, not in Map or Visual.
+wider than 760px and in the questions view, not in Map or Visual: on a narrow screen the
+Focus button is hidden, F does nothing, and open path scrolls to the side panel; widening the
+window brings focus back. Switching to Map or Visual closes the slide-over.
 **Diagram** next to Devil's advocate asks
 the agent at once for a figure of how the options differ (a flow, a side-by-side comparison,
 or a sequence). **Matrix** switches a rated card's options to an options × axes table. In
@@ -323,11 +328,14 @@ remain trusted: POSTs without an Origin header are allowed after the Host check.
 with an opaque origin, even when opened in a separate tab. They cannot read the grill's
 session responses or submit an accepted Send. This sandbox does not disable networking;
 the [visual brief](visual-brief.md#the-file) defines the artifact's offline requirements.
-POST bodies over 1 MB on `/send` and `/theme` are refused with 413. `/figure?f=figures/<name>.svg`
+POST bodies over 1 MB on `/send` and `/theme` are refused with 413, and an action's `text` or
+`hint` over 8000 chars with 400 (the page's answer, discussion and feedback boxes stop at 8000). `/figure?f=figures/<name>.svg`
 serves only regular files in the session's `figures/` folder (≤ 200 KB) as `image/svg+xml`
 under `default-src 'none'`, and the page shows them only through `<img>`. `/ref` serves at most
 80 lines of a file under the project root (resolved with realpath, so symlinks cannot escape),
-refusing `.git/`, `node_modules/`, `.env*`, keys, files over 1 MB and binaries.
+refusing `.git/`, `node_modules/`, `.env*`, keys, files over 1 MB and binaries; and only a path
+the page shows: a `refs` entry on a question or agent message, a flow or compare figure node's
+`ref` in their blocks, or a `[[path:line]]` chip in a text the page renders.
 
 `GRILL_HOME` overrides `~/.grill-with-ui`.
 

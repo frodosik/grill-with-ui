@@ -45,7 +45,7 @@ decisive objection at position 3 means the user decides without it.
 - Good price: "One more tuning loop on real logs before launch."
 
 **The path is built, not written.** The page assembles the path summary line (counts of
-sources, options, unknowns; on cards with a `tldr` or any card field) and the Path to decision
+sources, options, unknowns; on cards with a `tldr`, any card field, or any source) and the Path to decision
 tab from these fields, `refs`, `rec.why`, `explore` and `recHistory`: write no separate log.
 
 **Depth follows level.** `careful`, or a `blocker` with no `check`/`skim` level, starts expanded
@@ -303,7 +303,10 @@ moved reads "did not hold": in the same patch change `rec` with a new `rec.chang
 
 ## 12. Check (`check`)
 
-The user pressed **Check** on `unknowns[item]`, maybe with a `hint` (where to dig). Investigate
+The user pressed **Check** on an unknown, maybe with a `hint` (where to dig). The action carries
+the unknown's `text` and its index `item`: find the unknown by `text` first (the list may have
+been reordered or edited since the page sent it), by `item` only when no unknown has that text;
+if neither matches, say so in the thread. Investigate
 (codebase → docs → web, following the hint), reply in the thread with what you found, refs
 included, then update the question in the same patch: remove or rewrite that unknown, adjust
 `pros`/`cons`/`context`, and change the rec with `rec.changed` if the finding moves it.

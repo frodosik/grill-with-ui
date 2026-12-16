@@ -165,6 +165,10 @@ function cmdPending(o) {
 // this spans the gap between one wait and the next, yet a listener that is gone shows within
 // half a minute. A `serve` whose output a Monitor reads is itself the listener (see stdoutIsRead).
 const LISTENER_FRESH_MS = 30_000;
+// POST /send: the free-text fields of an action (a typed answer, a discussion message, visual
+// feedback, a Check direction) are at most SEND_TEXT_MAX chars each. The page's boxes stop there too.
+const SEND_TEXT_FIELDS = ["text", "hint"];
+const SEND_TEXT_MAX = 8000;
 const HEARTBEAT_MS = 2000;
 // Does anything read what this process prints? Under a Monitor stdout is a pipe the harness
 // reads. Detached (stdout is serve.log), sent to /dev/null or NUL, or left on a terminal, nobody
@@ -413,6 +417,12 @@ function cmdServe(o) {
       let parsed;
       try { parsed = JSON.parse(await readBody(req)); } catch (e) { return e === TOO_LARGE ? tooLarge(req, res) : json(res, 400, { error: "body must be JSON" }); }
       if (!parsed || !Array.isArray(parsed.actions) || parsed.actions.length === 0) return json(res, 400, { error: "actions must be a non-empty array" });
+      // Each free-text field the user typed is capped, so one paste cannot flood the agent's context.
+      for (const [i, a] of parsed.actions.entries()) {
+        for (const k of SEND_TEXT_FIELDS) {
+          if (isObj(a) && typeof a[k] === "string" && a[k].length > SEND_TEXT_MAX) return json(res, 400, { error: `actions[${i}].${k} is ${a[k].length} chars; at most ${SEND_TEXT_MAX}` });
+        }
+      }
       const line = JSON.stringify({ type: "send", seq: ++seq, at: new Date().toISOString(), session, actions: parsed.actions });
       fs.appendFileSync(events, line + "\n");
       process.stdout.write(line + "\n"); // this is what wakes the agent
@@ -509,26 +519,73 @@ const refDenied = (p) => p.split("/").some((raw) => {
 const REF_MAX_BYTES = 1024 * 1024;
 const REF_MAX_LINES = 80;
 const REF_CONTEXT = 6; // lines around `line` when the ref has no end
-// The paths the state cites: code refs (on a question or an agent thread message, anywhere an
-// object says kind "code"), figure node refs ("ref": "path:line" on a node in a question's or an
-// agent message's blocks) and [[path:line]] chips in any text of a question (pros, cons, price,
-// context, unknowns, rejected included) or of the grill-wide context. GET /ref serves only
-// these, so a stale or tampered project root still exposes nothing the agent did not show.
+// The paths the state cites, and only where the page renders them: code refs in `refs` on a
+// question or an agent thread message; figure node refs ("ref": "path:line" on a flow figure's
+// nodes or a compare figure's panel nodes) in the blocks of a question or an agent message; and
+// [[path:line]] chips in the text fields the page renders (see chipTexts). GET /ref serves only
+// these, so a stale or tampered project root, or a ref the page never shows (an unrendered
+// question key, say), still exposes nothing the agent did not show.
 const CHIP = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
 const NODE_REF = /^([^\s:]+):\d{1,7}(?:-\d{1,7})?$/;
+const asList = (v) => (Array.isArray(v) ? v : []);
+// Block fields that never render as markdown (so never as a chip): enums, links, a code block's
+// text and a metric's value. A figure block's only text the page renders as markdown is its caption.
+const BLOCK_PLAIN = new Set(["type", "fold", "tone", "style", "lang", "href", "verdict", "value", "highlight", "done"]);
+function chipTexts(q) {
+  const out = [];
+  const add = (v) => { if (typeof v === "string") out.push(v); };
+  const deep = (v, depth = 0) => {
+    if (depth > 6) return;
+    if (typeof v === "string") return out.push(v);
+    if (Array.isArray(v)) return v.forEach((x) => deep(x, depth + 1));
+    if (isObj(v)) for (const [k, x] of Object.entries(v)) if (!BLOCK_PLAIN.has(k)) deep(x, depth + 1);
+  };
+  const blocks = (list) => asList(list).filter(isObj).forEach((b) => {
+    if (b.type === "figure") return add(b.caption);
+    if (b.type === "code") return add(b.caption);
+    deep(b);
+  });
+  for (const k of ["body", "tldr", "breaks"]) add(q[k]);
+  if (isObj(q.rec)) { add(q.rec.why); add(q.rec.text); }
+  asList(q.recHistory).filter(isObj).forEach((h) => add(h.replacedBecause));
+  if (isObj(q.context)) Object.values(q.context).forEach(add);
+  asList(q.options).filter(isObj).forEach((o) => {
+    for (const k of ["text", "price", "breaks", "detail"]) add(o[k]);
+    asList(o.pros).forEach(add); asList(o.cons).forEach(add);
+  });
+  asList(q.unknowns).filter(isObj).forEach((u) => { add(u.text); add(u.how); });
+  asList(q.rejected).filter(isObj).forEach((r) => { add(r.text); add(r.why); });
+  if (isObj(q.answer)) add(q.answer.text);
+  if (isObj(q.explore)) {
+    add(q.explore.against); add(q.explore.scenario);
+    asList(q.explore.rows).filter(isObj).forEach((r) => { asList(r.pros).forEach(add); asList(r.cons).forEach(add); });
+  }
+  blocks(q.blocks);
+  asList(q.thread).filter(isObj).forEach((m) => { add(m.text); if (m.who === "agent") blocks(m.blocks); });
+  return out;
+}
+function figureNodeRefs(list) {
+  const out = [];
+  for (const b of asList(list)) {
+    if (!isObj(b) || b.type !== "figure") continue;
+    const nodes = b.kind === "flow" ? asList(b.nodes) : b.kind === "compare" ? asList(b.panels).flatMap((p) => (isObj(p) ? asList(p.nodes) : [])) : [];
+    for (const n of nodes) if (isObj(n) && typeof n.ref === "string") out.push(n.ref);
+  }
+  return out;
+}
 function referencedPaths(state) {
   const out = new Set();
-  const walk = (v, depth) => {
-    if (depth > 12) return;
-    if (typeof v === "string") { if (v.includes("[[")) for (const m of v.matchAll(CHIP)) if (refPathOk(m[1])) out.add(m[1]); return; }
-    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
-    if (!isObj(v)) return;
-    if (v.kind === "code" && typeof v.path === "string" && refPathOk(v.path)) out.add(v.path);
-    if (typeof v.ref === "string" && typeof v.id === "string") { const m = NODE_REF.exec(v.ref); if (m && refPathOk(m[1])) out.add(m[1]); }
-    for (const x of Object.values(v)) walk(x, depth + 1);
-  };
-  if (isObj(state) && Array.isArray(state.questions)) walk(state.questions, 0);
-  if (isObj(state) && isObj(state.context)) walk(state.context, 0); // the grill-wide context shows on every card
+  const chips = (s) => { if (typeof s === "string" && s.includes("[[")) for (const m of s.matchAll(CHIP)) if (refPathOk(m[1])) out.add(m[1]); };
+  const codeRefs = (list) => { for (const r of asList(list)) if (isObj(r) && r.kind === "code" && refPathOk(r.path)) out.add(r.path); };
+  const nodeRefs = (list) => { for (const ref of figureNodeRefs(list)) { const m = NODE_REF.exec(ref); if (m && refPathOk(m[1])) out.add(m[1]); } };
+  if (!isObj(state)) return out;
+  for (const q of asList(state.questions)) {
+    if (!isObj(q)) continue;
+    codeRefs(q.refs); nodeRefs(q.blocks);
+    for (const m of asList(q.thread)) if (isObj(m) && m.who === "agent") { codeRefs(m.refs); nodeRefs(m.blocks); }
+    chipTexts(q).forEach(chips);
+  }
+  if (isObj(state.context)) Object.values(state.context).forEach(chips); // the grill-wide context shows on every card
   return out;
 }
 function refSnippet(project, q, referenced) {
@@ -890,6 +947,16 @@ const GRILL_CONTEXT_KEYS = ["product", "stack", "limits"];
 const UNKNOWN_KEYS = ["text", "how", "userOnly"];
 // Options dropped before they became cards: shown in the Path tab under Rejected early.
 const REJECTED_KEYS = ["text", "why"];
+// Every key a stored question, option and rec may carry (schema.md). A typo or a field the page does
+// not render is rejected, so nothing hides in state.json unseen. blocksAppend / refsAppend are folded
+// into blocks / refs before the state is stored, so they never reach this check.
+const QUESTION_KEYS = ["id", "round", "deps", "title", "body", "tldr", "impact", "breaks", "level", "levelReason", "context", "options",
+  "unknowns", "rejected", "multi", "rec", "recHistory", "blocks", "refs", "status", "durable", "updated", "answer", "explore", "thread"];
+const OPTION_KEYS = ["k", "text", "ratings", "breaks", "detail", "pros", "cons", "price"];
+const REC_KEYS = ["option", "options", "text", "why", "changed"];
+const knownKeys = (o, keys, where) => {
+  for (const k of Object.keys(o)) if (!keys.includes(k)) bad(`${where}: unknown field "${k}" (allowed: ${keys.join(", ")}); drop it with null`);
+};
 function validateContext(c, where, keys, limit) {
   if (!isObj(c)) bad(`${where} must be an object with any of ${keys.join(", ")}`);
   const ks = Object.keys(c);
@@ -1097,7 +1164,9 @@ function validateState(s, ctx = {}) {
     need(Number.isFinite(q.round), `${w}.round must be a number`);
     need(str(q.title), `${w}.title must be a string`);
     need(STATUSES.includes(q.status), `${w}.status must be one of ${STATUSES.join("|")}`);
+    knownKeys(q, QUESTION_KEYS, w);
     need(isObj(q.rec), `${w}.rec must be an object ({"option","why"}, {"options","why"} or {"text","why"})`);
+    knownKeys(q.rec, REC_KEYS, `${w}.rec`);
     texts(q.rec, ["option", "text", "why"], `${w}.rec`);
     check(q.rec, "options", strs, `${w}.rec.options must be an array of option letters`);
     check(q.rec, "changed", (v) => str(v) && v.length <= 300, `${w}.rec.changed must be a string of at most 300 chars: one line on why the recommendation changed`);
@@ -1140,6 +1209,7 @@ function validateState(s, ctx = {}) {
     const fresh = ctx.fresh ? ctx.fresh.get(q.id) || { blocks: Infinity, thread: Infinity } : null;
     if ("blocks" in q) validateBlocks(q.blocks, `${w}.blocks`, BLOCK_LIMITS.question, { options: letters, session: ctx.session, filesFrom: fresh ? fresh.blocks : Infinity });
     (q.options || []).forEach((o, i) => {
+      knownKeys(o, OPTION_KEYS, `${w}.options[${i}]`);
       check(o, "breaks", (v) => str(v) && v.length <= 240, `${w}.options[${i}].breaks must be a string of at most 240 chars`);
       check(o, "detail", (v) => str(v) && v.length <= BLOCK_LIMITS.detail, `${w}.options[${i}].detail must be a string of at most ${BLOCK_LIMITS.detail} chars (block markdown)`);
       for (const k of ["pros", "cons"]) check(o, k, (v) => Array.isArray(v) && v.length >= 1 && v.length <= CARD_LIMITS.args && v.every((x) => str(x) && x.trim() !== "" && x.length <= CARD_LIMITS.arg),
@@ -1166,7 +1236,8 @@ function validateState(s, ctx = {}) {
       // whether the rec held. Older sessions carry a pros and cons table (rows), still valid.
       const DEVIL = ["against", "scenario", "holds"];
       need(isObj(e), `${w}.explore must be {"at","against","scenario","holds"}`);
-      for (const k of Object.keys(e)) need(["at", ...DEVIL, "rows"].includes(k), `${w}.explore: unknown field "${k}" (allowed: at, against, scenario, holds, rows)`);
+      // A legacy explore (rows) may carry keys from an older page: ignored, so it never blocks a patch.
+      if (!("rows" in e)) for (const k of Object.keys(e)) need(["at", ...DEVIL].includes(k), `${w}.explore: unknown field "${k}" (allowed: at, against, scenario, holds, rows)`);
       const devil = DEVIL.some((k) => k in e);
       need(devil || Array.isArray(e.rows), `${w}.explore must be {"at","against","scenario","holds"} (devil's advocate: the strongest case against the recommendation, a concrete failure scenario, and whether the recommendation holds)`);
       check(e, "at", str, `${w}.explore.at must be an ISO time string`);

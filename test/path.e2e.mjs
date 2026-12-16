@@ -54,6 +54,8 @@ patch({ agent: { status: "waiting", handled: 0 }, context: { product: "A support
     { id: "q1", round: 1, title: "One index or one per tenant?", options: [{ k: "A", text: "One shared index" }, { k: "B", text: "Per tenant" }], rec: { option: "A", why: "w" }, status: "answered", answer: { kind: "accept" } },
     q2,
     { id: "q3", round: 2, title: "Old card without card fields", body: "Plain.", options: [{ k: "A", text: "x" }, { k: "B", text: "y" }], rec: { option: "A", why: "Simple." } },
+    { id: "q4", round: 2, title: "Old card with refs", body: "Plain, but researched.", options: [{ k: "A", text: "x" }, { k: "B", text: "y" }], rec: { option: "A", why: "Simple." },
+      refs: [{ kind: "code", path: "src/queue.ts", line: 3 }, { kind: "web", href: "https://example.com/old", title: "Old source" }] },
   ] });
 // The rec moves from A to B: recHistory gets the replaced A and "What changed".
 patch({ questions: [{ id: "q2", rec: { option: "B", why: "B is the only option where an uncovered question **never** produces generated text.", changed: "Measured: disclaimers do not limit liability." } }] });
@@ -128,6 +130,17 @@ try {
   ok((await tabOn()) === "Path to decision", "the tab persists after a reload");
   await open("q3");
   ok((await tabOn()) === "Path to decision" && (await text(".ps-src .p-empty")).startsWith("No sources cited") && await count(".ps-rej") === 0 && await count(".ps-unk") === 0 && await count(".ps-devil") === 0, "an old card: sections without data are left out");
+  ok(await count(".card .pathsum") === 0, "an old card without refs or chips has no path summary (unchanged)");
+  // An old card with refs: its sources stay discoverable through the path summary.
+  await page.locator('aside .tab[data-tab="talk"]').click();
+  await open("q4");
+  ok((await text(".card .pathsum")) === "2 sources · 2 options considered · open path →", "old card with refs: a path summary: " + await text(".card .pathsum"));
+  await page.locator(".card .pathsum a").click();
+  ok((await tabOn()) === "Path to decision" && (await page.locator(".ps-src .src-chip").evaluateAll((els) => els.map((e) => e.classList.contains("web") ? "web" : e.textContent))).join("|") === "src/queue.ts:3|web", "and open path shows its sources");
+  await page.locator('.ps-src .src-chip[data-path="src/queue.ts"]').click();
+  await until(() => page.evaluate(() => !!document.querySelector("#ref-pop tr.hl")), "old card snippet");
+  await page.keyboard.press("Escape");
+  await open("q3");
   await page.locator('aside .tab[data-tab="talk"]').click();
   ok((await tabOn()) === "Discussion" && await count("#thread-in") === 1, "back to Discussion");
   await page.reload(); await page.locator(".card h2").waitFor();
@@ -160,16 +173,35 @@ try {
   ok(await isSlide() && (await tabOn()) === "Path to decision", "the strip's Path to decision opens it on the Path tab");
   await page.locator("aside .slide-x").click(); await settle();
   ok(!(await isSlide()), "× closes it");
+  // A view switch closes the slide-over: back from the Map, focus mode is there but not the slide.
+  await page.locator("#slide-path").click(); await settle();
+  ok(await isSlide(), "slide-over open before the view switch");
+  await page.locator("#map-toggle").click(); await settle();
+  ok(!(await page.evaluate(() => document.body.classList.contains("focus"))) && !(await isSlide()), "Map: no focus layout, no slide-over");
+  await page.locator("#map-toggle").click(); await settle();
+  ok(await page.evaluate(() => document.body.classList.contains("focus")) && !(await isSlide()), "back from the Map: focus mode, the slide-over closed");
   await page.keyboard.press("f");
 
   // Check without a hint, from the card.
   ok(await count('.card .unk li[data-unk="0"] .u-check') === 1 && await count('.card .unk li[data-unk="1"] .u-check') === 0 && (await text('.card .unk li[data-unk="1"] .unk-you')) === "Only you can check this", "card: Check on agent-checkable unknowns, the label on the user-only one");
   await page.locator('.card .unk li[data-unk="0"] .u-check').click();
   await until(() => events().length === 1, "check event");
-  ok(JSON.stringify(events()[0].actions) === JSON.stringify([{ q: "q2", type: "check", item: 0 }]), "Check sends at once: { q, type: check, item } and no hint: " + JSON.stringify(events()[0].actions));
+  ok(JSON.stringify(events()[0].actions) === JSON.stringify([{ q: "q2", type: "check", item: 0, text: q2.unknowns[0].text }]), "Check sends at once: { q, type: check, item, text } and no hint: " + JSON.stringify(events()[0].actions));
   ok((await text('.card .unk li[data-unk="0"] .u-sent')).startsWith("Checking…") && (await text('.ps-unk li[data-unk="0"] .u-sent')).startsWith("Checking…"), "pending: Checking… on the card and in the Path tab");
   ok(await page.locator('.card .unk li[data-unk="2"] .u-check').isDisabled() && await page.locator("#explore").isDisabled(), "while it waits, the other immediate actions are gated");
   ok(await count('.item[data-q="q2"] .mark.pending') === 0, "a check does not mark the question as sent in the list");
+
+  // The agent reorders the unknowns while the check is pending: the spinner follows the text.
+  const [u0, u1, u2] = q2.unknowns;
+  patch({ questions: [{ id: "q2", unknowns: [u2, u1, u0] }] });
+  await until(async () => (await text('.card .unk li[data-unk="0"] .unk-t')).startsWith("Does the gate"), "reordered unknowns");
+  ok(await count('.card .unk li[data-unk="2"] .u-sent') === 1 && await count('.card .unk li[data-unk="0"] .u-sent') === 0 && await count('.card .unk li[data-unk="0"] .u-check') === 1, "reordered while pending: Checking… stays on the checked unknown (now item 2), item 0 has its Check");
+  // Its text gone (rewritten): the pending check shows on nothing.
+  patch({ questions: [{ id: "q2", unknowns: [u2, u1, { ...u0, text: "Rewritten: share of low-score chunks." }] }] });
+  await until(async () => (await text('.card .unk li[data-unk="2"] .unk-t')).startsWith("Rewritten"), "rewritten unknown");
+  ok(await count(".card .u-sent") === 0 && await count(".ps-unk .u-sent") === 0, "the checked unknown's text no longer exists: no Checking… anywhere");
+  patch({ questions: [{ id: "q2", unknowns: q2.unknowns }] });
+  await until(async () => (await count('.card .unk li[data-unk="0"] .u-sent')) === 1, "restored unknowns");
 
   // Handled: the controls come back.
   handled(1);
@@ -186,6 +218,8 @@ try {
   await page.reload(); await page.locator(".card h2").waitFor();
   ok((await page.locator(`${hintBox} textarea`).inputValue()) === "  look at the p95 in the staging traces  " && await page.locator(`${hintBox}`).evaluate((d) => d.open), "a hint draft persists (in local.drafts) and its box opens");
   ok(!(await page.locator("#send").isEnabled()) && (await text("#staged-list")).startsWith("Nothing staged"), "a hint is not a staged item");
+  ok((await text("#unsent-hints")) === "Typed direction on Q2 is not sent; press Check.", "but the footer warns it is not sent: " + await text("#unsent-hints"));
+  ok(await page.locator(`${hintBox} textarea`).getAttribute("maxlength") === "2000" && await page.locator("#free").getAttribute("maxlength") === "8000", "the hint box stops at 2000 chars, the answer box at 8000");
   await page.locator(hintBox).scrollIntoViewIfNeeded();
   for (const t of ["light", "dark"]) { await theme(t); await page.screenshot({ path: join(shots, `hint-${t}.png`) }); }
   await theme("light");
@@ -194,7 +228,7 @@ try {
   await until(() => events().length === 2, "check with hint");
   await page.waitForTimeout(600);
   ok(events().length === 2, "a double click sends one event");
-  ok(JSON.stringify(events()[1].actions) === JSON.stringify([{ q: "q2", type: "check", item: 2, hint: "look at the p95 in the staging traces" }]), "Check with a trimmed hint: " + JSON.stringify(events()[1].actions));
+  ok(JSON.stringify(events()[1].actions) === JSON.stringify([{ q: "q2", type: "check", item: 2, text: q2.unknowns[2].text, hint: "look at the p95 in the staging traces" }]), "Check with a trimmed hint: " + JSON.stringify(events()[1].actions));
   ok(await page.evaluate(() => { const v = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("grill:")))); return !(v.drafts.q2 && v.drafts.q2.hints && v.drafts.q2.hints[2]); }), "the sent hint draft is cleared");
   await page.mouse.move(0, 0);
   for (const t of ["light", "dark"]) { await theme(t); await page.screenshot({ path: join(shots, `checking-${t}.png`) }); }
@@ -202,13 +236,14 @@ try {
   handled(2);
   await until(async () => (await count('.ps-unk li[data-unk="2"] .u-check')) === 1, "handled 2");
   ok(!(await page.locator(hintBox).evaluate((d) => d.open)) && (await page.locator(`${hintBox} textarea`).inputValue()) === "", "after handled: an empty, closed direction box");
+  ok(await count("#unsent-hints") === 0, "a sent direction leaves no footer warning");
 
   // ⌘/Ctrl+Enter in a hint box checks.
   await page.locator('.card .unk li[data-unk="0"] details.u-hint summary').click();
   await page.locator('.card .unk li[data-unk="0"] textarea').fill("only tenant A");
   await page.locator('.card .unk li[data-unk="0"] textarea').press("Control+Enter");
   await until(() => events().length === 3, "ctrl-enter check");
-  ok(JSON.stringify(events()[2].actions) === JSON.stringify([{ q: "q2", type: "check", item: 0, hint: "only tenant A" }]), "Ctrl+Enter in a hint box sends that check");
+  ok(JSON.stringify(events()[2].actions) === JSON.stringify([{ q: "q2", type: "check", item: 0, text: q2.unknowns[0].text, hint: "only tenant A" }]), "Ctrl+Enter in a hint box sends that check");
   handled(3);
   await until(async () => (await count('.card .unk li[data-unk="0"] .u-check')) === 1, "handled 3");
   await page.mouse.move(0, 0);

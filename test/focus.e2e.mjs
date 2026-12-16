@@ -167,6 +167,29 @@ try {
   const svg = cli(["figure", "--session", session, "--q", "q1", "--out", join(scratch, "q1.svg")]) && readFileSync(join(scratch, "q1.svg"), "utf8");
   ok(svg.includes("Worker retry loop") && !svg.includes("data-ref") && !svg.includes("src/queue.ts"), "exported SVG has no node refs");
 
+  // A narrow screen (< 761px) has no focus layout: the preference waits, F does nothing, and the
+  // window growing again brings focus back without a reload.
+  await page.setViewportSize({ width: 390, height: 800 }); await settle();
+  ok(!(await isFocus()) && !(await isSlide()) && !(await page.locator("#focus-toggle").isVisible()) && await page.locator("nav").isVisible(), "narrow: no focus layout, no Focus button, the list is back");
+  await page.locator(".card h2").click();
+  await page.keyboard.press("f");
+  ok(!(await isFocus()) && await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("grill:")))).focus === true), "narrow: F does nothing, the preference is kept");
+  const sumQ = await page.evaluate(() => [...document.querySelectorAll("nav .item[data-q]")].map((e) => e.dataset.q));
+  let opened = false;
+  for (const id of sumQ) {
+    await page.locator(`nav .item[data-q="${id}"]`).click();
+    if (!(await count(".card .pathsum a"))) continue;
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.locator(".card .pathsum a").click(); await settle();
+    const r = await page.locator("aside").boundingBox(), vh = 800;
+    ok(!(await isSlide()) && (await text("aside .tab.on")).startsWith("Path to decision") && r.y < vh && r.y + r.height > 0, `narrow: open path → the Path tab, scrolled into view (${id}, aside at y=${Math.round(r.y)})`);
+    opened = true; break;
+  }
+  ok(opened, "a card with a path summary to open on the narrow screen");
+  await page.locator('aside .tab[data-tab="talk"]').click();
+  await page.setViewportSize({ width: 1440, height: 900 }); await settle();
+  ok(await isFocus() && await page.locator("#focus-toggle").isVisible() && !(await isSlide()), "wide again: focus is back (resize, no reload), the slide-over closed");
+
   // Off again with the button.
   await page.locator("#focus-toggle").click();
   ok(!(await isFocus()) && await page.locator("nav").isVisible(), "the button turns focus off");

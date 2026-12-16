@@ -11,25 +11,43 @@ full, validated question to copy from; [`schema.md`](schema.md) lists every stat
 ## 1. Self-contained card (top priority)
 
 **What the user sees on screen is all they know about the product.** Every question lets them
-decide from the card alone, never from memory, vibes, or guesses. Each card carries:
+decide from the card alone, never from memory, vibes, or guesses, and without wading through
+text: the page shows a **first-screen budget** (per option: `pros[0]`, `cons[0]`, `price`;
+context in ≤ 3 lines) and folds the rest under **More arguments**. Write for that screen.
 
-1. **Context**: what exists now, the constraints, who or what it affects. It comes first
-   after `tldr`/`breaks`: make it the first block, a `callout` with `tone: "info"`,
-   `"title": "Context"`, `"fold": false`.
-2. **Already decided**: one line in the context naming the answered deps and how they
-   constrain this question ("Q1 → A: three columns, so the panel must fit in one").
-3. **For and against each option**, concrete and specific to this product, cited with refs or
-   `[[path:line]]` where they come from code or docs. Write them in option `detail` as a short
-   list (`**For:** …` / `**Against:** …`), or a `table` block when options share criteria.
-   Generic words ("more flexible", "scalable") say nothing: name the thing that gets better or
-   worse. Explore stays for digging deeper.
-4. **Unknowns and how to find out**: each gap you could not close, with its check step
-   ("traffic per tenant: unknown; check the `usage` table"), in a `callout` with
-   `tone: "warn"`, `"title": "Unknowns"`. Each one is a discussion point the user can take up in
-   the thread.
+| Field | Holds | Rule |
+|---|---|---|
+| top-level `context` `{ product, stack, limits }` | what the product is, its stack, standing constraints | **Once**, in the round 1 patch (each ≤ 600). The page shows it collapsed on every card; a question never repeats it |
+| question `context` `{ now, limits, affects, decided }` | what this question adds: how it works today, constraints specific to it, who or what it touches | each part optional, inline ≤ 240 |
+| `context.decided` | one line on how the answered `deps` constrain this question | the page already prints "Q1 → A" from `deps`; do not restate the answer, say the consequence ("one shared index, so scores are comparable") |
+| option `pros` / `cons` | concrete arguments, ≤ 6 each, ≤ 240 chars, **strongest first** | `cons[0]` = what breaks first with this option = that option's `breaks`, same fact |
+| option `price` | what you give up by choosing it (money, time, flexibility, risk), one line ≤ 200 | an answer to "what do I pay", not "cons in general" |
+| question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest |
+| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | shown in the Path tab |
 
-Depth follows stakes: full detail on `careful` and `blocker` questions, one line each on
-`skim`; on `yours`, context only.
+**Omit what you have nothing real for.** Any `context` part, `price`, `unknowns`, `rejected`
+may be absent; never fill one to fill it.
+
+**Strongest first.** The page cannot tell which argument is strongest, so you order: the first
+`pro` is the best reason to pick the option, the first `con` the one that bites first. A
+decisive objection at position 3 means the user decides without it.
+
+**Concrete and about this product.** Name the thing that gets better or worse, with a chip
+`[[path:line]]` inside the argument it supports (the card has no sources row any more):
+- Bad: "More flexible", "scales better", "adds complexity".
+- Good pro: "An uncovered question never produces generated text, which is what the landing
+  page promises."
+- Good con: "Threshold set too high hands off answerable questions: every extra handoff lands in
+  the tenant's inbox [[src/handoff/queue.ts:12]]."
+- Good price: "One more tuning loop on real logs before launch."
+
+**The path is built, not written.** The page assembles the Path tab ("Шлях до рішення") and
+the summary line from these fields, `refs`, `rec.why`, and `recHistory`: write no trail, log
+nothing.
+
+**Depth follows level.** The page expands `careful`/`blocker`, shows the first screen on
+`check`, compacts `skim`. You still write complete data; on `skim` keep one `pro` and one `con`
+per option; on `yours`, context only.
 
 ## 2. The card: inverted pyramid
 
@@ -52,7 +70,7 @@ decide; the rest is evidence opened by a doubter. So:
   Bad: "Retrieval can return low-similarity chunks, which raises the question of what to do."
   Good: "Below a grounding threshold the bot hands off instead of answering; it costs ~1 extra
   handoff in N and removes invented policies."
-- After the context, the next block = the single most decision-relevant fact (a risk callout
+- After the context, the next block (if any) = the single most decision-relevant fact (a risk callout
   with the one failure to weigh, not a table of every vector database). Order the rest by how much each
   would change the user's mind; drop the ones that would not.
 - Background, history and mechanics go in `body` or folded blocks.
@@ -83,10 +101,12 @@ impact to move a question up: the user learns to ignore the pill.
 ## 4. Formatting
 
 - **Block markdown:** `body`, `rec.why`, option `detail` (≤ 2 000 chars, folded under
-  **More**), thread message `text`, table cells, and block text fields.
+  **More**), thread message `text`, table cells, block text fields, `explore.against` and
+  `explore.scenario` (≤ 1 200).
 - **Inline only** (bold, italic, `code`, links, chips): `tldr`, `breaks`, option `text` and
   `breaks`, `rec.text`, `rec.changed`, term `def`, block titles, captions, labels, hints,
-  table headers, explore pros/cons.
+  table headers, `pros`, `cons`, `price`, every `context` part (top-level and question),
+  `unknowns` `text`/`how`, `rejected` `text`/`why`.
 - **Plain text:** `title`, metric `value`, figure labels. Raw HTML never renders.
 
 | Write | Renders as |
@@ -139,7 +159,9 @@ Limits: ≤ 16 nodes and ≤ 24 edges per flow/panel, 2–4 panels, 2–8 actors
 ≤ 60, notes ≤ 120, caption ≤ 200. Ids match `[A-Za-z0-9_-]{1,32}`, unique; `col`/`row` are
 integers 0–11, no two nodes in one cell; edges reference existing ids, no self-loops. Node
 `tone`: default, accent, ok, warn, risk, muted; edge/step `style`: solid, dashed. Edge `label`
-optional; sequence step `label` required.
+optional; sequence step `label` required. A node may carry `ref`: `"path:line"` or
+`"path:a-b"`, which makes it clickable to a code snippet; set it on nodes that are concrete
+code (a function, a file), not on abstract boxes.
 
 ```json
 { "type": "figure", "kind": "flow", "caption": "Answer path with a grounding gate",
@@ -193,8 +215,9 @@ message (≤ 6); only these fields; `note` (what the source proves) ≤ 300, `ti
 - **Code refs:** `path` relative to the session's `project` (no `.`/`..` segments); `line` ≥ 1
   required; `end` ≥ `line`, ≤ `line` + 200. Cite only lines you read this session; never cite
   secrets, `.env*`, keys, `.git/`, `node_modules/` or binaries.
-- **Inline chips:** `[[src/kb/search.ts:88]]` or `[[path:42-60]]` in any block-markdown text, at
-  the point of the claim; `refs` holds the card's sources. The snippet popover (`/ref`) serves
+- **Inline chips:** `[[src/kb/search.ts:88]]` or `[[path:42-60]]` go INSIDE the argument they
+  support: `pros`, `cons`, `price`, `context` parts, `unknowns`, block text. There is no sources
+  row at the bottom of the card; question `refs` is the general list, shown in the Path tab. The snippet popover (`/ref`) serves
   only paths referenced in state, as a ref or a chip: **reference every snippet the user
   should be able to open.**
 - **Web refs:** http/https only; primary sources (standards, official docs, the original
@@ -249,12 +272,28 @@ model runs) are stated as unknown with where to check, never guessed.
 
 ## 10. Checklist before you patch a round
 
-- Each card is self-contained: context with the already-decided line, concrete for/against
-  per option, unknowns with check steps (depth by stakes).
+- Round 1 only: top-level `context` written once.
+- Each option has `pros`/`cons` strongest first, `cons[0]` agreeing with its `breaks`, and a
+  `price`; arguments are concrete to this product, chips inside them, no generic words.
+- Question `context` holds only what is specific and real (parts omitted otherwise);
+  `decided` states a consequence, not the answer; each `unknown` has a `how` or `userOnly`.
 - Frontier sorted by impact; every question has `impact`, `breaks`, and a conclusion `tldr`
   (except `yours`).
 - Every option of a `blocker`/`high` question has `breaks`; ratings agree with `rec.why`.
 - ≤ 12 blocks, each would change a mind; figures only for structural differences, never on
-  `skim`/`yours`.
+  `skim`/`yours`; concrete-code figure nodes carry `ref`.
 - Every number, pattern and claim has a source; every snippet to open is referenced.
 - A moved rec has a new `rec.changed`; user-visible text is in the conversation language.
+
+## 11. Devil's advocate (`explore`)
+
+Attack your own rec, do not defend it. `against` = the strongest argument against it;
+`scenario` = a concrete failure (who does what, what breaks), not "there are risks"; `holds` =
+whether the rec survives. If not, change `rec` with a new `rec.changed` and set `updated: true`.
+
+## 12. Check (`check`)
+
+The user pressed **Check** on `unknowns[item]`, maybe with a `hint` (where to dig). Investigate
+(codebase → docs → web, following the hint), reply in the thread with what you found, refs
+included, then update the question in the same patch: remove or rewrite that unknown, adjust
+`pros`/`cons`/`context`, and change the rec with `rec.changed` if the finding moves it.

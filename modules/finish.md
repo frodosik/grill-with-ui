@@ -18,9 +18,11 @@ terminal. For what a page Finish includes, see [README: Use](../README.md#use).
    - **Risks**; **Deferred** (with what would reopen each); **Open threads** (discussions that
      ended without a decision);
    - **Sources**: researched patterns with their verdicts, every web ref with what it proves,
-     code refs as `path:line`.
+     code refs as `path:line`, including inline `[[path:line]]` chips in
+     arguments and figure-node `ref`s.
 
-   Each decision opens with its `tldr` and gives `impact` and `breaks` where they inform; a
+   Each decision opens with its `tldr` and gives `impact` and `breaks` where they inform, plus
+   `context`, the options' `pros`/`cons`/`price`, and open `unknowns` where they inform; a
    rejected option's `breaks` says why it lost. Importance levels stay out of the doc. Export
    each figure block of an answered question next to the doc and link it in that decision:
    `node $SKILL/server.mjs figure --session <session> --q <id> --index <n> --out docs/<slug>-<id>-<n>.svg`

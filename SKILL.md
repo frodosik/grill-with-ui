@@ -115,7 +115,8 @@ tldr). Use it on Resume and whenever you need an overview, instead of reading `s
    `docs/<slug-of-topic>-design.md`. Keep the printed `session` folder.
 2. Pick a domain pack (or none) per `packs/README.md` and read it; read `blocks.md`; research
    round 1 (`blocks.md` § 9).
-3. Patch round 1: one to three independent questions per Interview method, plus any `terms`,
+3. Patch round 1: the top-level `context` (`product`, `stack`, `limits`; written once, the
+   page shows it on every card), one to three independent questions per Interview method, plus any `terms`,
    `"pack": "<name>"` when picked, `axes` when the pack gives a preset or the defaults do not
    fit, and `"agent": { "status": "waiting" }`.
 4. With a Monitor tool, open a **persistent Monitor** (`persistent: true`), command
@@ -154,18 +155,18 @@ completion notice is not user input either, but act on it in that turn per
      `{who:"agent", text}` (may carry `blocks` and `refs`). Answer what was asked, with your
      reasoning; a thread message never answers the question itself.
    - `defer` → `status: "deferred"`. `reopen` → `status: "reopened"`, `answer: null`.
-   - `explore` → set `explore: { rows: [{ option, pros: [...], cons: [...] }] }`: one row per
-     option in order, two to four pros and cons each, specific to this topic and codebase,
-     never generic; `[[path:line]]` chips at claims (inline only); new sources via
-     `refsAppend`. Be as honest about the recommended option's cons. If it changes your mind,
-     set a new `rec` (with `rec.changed`) and `updated: true`.
+   - `explore` (**Devil's advocate**) → attack your own rec: patch `explore: { against,
+     scenario, holds }`; if it does not hold, also change `rec` (new `rec.changed`) and set
+     `updated: true`. See `blocks.md` § 11.
+   - `check` (`q`, `item`, optional `hint`) → the user pressed **Check** on `unknowns[item]`:
+     investigate, reply in the thread with refs, update the question. See `blocks.md` § 12.
    - `figure` (**Diagram**) → `blocksAppend` one figure, the kind that best shows how the
      options differ (`blocks.md` § 6). When no figure would show a structural difference,
      reply in the thread saying so.
    - `visualize`, `visual-feedback` → `modules/visualize.md`.
    - `finish` → `modules/finish.md`, after the other actions.
 
-   The page sends `thread`, `explore`, `figure`, and `visualize` the moment they are clicked,
+   The page sends `thread`, `explore`, `check`, `figure`, and `visualize` the moment they are clicked,
    usually alone; thread messages made while you work queue in the browser and arrive together.
 3. When an answer changes the rec of a still-open question, give it a new `rec` with
    `rec.changed` naming the answer, and `updated: true`. Set `updated: false` once the user
@@ -197,9 +198,8 @@ Interview relentlessly until you share an understanding, walking each branch of 
 tree and resolving dependencies in order. Compose every question per `blocks.md` (inverted
 pyramid, impact and breaks, blocks, refs, research).
 
-- **Self-contained card first** (`blocks.md` § 1): the screen is all the user knows, so every
-  card carries context, what is already decided, concrete for/against per option, and unknowns
-  with how to find out.
+- **Self-contained card first** (`blocks.md` § 1): the screen is all the user knows, so each
+  card carries its context, per-option `pros`/`cons`/`price`, and `unknowns`.
 
 - **Frontier.** Ask a question only once its prerequisites are settled. Each round is the
   frontier: up to three questions when independent of each other, one when not. Record `deps`.

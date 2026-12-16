@@ -62,7 +62,7 @@ What the agent needs at run time:
 
 - **A shell tool and Node 20+.** Claude Code is woken per Send by its persistent Monitor
   tool. Agents without one use **wait mode**: `serve --detach` starts the page server,
-  and a foreground `wait` loop receives sends. Follow [Wait mode](SKILL.md#wait-mode-agents-without-a-monitor-tool)
+  and a foreground `wait` loop receives sends. Follow [Wait mode](modules/wait-mode.md)
   for startup, harness fallback, and turn-boundary requirements.
 - **Optionally a subagent tool**, for Visualize. See [Use](#use) for the drawing modes;
   without a subagent tool, the agent draws inline.
@@ -192,12 +192,45 @@ Session state lives outside your repo, so there is nothing to gitignore:
 `<project-key>` is the git common root of the project with slashes turned into dashes, so
 every worktree of a repo sees the same sessions; outside git it is the working directory.
 
-In this repo: `server.mjs` (the server and CLI), `page.html` (the page), `SKILL.md` (the
-prompt the agent follows), `blocks.md` (how the agent composes a card), `packs/` (domain
-packs), `markdown.mjs` and `figure.mjs` (renderers the page inlines verbatim), `test/`, and
+In this repo: `server.mjs` (the server and CLI), `page.html` (the page), and the agent's
+docs, split so a typical Start reads only the first three: `SKILL.md` (the core prompt and a
+module index saying when to read each other file), `blocks.md` (how to compose a card),
+`packs/` (domain packs), `modules/` (wait mode, resume, visualize, finish: read on demand),
+`schema.md` (every state field and send line), `blocks-example.md` (a full validated
+question), and `visual-brief.md` (for whoever draws the visual). Then `markdown.mjs` and `figure.mjs` (renderers the page inlines verbatim), `test/`, and
 `design/` + `docs/` (how it was designed; `docs/rich-grill-design.md` is the card contract).
 `design/record-demo.mjs` re-records the GIF above by driving the real page; it needs
 Playwright and `ffmpeg`.
+
+## Adding a pack
+
+Create `packs/<name>.md` (lower-case, hyphens), add a row to the table in
+[`packs/README.md`](packs/README.md), and follow this outline. Keep it under ~200 lines: it is
+read during a live interview.
+
+```markdown
+# Pack: <name>
+
+For grills about <topics>. Read it at Start when the topic matches. Block and field rules
+live in [`../blocks.md`](../blocks.md). <How facts of this domain are sourced; what is never guessed.>
+
+## Axes
+<Keep the default four, or the replacement `axes` JSON, with one line per axis saying what
+good/poor means here and why the defaults do not fit.>
+
+## What usually breaks first (by severity)
+<Numbered, most severe first. Each item: name, the concrete failure ("Breaks: …"), what to
+check. Say which ranks are usually blocker/high.>
+
+## Research sources
+<Table area → links. Only URLs you opened; prefer standards, official docs, primary data.>
+
+## Good patterns and anti-patterns
+<Bullets with a verdict (use/consider/avoid) and a source, ready to become `patterns` items.>
+
+## Question templates
+<One line per area: the question, and typical options when they are stable.>
+```
 
 ## Server commands
 
@@ -211,6 +244,7 @@ node server.mjs pending  --session DIR                         print sends past 
 node server.mjs wait     --session DIR [--after N] [--timeout S]  block until the next send (exit 3 on timeout)
 node server.mjs url      --session DIR [--timeout S] [--all]   print the running server's url (--all adds the LAN URL)
 node server.mjs patch    --session DIR [--file P]              apply a JSON patch (stdin or P) to state.json
+node server.mjs summary  --session DIR                         one compact line per question, plus a header
 node server.mjs figure   --session DIR --q ID [--index N] --out P.svg  export a question's Nth figure (from 1) as light SVG
 ```
 
@@ -290,6 +324,6 @@ clearing, and returning. `test/*.test.mjs` covers the server, the markdown and f
 renderers, and the parity of their inline copies in the page. The ask check covers immediate
 discussion messages and their queueing while the agent is busy; map covers impact sorting,
 Map, Decided and Matrix; blocks renders every block type and figure kind plus the worked
-example from `blocks.md`; refs covers What changed, Sources, the snippet popover and Diagram.
+example from `blocks-example.md`; refs covers What changed, Sources, the snippet popover and Diagram.
 Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
 from these browser checks.

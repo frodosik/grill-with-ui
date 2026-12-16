@@ -6,7 +6,7 @@ touches an area below. Block and field rules live in [`../blocks.md`](../blocks.
 
 ## What is public about ansura.app
 
-From https://ansura.app (checked 2026-12): "AI support chat that answers from your knowledge
+From https://ansura.app (public site, Dec 2026 — re-check before citing): "AI support chat that answers from your knowledge
 base". The tenant uploads PDFs, web pages and FAQs; one `<script>` tag embeds the widget; the
 bot answers with source citations (RAG) and hands off to a human agent's inbox with the full
 transcript after "three unsure answers in a row" or when the visitor asks for a human. The
@@ -146,7 +146,7 @@ Fill the brackets from the codebase; drop a template the code already answers.
 - Isolation: "Where is the tenant filter enforced for [retrieval / transcripts / cache], and
   what proves it?" Options: in query / RLS / separate index per tenant.
 - Grounding: "What does the bot do when evidence is weak?" (see the worked example in
-  `blocks.md`). "How are citations produced and checked?" Options: model-written / provider
+  `blocks-example.md`). "How are citations produced and checked?" Options: model-written / provider
   citations API / post-hoc span match.
 - Injection: "Which actions can the model trigger, and which are server decisions?"
   "How is KB content separated from instructions in the prompt?"

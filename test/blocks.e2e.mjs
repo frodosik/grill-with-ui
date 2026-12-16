@@ -1,6 +1,6 @@
 // Rich grill, formatting phase (docs/rich-grill-design.md): block markdown, content blocks, figures,
 // code-ref chips, option detail and blocks on agent thread messages. Loads the worked example from
-// blocks.md plus a fixture with every block type and all three figure kinds, checks each renders,
+// blocks-example.md plus a fixture with every block type and all three figure kinds, checks each renders,
 // the fold rules, that XSS strings stay inert, and writes screenshots in both themes.
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/blocks.e2e.mjs [outdir]
 import assert from "node:assert/strict";
@@ -23,8 +23,8 @@ const patch = (value) => cli(["patch", "--session", session], JSON.stringify(val
 mkdirSync(join(session, "figures"));
 writeFileSync(join(session, "figures", "q4-states.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><rect width="200" height="60" fill="#eee"/></svg>');
 
-const guide = readFileSync(join(here, "..", "blocks.md"), "utf8");
-const worked = JSON.parse(guide.split("## 9. Worked example")[1].match(/```json\n([\s\S]*?)```/)[1]);
+const guide = readFileSync(join(here, "..", "blocks-example.md"), "utf8");
+const worked = JSON.parse(guide.match(/```json\n([\s\S]*?)```/)[1]);
 const XSS = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
 const flow = { type: "figure", kind: "flow", caption: "Ingestion path", nodes: [{ id: "up", label: "Upload", col: 0 }, { id: "parse", label: "Parse + chunk", col: 1, tone: "accent" }, { id: "idx", label: "Tenant index", col: 2, tone: "ok", note: "tenant_id on every row" }],
   edges: [{ from: "up", to: "parse", label: "file" }, { from: "parse", to: "idx", label: "chunks" }] };
@@ -92,7 +92,7 @@ try {
   await page.goto(ready.url);
   await page.locator(".item").first().waitFor();
 
-  // The worked example from blocks.md.
+  // The worked example from blocks-example.md.
   await open("q3");
   ok(await inTop(".callout.c-risk") === 1 && await inTop(".b-cmp .b-cmp-p svg") === 3, "worked example: risk callout and compare figure (one drawn panel per option) in the top section");
   ok((await page.locator(".b-cmp-p.rec .b-cmp-k").textContent()) === "B" && await count(".b-cmp-p.rec") === 1, "the recommended option's panel is marked");

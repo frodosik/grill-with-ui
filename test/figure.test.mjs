@@ -289,3 +289,25 @@ test("flow: fan-out edges never share a segment and labels sit clear of other ed
     });
   }
 });
+
+test("flow node ref: path:line or path:a-b, the chip path rules", () => {
+  for (const ref of ["src/queue.ts:42", "page.html:1785-1789", "a@b/c+d_e.f-g:1", "x:1-201"]) assert.equal(validateFigure(mkFlow([node("a", { ref })])), null, ref);
+  for (const ref of ["src/queue.ts", "src/q.ts:0", "src/q.ts:5-4", "src/q.ts:1-202", "../x.ts:1", "a/./b:1", "/etc/passwd:1", "a b:1", "a:1:2", 42, ""]) {
+    assert.match(validateFigure(mkFlow([node("a", { ref })])), /nodes\[0\]\.ref: must be "path:line" or "path:a-b"/, String(ref));
+  }
+  assert.match(validateFigure({ kind: "compare", panels: ["A", "B"].map((o) => ({ option: o, title: o, nodes: [node("n", { ref: "x" })] })) }), /panels\[0\]\.nodes\[0\]\.ref/);
+});
+
+test("flow node ref: the theme palette draws a focusable data-ref node with a corner mark; the light export ignores it", () => {
+  const spec = mkFlow([node("a", { ref: "src/q.ts:3-4" }), node("b", { col: 1 })], [{ from: "a", to: "b" }]);
+  const svg = renderFigure(spec);
+  assertWellFormed(svg);
+  assert.equal((svg.match(/data-ref=/g) || []).length, 1);
+  assert.match(svg, /<g class="fig-ref" data-ref="src\/q\.ts:3-4" tabindex="0" role="button" cursor="pointer"><title>Show src\/q\.ts:3-4<\/title><rect /);
+  assert.ok(svg.includes(`class="fig-ref-mark"`));
+  const light = renderFigure(spec, { palette: LIGHT_PALETTE });
+  assertWellFormed(light);
+  for (const bit of ["data-ref", "fig-ref", "cursor", "tabindex", "src/q.ts"]) assert.ok(!light.includes(bit), bit);
+  assert.equal(light, renderFigure(mkFlow([node("a"), node("b", { col: 1 })], [{ from: "a", to: "b" }]), { palette: LIGHT_PALETTE }), "export is the plain figure");
+  assert.equal(THEME_PALETTE.refs, true); assert.equal(LIGHT_PALETTE.refs, false);
+});

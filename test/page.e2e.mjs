@@ -90,7 +90,7 @@ try {
   check("crumb shows recommendation updated", (await page.locator(".crumb .upd").textContent()) === "recommendation updated");
   check("send disabled with nothing staged", await page.locator("#send").isDisabled());
   check("no Accept button (clicking the recommended option is the accept)", await page.locator("#accept").count() === 0);
-  check("explore button sits next to the title", await page.locator(".title-row #explore").count() === 1 && (await page.locator("#explore").textContent()) === "Explore deeper");
+  check("explore button sits next to the title", await page.locator(".title-row #explore").count() === 1 && (await page.locator("#explore").textContent()) === "Devil's advocate");
   check("system fonts only (no Google Fonts link)", (await page.content()).includes("fonts.googleapis") === false);
   const geo = await page.evaluate(() => { const r = (sel) => document.querySelector(sel).getBoundingClientRect(); return { main: r("main"), footer: r("footer"), h: innerHeight }; });
   check("layout fills the viewport (content row stretches, footer sits at the bottom)", Math.abs(geo.footer.bottom - geo.h) < 2 && Math.abs(geo.main.bottom - geo.footer.top) < 2 && geo.main.height > 600, JSON.stringify(geo));
@@ -171,7 +171,7 @@ try {
   await page.locator("#explore").click();
   const exploreEv = JSON.parse(await srv.nth(2));
   check("explore sends immediately as its own event", exploreEv.seq === 1 && JSON.stringify(exploreEv.actions) === JSON.stringify([{ q: "q3", type: "explore" }]), JSON.stringify(exploreEv.actions));
-  await page.waitForFunction(() => document.getElementById("explore").textContent.includes("Exploring…"));
+  await page.waitForFunction(() => document.getElementById("explore").textContent.includes("Arguing against…"));
   check("explore button shows exploring and is disabled; staging untouched", await page.locator("#explore").isDisabled() && (await page.locator("#send").textContent()) === "Send 2 to Agent");
   check("footer shows the explore send as sent", (await page.locator("#staged-list").textContent()).includes("Sent #1"));
   check("nav shows staged", (await page.locator(".item.selected .mark").textContent()) === "staged");
@@ -180,7 +180,7 @@ try {
 
   await page.reload();
   await page.locator(".item").first().waitFor();
-  check("staging survives reload (option, thread) and the exploring state too", (await page.locator("#send").textContent()) === "Send 2 to Agent" && (await page.locator("#explore").textContent()).includes("Exploring…") && await page.locator("#explore .spin").count() === 1);
+  check("staging survives reload (option, thread) and the exploring state too", (await page.locator("#send").textContent()) === "Send 2 to Agent" && (await page.locator("#explore").textContent()).includes("Arguing against…") && await page.locator("#explore .spin").count() === 1);
   check("staged option still highlighted after reload", await page.locator(".opt.staged").count() === 1);
   check("typed discussion note still in its box after reload", (await page.locator("#thread-in").inputValue()) === "Would Alpha be simpler?");
   check("draft text survives reload", (await page.locator("#free").inputValue()) === "draft text that should survive reload");
@@ -189,7 +189,7 @@ try {
   s0.questions[2].explore = { at: now, rows: [{ option: "A", pros: ["Fast"], cons: ["Rigid"] }, { option: "B", pros: ["Balanced", "Safe"], cons: ["Slower"] }, { option: "C", pros: ["Rich"], cons: ["Complex", "Costly"] }] };
   writeState(s0);
   await page.waitForFunction(() => document.getElementById("agent-status").textContent.includes("handled #1"));
-  check("explore handled: button offers to explore again, send enabled again", (await page.locator("#explore").textContent()) === "Explore again" && await page.locator("#send").isEnabled());
+  check("explore handled: button offers to explore again, send enabled again", (await page.locator("#explore").textContent()) === "Devil's advocate" && await page.locator("#send").isEnabled());
 
   // deps link navigation + answered card + reopen
   await page.locator(".crumb a[data-go='q1']").click();
@@ -322,7 +322,7 @@ try {
   check("finish does not flash while a question is open", await page.locator("#finish.ready").count() === 0);
   await page.locator(".item", { hasText: "Q3" }).click();
   check("pros/cons table renders in the discussion panel, one row per option", await page.locator("aside table.procon tbody tr").count() === 3 && (await page.locator("aside table.procon").textContent()).includes("Balanced") && (await page.locator("aside table.procon td.k.rec").textContent()) === "B");
-  check("explore button offers to explore again once a table exists (exploring state cleared by handled)", (await page.locator("#explore").textContent()) === "Explore again" && await page.locator("#explore").isEnabled());
+  check("explore button offers to explore again once a table exists (exploring state cleared by handled)", (await page.locator("#explore").textContent()) === "Devil's advocate" && await page.locator("#explore").isEnabled());
   check("Recommended tag turns green on the chosen box", (await page.locator(".opt.chosen.rec .tag").evaluate((el) => getComputedStyle(el).color)) === "rgb(61, 107, 74)");
   await page.locator(".item", { hasText: "Q4" }).click();
   check("free-text answer shows as a green chosen box with a check", await page.locator(".opt.chosen.text-answer").count() === 1 && (await page.locator(".opt.chosen.text-answer").textContent()).includes("Short and sweet") && await page.locator(".opt.chosen.text-answer .check").isVisible());

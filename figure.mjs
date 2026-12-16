@@ -16,12 +16,13 @@ export const LIGHT_PALETTE = {
   onFill: "#ffffff", accent: "#9a3a26", accentSoft: "#fbefeb", ok: "#3d6b4a", okSoft: "#e3eee5",
   warn: "#b8791f", warnSoft: "#f8ecd2", risk: "#9a3a26", riskSoft: "#fbefeb",
   font: `-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`,
+  refs: false, // node refs (clickable code links) live only on the page; an exported SVG drops them
 };
 const FIG_VARS = { bg: "panel", ground: "bg", ink: "ink", ink2: "ink-2", ink3: "ink-3", rule: "rule", onFill: "on-fill",
   accent: "accent", accentSoft: "accent-soft", ok: "ok", okSoft: "ok-soft", warn: "stage", warnSoft: "stage-soft",
   risk: "careful", riskSoft: "careful-soft" };
-export const THEME_PALETTE = Object.fromEntries(Object.entries(LIGHT_PALETTE)
-  .map(([k, v]) => [k, FIG_VARS[k] ? figVar(FIG_VARS[k], v) : v]));
+export const THEME_PALETTE = { ...Object.fromEntries(Object.entries(LIGHT_PALETTE)
+  .map(([k, v]) => [k, FIG_VARS[k] ? figVar(FIG_VARS[k], v) : v])), refs: true };
 
 // ---- validation ----
 function figCheckObj(o, path, allowed, required) {
@@ -47,6 +48,17 @@ function figCheckList(v, path, min, max) {
 function figCheckInt(v, path) {
   return v === undefined || (Number.isInteger(v) && v >= 0 && v < FIG_LIMITS.grid) ? null : `${path}: must be an integer 0–${FIG_LIMITS.grid - 1}`;
 }
+// A node ref is "path:line" or "path:a-b", the same path rules as a [[path:line]] chip.
+const FIG_REF = /^([A-Za-z0-9_@+.-]+(?:\/[A-Za-z0-9_@+.-]+)*):(\d{1,7})(?:-(\d{1,7}))?$/;
+function figCheckRef(v, path) {
+  if (v === undefined) return null;
+  const m = typeof v === "string" ? FIG_REF.exec(v) : null;
+  const a = m ? Number(m[2]) : 0, b = m && m[3] !== undefined ? Number(m[3]) : a;
+  if (!m || m[1].length > 240 || m[1].split("/").some((s) => s === "." || s === "..") || a < 1 || b < a || b - a > 200) {
+    return `${path}: must be "path:line" or "path:a-b" (a file path relative to the project root, a range of at most 200 lines)`;
+  }
+  return null;
+}
 function figCheckIds(items, path) {
   const seen = new Set();
   for (const [i, it] of items.entries()) {
@@ -61,8 +73,8 @@ function figCheckFlow(f, path) {
   if (e) return e;
   for (const [i, n] of f.nodes.entries()) {
     const p = `${path}nodes[${i}]`;
-    e = figCheckObj(n, p, ["id", "label", "col", "row", "tone", "note"], ["id", "label"])
-      || figCheckText(n.label, `${p}.label`, FIG_LIMITS.label, true) || figCheckText(n.note, `${p}.note`, FIG_LIMITS.note)
+    e = figCheckObj(n, p, ["id", "label", "col", "row", "tone", "note", "ref"], ["id", "label"])
+      || figCheckText(n.label, `${p}.label`, FIG_LIMITS.label, true) || figCheckText(n.note, `${p}.note`, FIG_LIMITS.note) || figCheckRef(n.ref, `${p}.ref`)
       || figCheckInt(n.col, `${p}.col`) || figCheckInt(n.row, `${p}.row`) || figCheckEnum(n.tone, `${p}.tone`, FIG_TONES);
     if (e) return e;
   }
@@ -371,11 +383,19 @@ function figFlow(f, P, maxBox = 210) {
   }
   for (const n of nodes) {
     const t = figTone(P, n.tone);
+    // A node with a ref opens the code snippet on the page: a focusable group with a small </> mark
+    // in the top-right corner. The light (export) palette has refs off and draws the plain node.
+    const ref = P.refs === true && n.ref ? n.ref : null;
+    if (ref) out += `<g class="fig-ref" data-ref="${figEsc(ref)}" tabindex="0" role="button" cursor="pointer"><title>${figEsc(`Show ${ref}`)}</title>`;
     out += `<rect x="${figN(n.x)}" y="${figN(n.y)}" width="${W}" height="${figN(n.h)}" rx="8" fill="${figEsc(t.fill)}" stroke="${figEsc(t.stroke)}" stroke-width="1.3"${t.dash ? ` stroke-dasharray="4 3"` : ""}/>`;
     const textH = n.lines.length * 17 + (n.noteLines.length ? 4 + n.noteLines.length * 14 : 0);
     const top = n.cy - textH / 2;
     out += figText(n.lines, n.cx, top + 8.5, 17, 13, t.ink, ` font-weight="600"`);
     if (n.noteLines.length) out += figText(n.noteLines, n.cx, top + n.lines.length * 17 + 4 + 7, 14, 11, P.ink2);
+    if (ref) {
+      const gx = n.x + W - 15, gy = n.y + 8;
+      out += `<path class="fig-ref-mark" d="M${figN(gx + 3)} ${figN(gy)}L${figN(gx)} ${figN(gy + 3)}L${figN(gx + 3)} ${figN(gy + 6)}M${figN(gx + 7)} ${figN(gy)}L${figN(gx + 10)} ${figN(gy + 3)}L${figN(gx + 7)} ${figN(gy + 6)}" fill="none" stroke="${figEsc(P.ink3)}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    }
   }
   return { w: cols * W + (cols - 1) * gapX, h: rowY[rows - 1] + rowH[rows - 1], body: out + labels.join("") };
 }

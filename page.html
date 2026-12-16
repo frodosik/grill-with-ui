@@ -191,6 +191,41 @@
   .card h2 { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1.15; margin: 0; }
   #explore { font-size: 13px; padding: 6px 12px; flex-shrink: 0; }
   #explore:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
+  .title-acts { display: flex; gap: 8px; flex-shrink: 0; }
+  #diagram { font-size: 13px; padding: 6px 12px; flex-shrink: 0; }
+  #diagram:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
+  /* What changed: the latest rec change under the why, older ones folded. */
+  .rec-changed { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+  .rec-changed .rc-l, .rec-hist summary { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--stage); font-weight: 600; margin-right: 6px; }
+  .rec-changed b, .rec-hist b { color: var(--ink); font-weight: 600; } .rec-changed .was { color: var(--ink-3); font-weight: 500; text-decoration: line-through; text-decoration-color: var(--ink-3); }
+  .rc-t { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rec-hist { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); } .rec-hist summary { cursor: pointer; color: var(--ink-3); font-weight: 500; }
+  .rec-hist ol { margin: 4px 0 0; padding: 0 0 0 2px; list-style: none; display: grid; gap: 3px; } .rec-hist li { display: flex; gap: 8px; align-items: baseline; }
+  /* Sources: refs as chips at the bottom of the card's top section and under agent messages. */
+  .sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 16px; white-space: normal; }
+  .sources .b-label { margin-right: 4px; }
+  .msg .sources { margin-top: 8px; }
+  .src-chip.web { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12px; line-height: 1.35; padding: 1px 8px; border-radius: 5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink-2); text-decoration: none; }
+  .src-chip.web:hover { border-color: var(--ink-3); color: var(--accent); }
+  .src-chip .src-host { font-weight: 600; color: var(--ink); } .src-chip .src-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src-chip.web:hover .src-host { color: inherit; }
+  /* Snippet popover for a code-ref chip. */
+  #ref-pop { position: fixed; z-index: 20; display: flex; flex-direction: column; max-height: min(440px, 70vh); background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,.18); overflow: hidden; }
+  #ref-pop[hidden] { display: none; }
+  #ref-pop .rp-h { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--rule); }
+  #ref-pop .rp-path { font: 600 12.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  #ref-pop .rp-h button { font-size: 12px; padding: 3px 9px; border-radius: 6px; }
+  #ref-pop .rp-x { font-size: 18px; line-height: 1; padding: 2px 9px 4px; color: var(--ink-2); border-color: transparent; background: transparent; } #ref-pop .rp-x:hover { border-color: var(--rule); color: var(--ink); }
+  #ref-pop .rp-note { padding: 6px 14px; font-size: 12.5px; color: var(--ink-2); border-bottom: 1px solid var(--rule); }
+  #ref-pop .rp-body { overflow: auto; min-height: 0; }
+  #ref-pop table { border-collapse: collapse; width: 100%; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  #ref-pop td { padding: 0 12px 0 0; vertical-align: top; white-space: pre; color: var(--ink); }
+  #ref-pop td.ln { padding: 0 10px 0 14px; text-align: right; color: var(--ink-3); user-select: none; width: 1%; border-right: 1px solid var(--rule); }
+  #ref-pop td.lc { padding-left: 12px; }
+  #ref-pop tr.hl td { background: var(--stage-soft); } #ref-pop tr.hl td.ln { color: var(--check-ink); font-weight: 600; box-shadow: inset 3px 0 0 var(--stage); }
+  #ref-pop .rp-f { padding: 5px 14px; font-size: 11.5px; color: var(--ink-3); border-top: 1px solid var(--rule); }
+  #ref-pop .rp-wait, #ref-pop .rp-err { padding: 14px; font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+  #ref-pop .rp-err { color: var(--careful); }
   .card .body { font-size: 15px; color: var(--ink-2); max-width: 62ch; margin: 0; white-space: pre-line; }
   .card .body code, .opt code, .why code, .msg .text code, .mdx code, .blocks code, .tldr code, .breaks code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
   .card .body a, .opt a, .why a, .msg .text a, .blocks a { color: var(--accent); }
@@ -1058,6 +1093,36 @@ const bText = (t, cls = "") => mdBox("div", "b-text" + (cls ? " " + cls : ""), t
 const toneOf = (t) => (Object.hasOwn(SCALE_TONE, t) ? t : "neutral");
 const hostOf = (href) => { try { return new URL(href).hostname.replace(/^www\./, ""); } catch { return "source"; } };
 const extLink = (href, label, cls) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+// References (refs): code chips open the snippet popover like inline [[path:line]] chips; web chips
+// link out with the domain first. At most 12 on a card, 6 under a thread message.
+function sourcesHtml(refs, max) {
+  const chips = arr(refs).filter((r) => r && typeof r === "object").slice(0, max).map((r) => {
+    const note = strOf(r.note);
+    if (r.kind === "code" && typeof r.path === "string" && mdRefOk(r.path) && Number.isInteger(r.line) && r.line >= 1) {
+      const end = Number.isInteger(r.end) && r.end > r.line && r.end - r.line <= 200 ? r.end : 0;
+      const label = `${r.path}:${r.line}${end ? "-" + end : ""}`;
+      return `<button type="button" class="ref-chip src-chip" data-path="${esc(r.path)}" data-line="${r.line}"${end ? ` data-end="${end}"` : ""}${note ? ` data-note="${esc(note)}"` : ""} title="${esc(note ? label + " — " + note : "Show " + label)}">${esc(label)}</button>`;
+    }
+    if (r.kind === "web" && typeof r.href === "string" && isSafeMdUrl(r.href)) {
+      const t = strOf(r.title);
+      return `<a class="src-chip web" href="${esc(r.href)}" target="_blank" rel="noopener noreferrer" title="${esc([t, note, r.href].filter(Boolean).join(" — "))}"><span class="src-host">${esc(hostOf(r.href))}</span>${t ? `<span class="src-t">${esc(t)}</span>` : ""}<span aria-hidden="true">↗</span></a>`;
+    }
+    return "";
+  }).join("");
+  return chips ? `<div class="sources"><span class="b-label">Sources</span>${chips}</div>` : "";
+}
+// What changed: the server keeps every replaced rec in recHistory (newest last, each with why it
+// was replaced). The latest change shows under the why; earlier ones fold under History.
+const recWords = (r) => (!r || typeof r !== "object" ? "—" : keysOf(r).length ? keyLabel(r) : strOf(r.text) ? (r.text.length > 60 ? r.text.slice(0, 59) + "…" : r.text) : "—");
+function whatChanged(q) {
+  const h = arr(q.recHistory).filter((x) => x && typeof x === "object");
+  if (!h.length) return "";
+  const step = (x, to) => `Was <b class="was">${esc(recWords(x))}</b> → now <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}`;
+  const last = h[h.length - 1], older = h.slice(0, -1), key = `${q.id}:rh`;
+  return `<p class="rec-changed"><span class="rc-l">What changed</span>${step(last, q.rec)}${last.at ? ` <span class="rc-t">· ${esc(timeOf(last.at))}</span>` : ""}</p>`
+    + (older.length ? `<details class="rec-hist" data-fold="${esc(key)}"${openFolds.has(key) ? " open" : ""}><summary>History (${older.length})</summary><ol>${older.map((x, i) => ({ x, to: h[i + 1] })).reverse()
+      .map(({ x, to }) => `<li><span class="rc-t">${esc(timeOf(x.at)) || "—"}</span><span>${esc(recWords(x))} → <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}</span></li>`).join("")}</ol></details>` : "");
+}
 const BLOCK_RENDER = {
   callout: (b) => { const t = Object.hasOwn(CALLOUT_LABEL, b.tone) ? b.tone : "info";
     return `<div class="block callout c-${t}" role="note"><div class="callout-h"><span class="callout-l">${CALLOUT_LABEL[t]}</span>${strOf(b.title) ? `<b class="callout-title">${inline(b.title)}</b>` : ""}</div>${bText(b.text, "callout-b")}</div>`; },
@@ -1239,6 +1304,7 @@ function commit() { save(); render(); }
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
 const isExploring = (id) => pendingActions(id).some((a) => a.type === "explore");
+const isDiagramming = (id) => pendingActions(id).some((a) => a.type === "figure");
 const pendingOfType = (t) => local.pending.flatMap((p) => p.actions.filter((a) => a.type === t));
 const isVisualizing = () => pendingOfType("visualize").length > 0 || (!!drawing() && !drawStuck());
 // Every draw request says whether the agent should hand the drawing to a subagent (the default,
@@ -1362,6 +1428,14 @@ async function visualize() {
 async function explore(id) {
   if (sendState(false).disabled || isExploring(id)) return;
   const actions = [{ q: id, type: "explore" }];
+  const j = await post(actions);
+  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); commit(); }
+}
+
+// Diagram skips staging too: it asks the agent to add a figure block to the question.
+async function diagram(id) {
+  if (sendState(false).disabled || isDiagramming(id)) return;
+  const actions = [{ q: id, type: "figure" }];
   const j = await post(actions);
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); commit(); }
 }
@@ -1490,7 +1564,7 @@ function renderNav() {
       if (lv) el.title = LEVEL_NAMES[lv] + (q.levelReason ? " · " + q.levelReason : "");
       const word = lv === "careful" || lv === "yours" ? `<span class="sword lvc-${lv}${q.status === "answered" ? " done" : ""}">${LEVEL_NAMES[lv]}</span>` : "";
       const mark = s ? `<span class="mark staged">staged</span>`
-        : pendingActions(q.id).some((a) => a.type !== "explore") || queuedAsks(q.id).length ? `<span class="mark pending"><span class="spin"></span>sent</span>`
+        : pendingActions(q.id).some((a) => a.type !== "explore" && a.type !== "figure") || queuedAsks(q.id).length ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
       const ip = impactOf(q);
       const imk = ip === "blocker" || ip === "high" ? `<span class="imk ${ip}" title="${IMPACT_NAMES[ip]}"></span>` : "";
@@ -1574,16 +1648,19 @@ function renderMain() {
   const gate = sendState(false);
   const exploreBtn = (q.options || []).length && !lk
     ? `<button id="explore" type="button"${exploring || gate.disabled ? " disabled" : ""}${gate.disabled && gate.why ? ` title="${esc(gate.why)}"` : ""}>${exploring ? `<span class="spin"></span> Exploring…` : q.explore ? "Explore again" : "Explore deeper"}</button>` : "";
+  const diagramming = isDiagramming(q.id);
+  const diagramBtn = (q.options || []).length && !lk
+    ? `<button id="diagram" type="button"${diagramming || gate.disabled ? " disabled" : ""} title="${esc(gate.disabled && gate.why ? gate.why : "Ask the agent for a figure of the options")}">${diagramming ? `<span class="spin"></span> Diagramming…` : blocks.some((b) => b.type === "figure") ? "Diagram again" : "Diagram"}</button>` : "";
   const picked = (q.status === "answered" && q.answer) || !!s.answer || !!pendAnswer;
   main.innerHTML = `<article class="card${lk ? " locked" : ""}${picked ? " picked" : ""}">
       <div class="crumb">${crumb.join("")}</div>
       ${pill}
-      <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn}</div>
+      <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn || diagramBtn ? `<div class="title-acts">${exploreBtn}${diagramBtn}</div>` : ""}</div>
       ${tldr ? `<p class="tldr">${inline(tldr)}</p>` : mdBox("p", "body", q.body)}
       ${(opts || matrixHtml) && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${viewToggle}${matrixHtml}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
-      ${why}${topBlocks}
+      ${why}${whatChanged(q)}${topBlocks}${sourcesHtml(q.refs, 12)}
       ${tldr && (strOf(q.body) || restBlocks) ? `<details class="details" data-fold="${esc(q.id)}"${openFolds.has(q.id) ? " open" : ""}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}</details>` : ""}
       ${stagedLine}${controls}
     </article>`;
@@ -1594,6 +1671,7 @@ function renderMain() {
   main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .odetail, .ref-chip")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
+  const dg = $("diagram"); if (dg) dg.onclick = () => diagram(q.id);
   $("stage-text").onclick = () => { const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
   $("free").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).free = e.target.value; save(); renderFooter(); };
   const cl = $("clear-staged"); if (cl) cl.onclick = (e) => { e.preventDefault(); clearStaged(q.id); };
@@ -1698,7 +1776,7 @@ function renderAside() {
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
   const thread = Array.isArray(q.thread) ? q.thread : [];
   // An agent message may carry blocks (up to 4) under its text.
-  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text mdx">${md(m.text)}</div>${m.who === "agent" ? blocksHtml(blockList(m.blocks, 4), { q }) : ""}</div>`).join("")
+  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text mdx">${md(m.text)}</div>${m.who === "agent" ? blocksHtml(blockList(m.blocks, 4), { q }) + sourcesHtml(m.refs, 6) : ""}</div>`).join("")
     + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
     + queuedAsks(q.id).map((a) => `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
     + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text mdx">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
@@ -1797,14 +1875,52 @@ $("theme-toggle").onclick = () => {
   fetch(withToken("/theme"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme }) }).catch(() => {});
 };
 applyTheme();
+function copyText(text, btn, label) {
+  const done = () => { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = label; }, 1400); };
+  const fallback = () => { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch {} t.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+}
+// ---- code-ref popover: GET /ref returns the snippet; the page never reads files any other way ----
+// It lives outside main and aside, so a re-render from the poll leaves it open.
+let refSeq = 0;
+function closeRef() { const p = $("ref-pop"); if (p) { p.hidden = true; p.innerHTML = ""; } refSeq++; }
+function openRef(chip) {
+  const path = chip.dataset.path, line = Number(chip.dataset.line), end = Number(chip.dataset.end) || 0;
+  if (!path || !(line >= 1)) return;
+  const label = `${path}:${line}${end ? "-" + end : ""}`, note = chip.dataset.note || "";
+  let pop = $("ref-pop");
+  if (!pop) { pop = document.createElement("div"); pop.id = "ref-pop"; pop.setAttribute("role", "dialog"); document.body.appendChild(pop); }
+  pop.setAttribute("aria-label", "Snippet " + label);
+  pop.innerHTML = `<div class="rp-h"><span class="rp-path" title="${esc(label)}">${esc(label)}</span><button type="button" class="rp-copy" title="Copy ${esc(label)}">Copy path:line</button><button type="button" class="rp-x" title="Close (Esc)" aria-label="Close">×</button></div>${note ? `<div class="rp-note">${inline(note)}</div>` : ""}<div class="rp-body"><div class="rp-wait"><span class="spin"></span>Loading…</div></div>`;
+  pop.hidden = false;
+  const r = chip.getBoundingClientRect(), W = Math.min(640, innerWidth - 24);
+  pop.style.width = W + "px"; pop.style.left = Math.max(12, Math.min(r.left, innerWidth - W - 12)) + "px";
+  const place = () => { const h = pop.offsetHeight; pop.style.top = (r.bottom + 6 + h <= innerHeight - 12 ? r.bottom + 6 : Math.max(12, r.top - 6 - h)) + "px"; };
+  place();
+  pop.querySelector(".rp-copy").onclick = (e) => copyText(label, e.currentTarget, "Copy path:line");
+  pop.querySelector(".rp-x").onclick = closeRef;
+  const seq = ++refSeq, body = pop.querySelector(".rp-body");
+  const fail = (msg) => { body.innerHTML = `<div class="rp-err" role="alert">${esc(msg)}</div>`; place(); };
+  fetch(withToken(`/ref?path=${encodeURIComponent(path)}&line=${line}${end ? "&end=" + end : ""}`), { cache: "no-store" })
+    .then((x) => x.json().then((j) => ({ ok: x.ok, j })))
+    .then(({ ok, j }) => {
+      if (seq !== refSeq) return;
+      if (!ok || !Array.isArray(j.lines)) return fail(j && j.error ? j.error : "could not load the snippet");
+      const lo = line, hi = Number(j.last) || line;
+      body.innerHTML = `<table><tbody>${j.lines.map((t, i) => { const n = j.start + i; return `<tr${n >= lo && n <= hi ? ` class="hl"` : ""}><td class="ln">${n}</td><td class="lc">${esc(t) || " "}</td></tr>`; }).join("")}</tbody></table>`;
+      pop.insertAdjacentHTML("beforeend", `<div class="rp-f">Lines ${j.start}–${j.end} of ${j.total}</div>`);
+      place();
+      const first = body.querySelector("tr.hl");
+      if (first && first.offsetTop + first.offsetHeight > body.clientHeight) body.scrollTop = Math.max(0, first.offsetTop - 24);
+    }, () => { if (seq === refSeq) fail("could not reach the server"); });
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("ref-pop") && !$("ref-pop").hidden) { e.preventDefault(); closeRef(); } });
 document.addEventListener("click", (e) => {
   const cp = e.target.closest(".b-copy");
-  if (cp) {
-    const code = cp.closest(".b-code").querySelector("code").textContent;
-    const done = () => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1400); };
-    const fallback = () => { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch {} t.remove(); };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
-  }
+  if (cp) copyText(cp.closest(".b-code").querySelector("code").textContent, cp, "Copy");
+  const chip = e.target.closest(".ref-chip");
+  if (chip) openRef(chip);
+  else if (!e.target.closest("#ref-pop")) { const p = $("ref-pop"); if (p && !p.hidden) closeRef(); }
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");
   if (!e.target.closest("#decided") && !e.target.closest("#decided-toggle")) $("decided").classList.remove("show");

@@ -24,5 +24,6 @@ jobs:
       - run: node test/ask.e2e.mjs
       - run: node test/map.e2e.mjs
       - run: node test/blocks.e2e.mjs
+      - run: node test/refs.e2e.mjs
       - run: node test/manual-visual.e2e.mjs
       - run: node test/listener.e2e.mjs

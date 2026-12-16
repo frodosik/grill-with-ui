@@ -16,7 +16,8 @@ const env = { ...process.env, GRILL_HOME: join(scratch, "home") };
 const cli = (args, input) => execFileSync(process.execPath, [server, ...args], { env, cwd: scratch, encoding: "utf8", input });
 const { session } = JSON.parse(cli(["new", "--topic", "Ask at once"]));
 const patch = (value) => cli(["patch", "--session", session], JSON.stringify(value));
-const sends = () => (existsSync(join(session, "events.jsonl")) ? readFileSync(join(session, "events.jsonl"), "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : []);
+// A line the server is still appending is skipped, not parsed half-written.
+const sends = () => (existsSync(join(session, "events.jsonl")) ? readFileSync(join(session, "events.jsonl"), "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }) : []);
 const opt = (k, text) => ({ k, text });
 patch({ agent: { status: "waiting", handled: 0 }, questions: [
   { id: "q1", round: 1, title: "First", body: "One.", options: [opt("A", "Alpha"), opt("B", "Beta")], rec: { option: "A", why: "Simple." } },
@@ -31,6 +32,10 @@ const ready = await new Promise((resolve, reject) => {
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+// The page polls /state once a second and tries to flush queued asks after each poll. Waiting for
+// n polls that start after this call is the deterministic "the page had its chances" (no sleeps).
+let polls = 0; page.on("response", (r) => { if (new URL(r.url()).pathname === "/state") polls++; });
+const pollsPass = async (n = 2) => { const from = polls; await until(() => polls >= from + n, `${n} polls`, 10000); };
 const until = async (fn, what, ms = 5000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error("timed out: " + what); await new Promise((r) => setTimeout(r, 100)); } };
 let passed = 0; const ok = (cond, name) => { assert.ok(cond, name); passed++; };
 
@@ -55,7 +60,7 @@ try {
   await page.locator("#stage-thread").click();
   ok(await page.locator("aside .msg.queued").count() === 1, "a busy ask shows as queued in its thread");
   ok((await page.locator("#staged-list").textContent()).includes("2 discussion messages queued"), "footer counts the queued messages");
-  await page.waitForTimeout(1500);
+  await pollsPass(2);
   ok(sends().length === 1, "nothing more goes out while the agent has not handled #1");
   await page.reload(); await page.locator(".item").first().waitFor();
   ok((await page.locator("#staged-list").textContent()).includes("2 discussion messages queued"), "queued messages survive a reload");
@@ -71,16 +76,21 @@ try {
   patch({ agent: { status: "waiting", handled: 2 } });
   await until(async () => !(await page.locator("#staged-list").textContent()).includes("Sent #2"), "send #2 handled");
   patch({ agent: { status: "working" } });
+  // Only once the page knows the agent is working does the message really queue (else it goes out at once).
+  await until(async () => (await page.locator("#agent-status").textContent()).includes("Agent working"), "the page sees the agent working");
   await page.locator("#thread-in").fill("One more while you work");
   await page.locator("#stage-thread").click();
+  ok(await page.locator("aside .msg.queued").count() === 1 && sends().length === 2, "the message queues while the agent works");
   patch({ agent: { status: "waiting", handled: 2 } });
-  // Race the flush with a manual Send; whichever wins, the message goes out exactly once.
+  // Race the flush with a manual Send; whichever wins, the message goes out exactly once. Send is
+  // enabled only until the flush (or the Send) is in flight, so the click may find it disabled.
   await page.locator('.item[data-q="q1"]').click();
-  await page.locator("#send").click().catch(() => {});
-  await until(() => sends().length >= 3, "third send");
-  await page.waitForTimeout(1500);
-  const texts = sends().slice(2).flatMap((e) => e.actions.filter((a) => a.type === "thread").map((a) => a.text));
-  ok(texts.filter((t) => t === "One more while you work").length === 1, "a queued message is sent exactly once");
+  await page.locator("#send").click({ timeout: 3000 }).catch(() => {});
+  const mine = () => sends().slice(2).flatMap((e) => e.actions.filter((a) => a.type === "thread").map((a) => a.text)).filter((t) => t === "One more while you work");
+  await until(() => mine().length >= 1, "the queued message goes out");
+  await until(async () => (await page.locator("aside .msg.queued").count()) === 0 && !(await page.locator("#staged-list").textContent()).includes("queued"), "the page's queue is empty");
+  await pollsPass(2); // a duplicate flush would have happened by now
+  ok(mine().length === 1, "a queued message is sent exactly once");
   ok(errors.length === 0, "no page errors: " + errors.join("; "));
   console.log(`ask e2e: ${passed} checks passed`);
 } finally {

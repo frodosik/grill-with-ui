@@ -21,6 +21,10 @@
 //                                                   --all also prints the LAN URL when the server exposes one
 //   patch    --session DIR [--file P]               apply a JSON patch (stdin, or the file P) to state.json: merge,
 //                                                   validate, write atomically, print one short summary line
+//   figure   --session DIR --q ID [--index N] --out P.svg
+//                                                   write the question's Nth figure block (1-based, default the
+//                                                   first) to P.svg as a standalone light-theme SVG; a file
+//                                                   figure (figures/<name>.svg) is copied as is
 //
 // Session and global file inventory: README.md (Files).
 import http from "node:http";
@@ -31,7 +35,7 @@ import os from "node:os";
 import tty from "node:tty";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { validateFigure } from "./figure.mjs";
+import { validateFigure, renderFigure, LIGHT_PALETTE } from "./figure.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
@@ -362,6 +366,18 @@ function cmdServe(o) {
       // server's origin and with it /state, /events or a same-origin /send.
       return send(res, 200, fs.readFileSync(visual), "text/html; charset=utf-8", { "content-security-policy": "sandbox allow-scripts" });
     }
+    if (req.method === "GET" && pathname === "/figure") {
+      // An agent-written SVG, shown by the page only through <img>; the CSP keeps any script in it
+      // from running if the file is opened directly.
+      const r = figureFile(session, u.searchParams.get("f"));
+      if (r.status !== 200) return json(res, r.status, { error: r.error });
+      return send(res, 200, fs.readFileSync(r.file), "image/svg+xml", { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", "x-content-type-options": "nosniff" });
+    }
+    if (req.method === "GET" && pathname === "/ref") {
+      const st = readState(session);
+      const r = refSnippet(st && typeof st.project === "string" ? st.project : "", u.searchParams);
+      return json(res, r.status, r.body);
+    }
     if (req.method === "POST" && pathname === "/send") {
       if (!originOk(req, u)) return json(res, 403, { error: "cross-origin request rejected" });
       let parsed;
@@ -419,6 +435,61 @@ function cmdServe(o) {
   // `url` checks the pid before trusting it.
   const bye = () => process.exit(0);
   process.on("SIGINT", bye); process.on("SIGTERM", bye); process.on("SIGHUP", bye);
+}
+
+// ---- GET /figure and GET /ref: files the page shows, each behind its own containment rules ----
+const FIG_FILE = /^figures\/[a-z0-9-]+\.svg$/;
+// A figure file is a regular file directly in the session's figures/ folder (realpath, so a
+// symlink out of it is refused), at most 200 KB. Returns { status, file } or { status, error }.
+function figureFile(session, f) {
+  if (typeof f !== "string" || !FIG_FILE.test(f)) return { status: 400, error: "f must be figures/<name>.svg (lowercase letters, digits, dashes)" };
+  let dir, real;
+  try { dir = fs.realpathSync(path.join(session, "figures")); real = fs.realpathSync(path.join(session, f)); } catch { return { status: 404, error: `no figure ${f} in the session folder` }; }
+  const stat = fs.statSync(real);
+  if (path.dirname(real) !== dir || !stat.isFile()) return { status: 403, error: `${f} is not a regular file inside the session's figures/ folder` };
+  if (stat.size > FIGURE_FILE_MAX) return { status: 413, error: `${f} is ${Math.ceil(stat.size / 1024)} KB; at most 200 KB` };
+  return { status: 200, file: real };
+}
+// A code ref's snippet. The path is relative to the session's project root and resolved with
+// realpath, so neither ".." nor a symlink reaches outside it; secrets, .git and node_modules are
+// refused by name both as asked and as resolved (a symlink named notes.txt pointing at .env).
+const REF_DENY = [/(^|\/)\.git(\/|$)/, /(^|\/)node_modules(\/|$)/, /(^|\/)\.env[^/]*$/, /\.pem$/i, /\.key$/i, /(^|\/)id_rsa[^/]*$/];
+const REF_MAX_BYTES = 1024 * 1024;
+const REF_MAX_LINES = 80;
+const REF_CONTEXT = 6; // lines around `line` when the ref has no end
+function refSnippet(project, q) {
+  const fail = (status, error) => ({ status, body: { error } });
+  const rel = q.get("path") || "", line = Number(q.get("line")), endArg = q.get("end");
+  if (!refPathOk(rel)) return fail(400, "path must be a file path relative to the project root");
+  if (!Number.isInteger(line) || line < 1) return fail(400, "line must be a whole number ≥ 1");
+  const end = endArg === null || endArg === "" ? null : Number(endArg);
+  if (end !== null && !(Number.isInteger(end) && end >= line && end - line <= REF_LIMITS.span)) return fail(400, `end must be a whole number from line to line + ${REF_LIMITS.span}`);
+  const denied = (p) => REF_DENY.some((re) => re.test(p));
+  const DENIED = "denied: secrets, .git and node_modules are never shown";
+  if (denied(rel)) return fail(403, DENIED);
+  if (!project) return fail(404, "not found: state.json names no project root");
+  let root, real;
+  try { root = fs.realpathSync(project); } catch { return fail(404, "not found: the project root is gone"); }
+  try { real = fs.realpathSync(path.join(root, rel)); } catch { return fail(404, "not found"); }
+  const inside = path.relative(root, real);
+  if (!inside || inside === ".." || inside.startsWith(".." + path.sep) || path.isAbsolute(inside)) return fail(403, "outside the project");
+  if (denied(inside.split(path.sep).join("/"))) return fail(403, DENIED);
+  const stat = fs.statSync(real);
+  if (!stat.isFile()) return fail(404, "not found: not a file");
+  if (stat.size > REF_MAX_BYTES) return fail(413, "file too large (over 1 MB)");
+  const buf = fs.readFileSync(real);
+  if (buf.subarray(0, 8192).includes(0)) return fail(415, "binary file");
+  const all = buf.toString("utf8").split(/\r?\n/);
+  if (all.length > 1 && all[all.length - 1] === "") all.pop();
+  const total = all.length;
+  if (line > total) return fail(416, `line ${line} is past the end of the file (${total} lines)`);
+  const last = Math.min(end ?? line, total);
+  // A single line gets REF_CONTEXT lines on each side; a range gets a little context too, and a
+  // range longer than REF_MAX_LINES is cut to its first REF_MAX_LINES lines.
+  const pad = end === null ? REF_CONTEXT : 3;
+  let start = Math.max(1, line - pad), stop = Math.min(total, last + pad);
+  if (stop - start + 1 > REF_MAX_LINES) { start = line; stop = Math.min(total, line + REF_MAX_LINES - 1); }
+  return { status: 200, body: { path: rel, start, end: stop, line, last: Math.min(last, stop), total, lines: all.slice(start - 1, stop) } };
 }
 
 // ---- serve --detach (wait mode, every OS) ----
@@ -596,14 +667,37 @@ function mergeOne(current, p, where, appends = []) {
   }
   return out;
 }
-function patchQuestions(current, list) {
+// A recommendation's identity: its option key(s) as a set, and its text. A change of identity on a
+// question that already had a rec needs rec.changed (why it changed); the server then keeps the
+// replaced rec in recHistory (newest last, at most REC_HISTORY_MAX). A rewrite of only the why is
+// not a change. The agent never writes recHistory itself.
+const REC_HISTORY_MAX = 10;
+const recSig = (r) => JSON.stringify([(Array.isArray(r.options) ? r.options.map(String) : typeof r.option === "string" && r.option ? [r.option] : []).sort(),
+  typeof r.text === "string" ? r.text.trim() : ""]);
+const recLabel = (r) => (Array.isArray(r.options) && r.options.length ? r.options.join(" + ") : typeof r.option === "string" && r.option ? r.option
+  : typeof r.text === "string" && r.text.trim() ? JSON.stringify(oneLine(r.text).slice(0, 40)) : "none");
+// A rec of the wrong shape is left to validateState, so its error names the field.
+const recShapeOk = (r) => isObj(r) && ["option", "text"].every((k) => r[k] === undefined || typeof r[k] === "string")
+  && (r.options === undefined || (Array.isArray(r.options) && r.options.every((x) => typeof x === "string")));
+function trackRec(prev, q, p, now) {
+  if (!("rec" in p) || !recShapeOk(prev.rec) || !recShapeOk(q.rec) || recSig(prev.rec) === recSig(q.rec)) return q;
+  const why = q.rec.changed;
+  if (typeof why !== "string" || !why.trim()) bad(`${q.id}.rec changes the recommendation (${recLabel(prev.rec)} → ${recLabel(q.rec)}), so it needs rec.changed: one line on why it changed`);
+  const was = {};
+  for (const k of ["option", "options", "text", "why"]) if (prev.rec[k] !== undefined) was[k] = prev.rec[k];
+  was.at = now; was.replacedBecause = why.trim();
+  if (prev.recHistory !== undefined && !Array.isArray(prev.recHistory)) bad(`${q.id}.recHistory in state.json is not an array`);
+  return { ...q, recHistory: [...(prev.recHistory || []), was].slice(-REC_HISTORY_MAX) };
+}
+function patchQuestions(current, list, now) {
   if (!Array.isArray(list)) bad("questions in a patch must be an array of entries, each with an id");
   if (!Array.isArray(current)) bad("questions in state.json is not an array");
   const qs = current.slice();
   for (const p of list) {
     if (!isObj(p) || typeof p.id !== "string" || !p.id) bad("every question entry in a patch needs a string id");
+    if (Object.hasOwn(p, "recHistory")) bad(`${p.id}.recHistory is kept by the server; change rec (with rec.changed) and it records the old one`);
     const i = qs.findIndex((q) => isObj(q) && q.id === p.id);
-    if (i >= 0) { qs[i] = mergeOne(qs[i], p, p.id, THREAD); continue; }
+    if (i >= 0) { qs[i] = trackRec(qs[i], mergeOne(qs[i], p, p.id, THREAD), p, now); continue; }
     if (p.title == null) {
       const ids = qs.map((q) => q && q.id).join(", ") || "none yet";
       bad(`no question ${JSON.stringify(p.id)} in state.json (ids: ${ids}); a new question needs round, title, and rec`);
@@ -634,7 +728,7 @@ function applyPatch(state, p, now) {
     if (v === null) delete out[k];
     else if (k === "agent") out.agent = mergeOne(out.agent, v, "agent");
     else if (k === "visual") out.visual = mergeOne(out.visual, v, "visual", VISUAL_APPENDS);
-    else if (k === "questions") out.questions = patchQuestions(out.questions, v);
+    else if (k === "questions") out.questions = patchQuestions(out.questions, v, now);
     else if (k === "terms") out.terms = patchTerms(out.terms, v);
     else out[k] = clean(v);
   }
@@ -779,6 +873,34 @@ function validateBlocks(list, where, max, ctx) {
     }
   });
 }
+// References (docs/rich-grill-design.md, "References"): on a question (≤ 12) and on an agent thread
+// message (≤ 6). A code ref names a file under the session's project root (the page fetches the
+// snippet from GET /ref); a web ref is an http(s) link.
+const REF_LIMITS = { question: 12, message: 6, span: 200, note: 300, title: 200 };
+// Same rule as the page's [[path:line]] chips: relative, plain characters, no "." or ".." segment.
+const REF_PATH = /^[A-Za-z0-9_@+.-]+(?:\/[A-Za-z0-9_@+.-]+)*$/;
+const refPathOk = (p) => typeof p === "string" && p.length <= 240 && REF_PATH.test(p) && !p.split("/").some((x) => x === "." || x === "..");
+function validateRefs(list, where, max) {
+  const need = (ok, msg) => { if (!ok) bad(msg); };
+  need(Array.isArray(list), `${where} must be an array of refs ({"kind":"code","path","line"} or {"kind":"web","href"})`);
+  need(list.length <= max, `${where} has ${list.length} refs; at most ${max}`);
+  list.forEach((r, i) => {
+    const w = `${where}[${i}]`;
+    need(isObj(r) && (r.kind === "code" || r.kind === "web"), `${w}.kind must be code|web`);
+    const allowed = r.kind === "code" ? ["kind", "path", "line", "end", "note"] : ["kind", "href", "title", "note"];
+    for (const k of Object.keys(r)) need(allowed.includes(k), `${w} (${r.kind}): unknown field "${k}" (allowed: ${allowed.join(", ")})`);
+    const short = (k, limit) => { if (k in r) need(typeof r[k] === "string" && r[k].trim() !== "" && r[k].length <= limit, `${w}.${k} must be a non-empty string of at most ${limit} chars`); };
+    short("note", REF_LIMITS.note);
+    if (r.kind === "web") {
+      need(typeof r.href === "string" && HTTP_URL.test(r.href), `${w}.href must be an http(s) URL`);
+      short("title", REF_LIMITS.title);
+      return;
+    }
+    need(refPathOk(r.path), `${w}.path must be a file path relative to the project root (plain characters, no "." or ".." segment), e.g. "src/queue.ts"`);
+    need(Number.isInteger(r.line) && r.line >= 1, `${w}.line must be a whole number ≥ 1`);
+    if ("end" in r) need(Number.isInteger(r.end) && r.end >= r.line && r.end - r.line <= REF_LIMITS.span, `${w}.end must be a whole number from line (${r.line}) to line + ${REF_LIMITS.span}`);
+  });
+}
 // ctx.session and ctx.touched (question ids the patch gives): figure files are checked on disk only
 // for those, so a later unrelated patch never fails on a file the agent has since removed.
 function validateState(s, ctx = {}) {
@@ -836,6 +958,9 @@ function validateState(s, ctx = {}) {
     need(isObj(q.rec), `${w}.rec must be an object ({"option","why"}, {"options","why"} or {"text","why"})`);
     texts(q.rec, ["option", "text", "why"], `${w}.rec`);
     check(q.rec, "options", strs, `${w}.rec.options must be an array of option letters`);
+    check(q.rec, "changed", (v) => str(v) && v.length <= 300, `${w}.rec.changed must be a string of at most 300 chars: one line on why the recommendation changed`);
+    check(q, "recHistory", (v) => Array.isArray(v) && v.length <= REC_HISTORY_MAX && v.every((h) => isObj(h) && str(h.at)), `${w}.recHistory must be the server's list of replaced recs`);
+    if ("refs" in q) validateRefs(q.refs, `${w}.refs`, REF_LIMITS.question);
     check(q, "multi", bool, `${w}.multi must be true or false`);
     check(q, "body", str, `${w}.body must be a string`);
     check(q, "deps", strs, `${w}.deps must be an array of question ids`);
@@ -883,6 +1008,10 @@ function validateState(s, ctx = {}) {
     if ("thread" in q) {
       messages(q.thread, `${w}.thread`);
       q.thread.forEach((m, i) => {
+        if ("refs" in m) {
+          need(m.who === "agent", `${w}.thread[${i}].refs: only agent messages carry refs`);
+          validateRefs(m.refs, `${w}.thread[${i}].refs`, REF_LIMITS.message);
+        }
         if (!("blocks" in m)) return;
         need(m.who === "agent", `${w}.thread[${i}].blocks: only agent messages carry blocks`);
         validateBlocks(m.blocks, `${w}.thread[${i}].blocks`, BLOCK_LIMITS.message, blockCtx);
@@ -944,10 +1073,39 @@ function cmdPatch(o) {
   print({ ok: true, questions: qs.length, open: qs.filter(isOpen).length, handled: Number(next.agent && next.agent.handled) || 0, bytes });
 }
 
+// ---- figure (export one figure block, e.g. for the design doc at Finish) ----
+function cmdFigure(o) {
+  const session = mustSession(o);
+  if (!o.q || o.q === true) die("--q <question id> is required");
+  if (!o.out || o.out === true) die("--out <path.svg> is required");
+  const st = readState(session);
+  if (!st || !Array.isArray(st.questions)) die(`no readable state.json in ${session}`);
+  const q = st.questions.find((x) => isObj(x) && x.id === o.q);
+  if (!q) die(`no question ${JSON.stringify(o.q)} in state.json (ids: ${st.questions.map((x) => x && x.id).join(", ") || "none yet"})`);
+  const figs = (Array.isArray(q.blocks) ? q.blocks : []).filter((b) => isObj(b) && b.type === "figure");
+  if (!figs.length) die(`question ${o.q} has no figure block`);
+  const n = o.index === undefined ? 1 : Number(o.index);
+  if (!Number.isInteger(n) || n < 1 || n > figs.length) die(`--index must be 1–${figs.length}: question ${o.q} has ${figs.length} figure block${figs.length === 1 ? "" : "s"}`);
+  const { type, fold, ...spec } = figs[n - 1];
+  const out = path.resolve(String(o.out));
+  let svg;
+  if (spec.file !== undefined) {
+    const r = figureFile(session, spec.file);
+    if (r.status !== 200) die(`figure ${n} of ${o.q}: ${r.error}`);
+    svg = fs.readFileSync(r.file);
+  } else {
+    const e = validateFigure(spec);
+    if (e) die(`figure ${n} of ${o.q} is not a valid figure: ${e}`);
+    svg = renderFigure(spec, { palette: LIGHT_PALETTE }) + "\n";
+  }
+  try { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, svg); } catch (e) { die(`could not write ${out}: ${e.code || oneLine(e.message)}`, 1); }
+  print({ ok: true, out, q: o.q, index: n, kind: spec.kind ?? "file", bytes: Buffer.byteLength(svg) });
+}
+
 const o = parseArgs(process.argv.slice(2));
-const cmds = { new: cmdNew, serve: cmdServe, sessions: cmdSessions, pending: cmdPending, wait: cmdWait, url: cmdUrl, patch: cmdPatch };
+const cmds = { new: cmdNew, serve: cmdServe, sessions: cmdSessions, pending: cmdPending, wait: cmdWait, url: cmdUrl, patch: cmdPatch, figure: cmdFigure };
 // own keys only: `toString` and friends are inherited, not subcommands
 // serve --detach is async; an unexpected failure still owes the caller one line, not a stack trace.
 Promise.resolve((Object.hasOwn(cmds, o._[0] ?? "") ? cmds[o._[0]]
-  : () => die("usage: server.mjs new|serve|sessions|pending|wait|url|patch [--session DIR] ..."))(o))
+  : () => die("usage: server.mjs new|serve|sessions|pending|wait|url|patch|figure [--session DIR] ... (figure: --session DIR --q ID [--index N] --out P.svg)"))(o))
   .catch((e) => die(oneLine(e && e.message ? e.message : e), 1));

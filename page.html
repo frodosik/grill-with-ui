@@ -427,6 +427,56 @@
   /* option detail, folded under its option */
   .odetail { margin-top: 7px; cursor: default; } .odetail summary { cursor: pointer; font-size: 12px; color: var(--ink-3); width: fit-content; }
   .odetail summary:hover { color: var(--accent); } .odetail-b { margin-top: 5px; font-size: 13.5px; color: var(--ink-2); }
+  /* ---- the self-contained card: context, for / against / price, unknowns, path summary ---- */
+  .ctx { margin-top: 14px; padding: 9px 14px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); font-size: 13.5px; line-height: 1.45; max-width: 680px; }
+  .ctx-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 3px; }
+  .ctx-t, .unk-l { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .ctx-more { font-size: 11.5px; padding: 1px 8px; border-radius: 5px; color: var(--ink-3); background: transparent; border-color: transparent; }
+  .ctx-more:hover { color: var(--accent); border-color: var(--rule); } .ctx-more[hidden] { display: none; }
+  .ctx-rows { display: grid; gap: 2px; }
+  .ctx-r { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+  .ctx-l { font-size: 12px; color: var(--ink-3); }
+  .ctx-v { color: var(--ink); min-width: 0; }
+  .ctx-v code, .oargs code, .unk code, .gctx code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  .ctx-v a, .unk a { color: var(--accent); }
+  .ctx-decided .ctx-v { color: var(--ink-2); } .ctx-decided a { text-decoration: none; font-weight: 600; }
+  .ctx-decided .dec-i b { color: var(--ink); font-weight: 600; } .ctx-decided .undecided { color: var(--ink-3); }
+  .ctx .sep, .pathsum .sep { color: var(--ink-3); }
+  /* expanded: one decided question per line, the agent's note under them */
+  .ctx:not(.clamp) .ctx-decided .dec-i, .ctx:not(.clamp) .ctx-decided .dec-why { display: block; } .ctx:not(.clamp) .ctx-decided .sep { display: none; }
+  /* first-screen budget: each row one line until expanded; skim: the whole block on one line */
+  .ctx.clamp .ctx-v { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  .ctx.clamp.one .ctx-rows { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctx.clamp.one .ctx-r { display: inline; } .ctx.clamp.one .ctx-v { display: inline; }
+  .ctx.clamp.one .ctx-r + .ctx-r::before { content: " · "; color: var(--ink-3); }
+  .ctx.clamp.one .ctx-l::after { content: ":"; } .ctx.clamp.one .ctx-l { margin-right: 4px; }
+  .gctx { margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--rule); font-size: 12.5px; }
+  .ctx.only-grill .gctx { margin-top: 0; padding-top: 0; border-top: 0; }
+  .gctx summary { cursor: pointer; color: var(--ink-3); width: fit-content; } .gctx summary:hover { color: var(--accent); }
+  .gctx-k { color: var(--ink-3); opacity: .8; }
+  .gctx-b { display: grid; gap: 4px; margin-top: 6px; font-size: 13px; } .gctx-b .ctx-v { color: var(--ink-2); }
+  .oargs { display: grid; gap: 2px; margin-top: 9px; font-size: 13.5px; line-height: 1.45; }
+  .oa { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+  .oa-l { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+  .oa-pro .oa-l { color: var(--chip-g-ink); } .oa-con .oa-l { color: var(--chip-p-ink); } .oa-price .oa-l { color: var(--check-ink); }
+  .oa-v { color: var(--ink-2); min-width: 0; } .oa-price .oa-v { color: var(--ink); }
+  ul.oa-v { margin: 0; padding-left: 1.1em; } ul.oa-v li { margin: 0 0 2px; } ul.oa-v li::marker { color: var(--ink-3); }
+  .oargs.more { margin-top: 6px; gap: 4px; }
+  .omore .odetail-b { margin-top: 8px; }
+  .card.d-skim .oargs .oa-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pathsum { display: inline-block; margin: 12px 0 0; padding: 3px 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--bg); font-size: 12.5px; color: var(--ink-2); }
+  .pathsum b { color: var(--ink); font-weight: 600; } .pathsum a { text-decoration: none; margin-left: 2px; } .pathsum a:hover { text-decoration: underline; }
+  .unk { margin-top: 20px; padding: 10px 14px 11px; border: 1px solid var(--chip-x-line); border-left: 3px solid var(--chip-x-ink); border-radius: 8px; background: var(--chip-x-bg); font-size: 14px; max-width: 680px; }
+  .details .unk { margin-top: 14px; }
+  .unk-h { display: flex; align-items: baseline; gap: 6px; } .unk-l { color: var(--chip-x-ink); } .unk-sub { font-size: 12px; color: var(--ink-3); }
+  .unk ol { margin: 6px 0 0; padding-left: 1.3em; display: grid; gap: 7px; } .unk li::marker { color: var(--chip-x-ink); font-size: 12.5px; }
+  .unk-t { color: var(--ink); } .unk-how { margin-top: 1px; font-size: 13px; color: var(--ink-2); } .unk-how b { font-weight: 600; color: var(--ink-2); }
+  .unk-you { display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--taste); border: 1px solid var(--taste-line); background: var(--taste-soft); border-radius: 999px; padding: 1px 8px; }
+  .srcfold { margin-top: 12px; font-size: 12px; } .details + .srcfold { margin-top: 10px; }
+  .srcfold summary { cursor: pointer; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); width: fit-content; } .srcfold summary:hover { color: var(--accent); }
+  .srcfold .sources { margin-top: 8px; }
+  .card.picked .pathsum, .card.picked .unk { opacity: .6; } .card.picked .pathsum:hover, .card.picked .unk:hover { opacity: 1; }
+  @media (max-width: 760px) { .ctx-r { grid-template-columns: 1fr; gap: 0; } }
   /* blocks under an agent message in the thread */
   .msg .blocks { margin-top: 10px; gap: 10px; font-size: 13.5px; }
   .msg .b-metric { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
@@ -1166,7 +1216,7 @@ const hostOf = (href) => { try { return new URL(href).hostname.replace(/^www\./,
 const extLink = (href, label, cls) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 // References (refs): code chips open the snippet popover like inline [[path:line]] chips; web chips
 // link out with the domain first. At most 12 on a card, 6 under a thread message.
-function sourcesHtml(refs, max) {
+function sourcesHtml(refs, max, label = true) {
   const chips = arr(refs).filter((r) => r && typeof r === "object").slice(0, max).map((r) => {
     const note = strOf(r.note);
     if (r.kind === "code" && typeof r.path === "string" && mdRefOk(r.path) && Number.isInteger(r.line) && r.line >= 1) {
@@ -1180,7 +1230,7 @@ function sourcesHtml(refs, max) {
     }
     return "";
   }).join("");
-  return chips ? `<div class="sources"><span class="b-label">Sources</span>${chips}</div>` : "";
+  return chips ? `<div class="sources">${label ? `<span class="b-label">Sources</span>` : ""}${chips}</div>` : "";
 }
 // What changed: the server keeps every replaced rec in recHistory (newest last, each with why it
 // was replaced). The latest change shows under the why; earlier ones fold under History.
@@ -1191,7 +1241,7 @@ function whatChanged(q) {
   const step = (x, to) => `Was <b class="was">${esc(recWords(x))}</b> → now <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}`;
   const last = h[h.length - 1], older = h.slice(0, -1), key = `${q.id}:rh`;
   return `<p class="rec-changed"><span class="rc-l">What changed</span>${step(last, q.rec)}${last.at ? ` <span class="rc-t">· ${esc(timeOf(last.at))}</span>` : ""}</p>`
-    + (older.length ? `<details class="rec-hist" data-fold="${esc(key)}"${openFolds.has(key) ? " open" : ""}><summary>History (${older.length})</summary><ol>${older.map((x, i) => ({ x, to: h[i + 1] })).reverse()
+    + (older.length ? `<details class="rec-hist"${foldAttr(key, false)}><summary>History (${older.length})</summary><ol>${older.map((x, i) => ({ x, to: h[i + 1] })).reverse()
       .map(({ x, to }) => `<li><span class="rc-t">${esc(timeOf(x.at)) || "—"}</span><span>${esc(recWords(x))} → <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}</span></li>`).join("")}</ol></details>` : "");
 }
 const BLOCK_RENDER = {
@@ -1256,11 +1306,15 @@ let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
 let local = fresh();
-// Details folds the reader opened, so a re-render (every poll that changes state) keeps them open.
-const openFolds = new Set();
+// Folds (Details, More arguments, History, Grill context, …): each has a default (by the card's
+// density, see densityOf) and the reader's explicit open or close overrides it. Overrides live in
+// local.folds, so they survive a re-render and a reload; one equal to the default is not kept.
+const foldOpen = (key, def) => (local.folds && Object.hasOwn(local.folds, key) ? local.folds[key] === true : !!def);
+const foldAttr = (key, def) => ` data-fold="${esc(key)}"${def ? ` data-def="1"` : ""}${foldOpen(key, def) ? " open" : ""}`;
+function setFold(key, open, def) { local.folds = local.folds && typeof local.folds === "object" ? local.folds : {}; if (open === !!def) delete local.folds[key]; else local.folds[key] = open; save(); }
 // The question picked on the Map; in memory only, like `selected`.
 let mapSel = null;
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list" }; }
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list", folds: {} }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -1652,6 +1706,136 @@ function renderNav() {
   }
   const sel = nav.querySelector(".item.selected"); if (sel) sel.scrollIntoView({ block: "nearest" });
 }
+// ---- the self-contained card (docs/grill-3000-design.md, Q7–Q11, Q2) ----
+// Everything derived is computed here, never written by the agent: the Already decided line, the
+// first-screen budget, the path summary and the density by level.
+const isPlainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const argsOf = (v) => arr(v).filter((x) => strOf(x));
+const hasCardFields = (q) => isPlainObj(q.context) || argsOf(arr(q.unknowns).map((u) => u && u.text)).length > 0
+  || arr(q.options).some((o) => o && (argsOf(o.pros).length || argsOf(o.cons).length || strOf(o.price)));
+// A rich card (a tldr or any card field) gets the computed lines; an older card renders as it always did.
+const isRichCard = (q) => !!strOf(q.tldr) || hasCardFields(q);
+// Density by level (Q2 → C): careful, and a blocker unless its level says check or skim, opens
+// More arguments and Details; check keeps the first screen and folds the rest; skim is the tldr and
+// one-line options, the context on one line. No level and no blocker: check.
+function densityOf(q) {
+  const lv = levelOf(q);
+  if (lv === "skim" || lv === "check") return lv;
+  return lv === "careful" || impactOf(q) === "blocker" ? "full" : "check";
+}
+// Short words for a decided question: markdown marks and chips dropped, clipped.
+const plainWords = (t, n) => clip(String(t ?? "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\*\*|[*`]/g, "").replace(/\s+/g, " ").trim(), n);
+function pickWords(d) {
+  const a = d.answer || {};
+  if (a.kind === "text") return `“${esc(plainWords(a.text, 60))}”`;
+  const ks = keysOf(a).length ? keysOf(a) : a.kind === "accept" ? recKeys(d) : [];
+  if (ks.length > 1) return `<b>${esc(ks.join(" + "))}</b>`;
+  if (ks.length === 1) { const o = arr(d.options).find((x) => x && x.k === ks[0]); return `<b>${esc(ks[0])}</b>${o && strOf(o.text) ? ": " + esc(plainWords(o.text, 60)) : ""}`; }
+  return a.kind === "accept" && strOf((d.rec || {}).text) ? `“${esc(plainWords(d.rec.text, 60))}”` : "accepted";
+}
+// Already decided (Q8 → A): from deps and their recorded answers, each id a link to that question.
+function decidedLine(q) {
+  return arr(q.deps).map((x) => byId(x)).filter(Boolean).map((d) => {
+    const id = `<a href="#" data-go="${esc(d.id)}">${esc(d.id).toUpperCase()}</a>`;
+    return d.status === "answered" && d.answer ? `<span class="dec-i">${id} → ${pickWords(d)}</span>`
+      : `<span class="dec-i undecided">${id} ${d.status === "deferred" ? "deferred" : "not decided yet"}</span>`;
+  }).join(`<span class="sep"> · </span>`);
+}
+const CTX_PARTS = [["now", "Now"], ["limits", "Limits"], ["affects", "Affects"]];
+const GRILL_CTX_PARTS = [["product", "Product"], ["stack", "Stack"], ["limits", "Limits"]];
+// The grill-wide context (written once, top-level `context`): folded on every card, one fold for the grill.
+function grillContextHtml() {
+  const c = S && isPlainObj(S.context) ? S.context : null;
+  const parts = c ? GRILL_CTX_PARTS.filter(([k]) => strOf(c[k])) : [];
+  if (!parts.length) return "";
+  return `<details class="gctx"${foldAttr("__grill-context", false)}><summary>Grill context<span class="gctx-k"> · ${parts.map(([, l]) => l.toLowerCase()).join(", ")}</span></summary>`
+    + `<div class="gctx-b">${parts.map(([k, l]) => `<div class="ctx-r"><span class="ctx-l">${l}</span>${mdBox("div", "ctx-v", c[k])}</div>`).join("")}</div></details>`;
+}
+// The question's context block, right under the breaks line: now · limits · affects, then Already
+// decided, then the folded grill context. First-screen budget: a row is one line (skim: the whole
+// block is one line) until the reader expands it; careful and blocker cards start expanded.
+function contextHtml(q, dens) {
+  const c = isPlainObj(q.context) ? q.context : {};
+  const rows = CTX_PARTS.filter(([k]) => strOf(c[k])).map(([k, l]) => [k, l, inline(c[k])]);
+  const dec = isRichCard(q) ? decidedLine(q) : "", why = strOf(c.decided);
+  if (dec || why) rows.push(["decided", "Already decided", dec + (why ? `${dec ? `<span class="sep"> — </span>` : ""}<span class="dec-why">${inline(why)}</span>` : "")]);
+  const g = grillContextHtml();
+  if (!rows.length && !g) return "";
+  const key = `${q.id}:ctx`, def = dens === "full", wide = foldOpen(key, def);
+  const body = rows.length ? `<div class="ctx-rows">${rows.map(([k, l, h]) => `<div class="ctx-r ctx-${k}"><span class="ctx-l">${l}</span><span class="ctx-v">${h}</span></div>`).join("")}</div>` : "";
+  return `<section class="ctx${wide ? "" : dens === "skim" ? " clamp one" : " clamp"}${rows.length ? "" : " only-grill"}"${dens === "skim" ? ` data-one="1"` : ""} aria-label="Context">`
+    + (rows.length ? `<div class="ctx-h"><span class="ctx-t">Context</span><button type="button" class="ctx-more" data-ctx="${esc(key)}" data-def="${def ? 1 : 0}" hidden>${wide ? "Show less" : "Show all"}</button></div>` : "")
+    + `${body}${g}</section>`;
+}
+// Per option, the first screen (Q7 → E): the strongest for, the strongest against, the price.
+const ARG_ROW = (cls, label, h) => `<div class="oa oa-${cls}"><span class="oa-l">${label}</span><span class="oa-v">${h}</span></div>`;
+// A skim card keeps one line each of for and against; its price waits under More arguments.
+function optArgsHtml(o, dens) {
+  const pros = argsOf(o.pros), cons = argsOf(o.cons), price = dens === "skim" ? "" : strOf(o.price);
+  const h = (pros[0] ? ARG_ROW("pro", "For", inline(pros[0])) : "") + (cons[0] ? ARG_ROW("con", "Against", inline(cons[0])) : "") + (price ? ARG_ROW("price", "Price", inline(price)) : "");
+  return h ? `<div class="oargs">${h}</div>` : "";
+}
+// The rest of the arguments and the detail fold under More arguments; an option without the new
+// fields keeps its old More fold for the detail.
+function optMoreHtml(q, o, dens) {
+  const key = `${q.id}:opt:${o.k}`;
+  const pros = argsOf(o.pros).slice(1), cons = argsOf(o.cons).slice(1), detail = strOf(o.detail), price = dens === "skim" ? strOf(o.price) : "";
+  if (!argsOf(o.pros).length && !argsOf(o.cons).length && !strOf(o.price))
+    return detail ? `<details class="odetail"${foldAttr(key, false)}><summary>More</summary>${mdBox("div", "odetail-b", o.detail)}</details>` : "";
+  if (!pros.length && !cons.length && !detail && !price) return "";
+  const list = (cls, label, xs) => (xs.length ? `<div class="oa oa-${cls}"><span class="oa-l">${label}</span><ul class="oa-v">${xs.map((x) => `<li>${inline(x)}</li>`).join("")}</ul></div>` : "");
+  return `<details class="odetail omore"${foldAttr(key, dens === "full")}><summary>More arguments</summary><div class="oargs more">${list("pro", "For", pros)}${list("con", "Against", cons)}${price ? ARG_ROW("price", "Price", inline(price)) : ""}</div>${detail ? mdBox("div", "odetail-b", o.detail) : ""}</details>`;
+}
+// Unknowns and how to find out (Q7 → D). Each item keeps its index in q.unknowns.
+// Hook for the next phase (docs/grill-3000-design.md, item 12): the Check button and its optional
+// "where to dig" hint go in unknownActions, sending { q, type: "check", item, hint }.
+function unknownActions(q, i, u) {
+  return u.userOnly === true ? `<span class="unk-you">Only you can check this</span>` : "";
+}
+function unknownsHtml(q) {
+  const list = arr(q.unknowns).map((u, i) => ({ u, i })).filter(({ u }) => u && typeof u === "object" && strOf(u.text));
+  if (!list.length) return "";
+  return `<section class="unk" aria-label="Unknowns"><div class="unk-h"><span class="unk-l">Unknowns</span> <span class="unk-sub">and how to find out</span></div><ol>`
+    + list.map(({ u, i }) => `<li data-unk="${i}"><div class="unk-t">${inline(u.text)}</div>${strOf(u.how) ? `<div class="unk-how"><b>How to find out:</b> ${inline(u.how)}</div>` : ""}${unknownActions(q, i, u)}</li>`).join("")
+    + `</ol></section>`;
+}
+// Path summary (Q3 → D, Q8 → B): counts only. Sources are the question's refs plus the
+// [[path:line]] chips in its own fields (not the thread), one per file or web address.
+const CHIP_RE = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
+function sourceCount(q) {
+  const seen = new Set();
+  for (const r of arr(q.refs)) if (r && r.kind === "code" && typeof r.path === "string" && mdRefOk(r.path)) seen.add("c:" + r.path); else if (r && r.kind === "web" && typeof r.href === "string" && isSafeMdUrl(r.href)) seen.add("w:" + r.href);
+  const walk = (v, depth) => {
+    if (depth > 8) return;
+    if (typeof v === "string") { if (v.includes("[[")) for (const m of v.matchAll(CHIP_RE)) if (mdRefOk(m[1])) seen.add("c:" + m[1]); return; }
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1));
+    if (isPlainObj(v)) for (const x of Object.values(v)) walk(x, depth + 1);
+  };
+  for (const [k, v] of Object.entries(q)) if (!["thread", "answer", "explore", "recHistory", "refs"].includes(k)) walk(v, 0);
+  return seen.size;
+}
+const nOf = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
+function pathSummaryHtml(q) {
+  const src = sourceCount(q), opts = arr(q.options).filter((o) => o && typeof o === "object").length;
+  const unk = arr(q.unknowns).filter((u) => u && strOf(u.text)).length;
+  const bits = [src ? nOf(src, "source", "sources") : "", opts ? nOf(opts, "option considered", "options considered") : "", unk ? nOf(unk, "unknown", "unknowns") : ""].filter(Boolean);
+  if (!bits.length) return "";
+  return `<p class="pathsum">${bits.join(`<span class="sep"> · </span>`)}<span class="sep"> · </span><a href="#" data-open-path="${esc(q.id)}">open path →</a></p>`;
+}
+// Open the decision path of a question. TODO(next phase, docs/grill-3000-design.md item 7): switch
+// the aside to its Path tab; until the tab exists this shows the question's discussion.
+function openPath(qid) {
+  if (!byId(qid)) return;
+  selected = qid; local.view = "questions"; commit();
+  const a = $("aside"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" });
+}
+// Sources on the card: a compact fold under Details (the Path tab takes them next phase).
+function refsFoldHtml(q) {
+  const h = sourcesHtml(q.refs, 12, false);
+  if (!h) return "";
+  const n = (h.match(/class="(?:ref-chip src-chip|src-chip web)"/g) || []).length;
+  return `<details class="srcfold"${foldAttr(`${q.id}:src`, false)}><summary>Sources (${n})</summary>${h}</details>`;
+}
 function renderMain() {
   const main = $("main"); const q = byId(selected);
   if (!q) { main.innerHTML = `<p class="empty">${S && qs().length ? "Pick a question on the left." : "No questions yet."}</p>`; return; }
@@ -1665,6 +1849,7 @@ function renderMain() {
   // Your call: the agent only has a lean, and the axes do not separate the options, so no chips.
   const lv = levelOf(q), yours = lv === "yours";
   const ip = impactOf(q);
+  const dens = densityOf(q), rich = isRichCard(q);
   const pills = (lv ? `<div class="imp ${lv}"><b>${LEVEL_NAMES[lv]}</b>${q.levelReason ? `<span class="why-l">${esc(q.levelReason)}</span>` : ""}</div>` : "")
     + (ip ? `<div class="imp ip-${ip}" title="What a wrong pick costs the system"><b>${IMPACT_NAMES[ip]}</b></div>` : "");
   const pill = (pills ? `<div class="pills">${pills}</div>` : "") + (strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${inline(q.breaks)}</p>` : "");
@@ -1684,16 +1869,17 @@ function renderMain() {
   const anyBreaks = options.some((o) => strOf(o.breaks));
   const optBreaks = (o) => (strOf(o.breaks) ? `<div class="obreaks"><b>Breaks first:</b> ${inline(o.breaks)}</div>` : "");
   // option.detail: block markdown, folded under its option; opening it never stages the option.
-  const optDetail = (o) => { const key = `${q.id}:opt:${o.k}`; return strOf(o.detail) ? `<details class="odetail" data-fold="${esc(key)}"${openFolds.has(key) ? " open" : ""}><summary>More</summary>${mdBox("div", "odetail-b", o.detail)}</details>` : ""; };
+  const optDetail = (o) => optMoreHtml(q, o, dens);
   const listItems = matrix ? "" : options.map((o) => {
     const { isRec, pending, cls } = optState(o);
-    return `<li class="opt${cls}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${inline(o.text)}${yours ? "" : chipRow(o)}${optBreaks(o)}${optDetail(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
+    return `<li class="opt${cls}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${inline(o.text)}${yours ? "" : chipRow(o)}${optArgsHtml(o, dens)}${optBreaks(o)}${optDetail(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
   }).join("");
   const RATING_WORD = { good: "good", mixed: "mixed", poor: "poor" };
-  const matrixHtml = !matrix ? "" : `<table class="matrix"><thead><tr><th></th><th>Option</th>${axes().map((a) => `<th>${esc(a.name)}</th>`).join("")}${anyBreaks ? "<th>Breaks first</th>" : ""}</tr></thead><tbody>${options.map((o) => {
+  const anyPrice = options.some((o) => strOf(o.price));
+  const matrixHtml = !matrix ? "" : `<table class="matrix"><thead><tr><th></th><th>Option</th>${axes().map((a) => `<th>${esc(a.name)}</th>`).join("")}${anyBreaks ? "<th>Breaks first</th>" : ""}${anyPrice ? "<th>Price</th>" : ""}</tr></thead><tbody>${options.map((o) => {
     const { isRec, pending, cls } = optState(o); const r = o.ratings && typeof o.ratings === "object" ? o.ratings : {};
     const cell = (a) => (typeof r[a.key] === "string" && Object.hasOwn(RATING_CLASS, r[a.key]) ? `<span class="chip ${RATING_CLASS[r[a.key]]}" title="${esc(a.name)}: ${esc(r[a.key])}">${RATING_WORD[r[a.key]]}</span>` : `<span class="na" title="${esc(a.name)}: n/a">—</span>`);
-    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${inline(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${inline(o.breaks)}</td>` : ""}</tr>`;
+    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${inline(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${inline(o.breaks)}</td>` : ""}${anyPrice ? `<td class="br">${inline(o.price)}</td>` : ""}</tr>`;
   }).join("")}</tbody></table>`;
   const viewToggle = canMatrix ? `<div class="optview" role="group" aria-label="Options view"><button type="button" data-ov="list" class="${matrix ? "" : "on"}">List</button><button type="button" data-ov="matrix" class="${matrix ? "on" : ""}">Matrix</button></div>` : "";
   const opts = listItems + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
@@ -1730,20 +1916,36 @@ function renderMain() {
   const diagramBtn = (q.options || []).length && !lk && levelOf(q) !== "skim" && levelOf(q) !== "yours"
     ? `<button id="diagram" type="button"${diagramming || gate.disabled ? " disabled" : ""} title="${esc(gate.disabled && gate.why ? gate.why : "Ask the agent for a figure of the options")}">${diagramming ? `<span class="spin"></span> Diagramming…` : blocks.some((b) => b.type === "figure") ? "Diagram again" : "Diagram"}</button>` : "";
   const picked = (q.status === "answered" && q.answer) || !!s.answer || !!pendAnswer;
-  main.innerHTML = `<article class="card${lk ? " locked" : ""}${picked ? " picked" : ""}">
+  // Unknowns follow the top blocks; on a skim card they wait in Details with the rest.
+  const unknowns = unknownsHtml(q), unkTop = dens !== "skim" || !tldr ? unknowns : "", unkFold = unkTop ? "" : unknowns;
+  main.innerHTML = `<article class="card d-${dens}${lk ? " locked" : ""}${picked ? " picked" : ""}">
       <div class="crumb">${crumb.join("")}</div>
-      ${pill}
+      ${pill}${contextHtml(q, dens)}
       <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn || diagramBtn ? `<div class="title-acts">${exploreBtn}${diagramBtn}</div>` : ""}</div>
       ${tldr ? `<p class="tldr">${inline(tldr)}</p>` : mdBox("p", "body", q.body)}
       ${(opts || matrixHtml) && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${viewToggle}${matrixHtml}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
-      ${why}${whatChanged(q)}${topBlocks}${sourcesHtml(q.refs, 12)}
-      ${tldr && (strOf(q.body) || restBlocks) ? `<details class="details" data-fold="${esc(q.id)}"${openFolds.has(q.id) ? " open" : ""}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}</details>` : ""}
+      ${why}${whatChanged(q)}${rich ? pathSummaryHtml(q) : ""}${topBlocks}${unkTop}
+      ${tldr && (strOf(q.body) || restBlocks || unkFold) ? `<details class="details"${foldAttr(q.id, dens === "full")}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}${unkFold}</details>` : ""}
+      ${refsFoldHtml(q)}
       ${stagedLine}${controls}
     </article>`;
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
-  main.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => { if (f.open) openFolds.add(f.dataset.fold); else openFolds.delete(f.dataset.fold); }));
+  main.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => setFold(f.dataset.fold, f.open, f.dataset.def === "1")));
+  main.querySelectorAll("[data-open-path]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openPath(a.dataset.openPath); }));
+  // The context budget: Show all / Show less appears only when the clamped rows (or the one skim
+  // line) would overflow; an expanded block is measured clamped for a moment to know.
+  main.querySelectorAll(".ctx").forEach((c) => {
+    const more = c.querySelector(".ctx-more"); if (!more) return;
+    const clamped = c.classList.contains("clamp"), one = c.dataset.one === "1";
+    if (!clamped) c.classList.add("clamp", ...(one ? ["one"] : []));
+    const rows = c.querySelector(".ctx-rows");
+    const over = one ? !!rows && rows.scrollWidth > rows.clientWidth + 1 : [...c.querySelectorAll(".ctx-v")].some((v) => v.scrollHeight > v.clientHeight + 1);
+    if (!clamped) c.classList.remove("clamp", "one");
+    more.hidden = !over;
+    more.onclick = () => { setFold(more.dataset.ctx, clamped, more.dataset.def === "1"); render(); };
+  });
   main.querySelectorAll("[data-ov]").forEach((b) => (b.onclick = () => { local.optView = b.dataset.ov; commit(); }));
   if (lk) return;
   main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .odetail, .ref-chip")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));

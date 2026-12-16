@@ -510,7 +510,8 @@ const REF_MAX_BYTES = 1024 * 1024;
 const REF_MAX_LINES = 80;
 const REF_CONTEXT = 6; // lines around `line` when the ref has no end
 // The paths the state cites: code refs (on a question or an agent thread message, anywhere an
-// object says kind "code") and [[path:line]] chips in any text of a question. GET /ref serves only
+// object says kind "code") and [[path:line]] chips in any text of a question (pros, cons, price,
+// context, unknowns included) or of the grill-wide context. GET /ref serves only
 // these, so a stale or tampered project root still exposes nothing the agent did not show.
 const CHIP = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
 function referencedPaths(state) {
@@ -524,6 +525,7 @@ function referencedPaths(state) {
     for (const x of Object.values(v)) walk(x, depth + 1);
   };
   if (isObj(state) && Array.isArray(state.questions)) walk(state.questions, 0);
+  if (isObj(state) && isObj(state.context)) walk(state.context, 0); // the grill-wide context shows on every card
   return out;
 }
 function refSnippet(project, q, referenced) {
@@ -874,6 +876,23 @@ const BLOCK_FIELDS = {
   metric: ["items"], steps: ["items"], scenario: ["title", "text", "outcome", "tone"], patterns: ["items"], figure: null,
 };
 const BLOCK_TYPES = Object.keys(BLOCK_FIELDS);
+// The self-contained card (docs/grill-3000-design.md, Q7–Q10): per option pros / cons (strongest
+// first) and price; per question context { now, limits, affects, decided } and unknowns; the
+// grill-wide context { product, stack, limits } at the top level. All optional; unknown keys are
+// rejected so a typo fails loudly instead of rendering nothing.
+const CARD_LIMITS = { args: 6, arg: 240, price: 200, ctx: 240, grillCtx: 600, unknowns: 8, unknown: 240 };
+const QUESTION_CONTEXT_KEYS = ["now", "limits", "affects", "decided"];
+const GRILL_CONTEXT_KEYS = ["product", "stack", "limits"];
+const UNKNOWN_KEYS = ["text", "how", "userOnly"];
+function validateContext(c, where, keys, limit) {
+  if (!isObj(c)) bad(`${where} must be an object with any of ${keys.join(", ")}`);
+  const ks = Object.keys(c);
+  if (!ks.length) bad(`${where} is empty; give at least one of ${keys.join(", ")}, or drop it (null)`);
+  for (const k of ks) {
+    if (!keys.includes(k)) bad(`${where}: unknown field "${k}" (allowed: ${keys.join(", ")})`);
+    if (typeof c[k] !== "string" || !c[k].trim() || c[k].length > limit) bad(`${where}.${k} must be a non-empty string of at most ${limit} chars`);
+  }
+}
 const HTTP_URL = /^https?:\/\/[^\s"'<>]+$/;
 const FIGURE_FILE_MAX = 200 * 1024;
 // ctx: { options: the question's option letters (null: skip the compare-panel letter check),
@@ -1033,6 +1052,7 @@ function validateState(s, ctx = {}) {
       `${where}[${i}] must be {"who":"user"|"agent","text":"…","at":"ISO"}`));
   };
   for (const k of ["topic", "intent", "doc", "project", "created", "note", "pack"]) check(s, k, str, `${k} must be a string`);
+  if ("context" in s) validateContext(s.context, "context", GRILL_CONTEXT_KEYS, CARD_LIMITS.grillCtx);
   if ("finished" in s) {
     need(isObj(s.finished), 'finished must be an object ({"doc","visual","at"})');
     texts(s.finished, ["doc", "visual", "at"], "finished");
@@ -1089,12 +1109,27 @@ function validateState(s, ctx = {}) {
     check(q, "tldr", (v) => v.length <= 200, `${w}.tldr is ${String(q.tldr).length} chars; at most 200 (one sentence)`);
     check(q, "breaks", (v) => v.length <= 240, `${w}.breaks is ${String(q.breaks).length} chars; at most 240 (one sentence)`);
     check(q, "impact", (v) => IMPACTS.includes(v), `${w}.impact must be one of ${IMPACTS.join("|")}`);
+    if ("context" in q) validateContext(q.context, `${w}.context`, QUESTION_CONTEXT_KEYS, CARD_LIMITS.ctx);
+    if ("unknowns" in q) {
+      need(Array.isArray(q.unknowns) && q.unknowns.length >= 1 && q.unknowns.length <= CARD_LIMITS.unknowns, `${w}.unknowns must be an array of 1–${CARD_LIMITS.unknowns} items {"text","how","userOnly"}`);
+      q.unknowns.forEach((u, j) => {
+        const uw = `${w}.unknowns[${j}]`;
+        need(isObj(u), `${uw} must be an object {"text","how","userOnly"}`);
+        for (const k of Object.keys(u)) need(UNKNOWN_KEYS.includes(k), `${uw}: unknown field "${k}" (allowed: ${UNKNOWN_KEYS.join(", ")})`);
+        need(str(u.text) && u.text.trim() !== "" && u.text.length <= CARD_LIMITS.unknown, `${uw}.text must be a non-empty string of at most ${CARD_LIMITS.unknown} chars`);
+        check(u, "how", (v) => str(v) && v.trim() !== "" && v.length <= CARD_LIMITS.unknown, `${uw}.how must be a non-empty string of at most ${CARD_LIMITS.unknown} chars: the step that would find out`);
+        check(u, "userOnly", bool, `${uw}.userOnly must be true or false`);
+      });
+    }
     const letters = (q.options || []).map((o) => o.k);
     const fresh = ctx.fresh ? ctx.fresh.get(q.id) || { blocks: Infinity, thread: Infinity } : null;
     if ("blocks" in q) validateBlocks(q.blocks, `${w}.blocks`, BLOCK_LIMITS.question, { options: letters, session: ctx.session, filesFrom: fresh ? fresh.blocks : Infinity });
     (q.options || []).forEach((o, i) => {
       check(o, "breaks", (v) => str(v) && v.length <= 240, `${w}.options[${i}].breaks must be a string of at most 240 chars`);
       check(o, "detail", (v) => str(v) && v.length <= BLOCK_LIMITS.detail, `${w}.options[${i}].detail must be a string of at most ${BLOCK_LIMITS.detail} chars (block markdown)`);
+      for (const k of ["pros", "cons"]) check(o, k, (v) => Array.isArray(v) && v.length >= 1 && v.length <= CARD_LIMITS.args && v.every((x) => str(x) && x.trim() !== "" && x.length <= CARD_LIMITS.arg),
+        `${w}.options[${i}].${k} must be an array of 1–${CARD_LIMITS.args} non-empty strings of at most ${CARD_LIMITS.arg} chars each, strongest first`);
+      check(o, "price", (v) => str(v) && v.trim() !== "" && v.length <= CARD_LIMITS.price, `${w}.options[${i}].price must be a non-empty string of at most ${CARD_LIMITS.price} chars: what you give up by picking it`);
       if (!("ratings" in o)) return;
       const where = `${w}.options[${i}].ratings`;
       // Your call means the axes do not separate the options, so ratings there would be noise.

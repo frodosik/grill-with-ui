@@ -1854,3 +1854,83 @@ test("GET /state: an ETag, If-None-Match answers 304 with no body until the stat
   const d = await fetch(s.ready.url + "state", { headers: { "if-none-match": c.headers.get("etag") } });
   assert.equal(d.status, 304);
 });
+
+// ---- the self-contained card (docs/grill-3000-design.md, implementation brief items 1–5, 9) ----
+test("patch: option pros / cons / price, question context and unknowns, grill-wide context; all optional, shape and limits checked", () => {
+  const session = seeded({ questions: [qn("q1", 1), qn("q2", 1, { level: "yours", levelReason: "taste" })] });
+  const opts = (extra) => [{ k: "A", text: "Alpha", ...extra }, { k: "B", text: "Beta" }];
+  applied(session, {
+    context: { product: "A grill page.", stack: "Node, **no deps** [[src/a.ts:1]].", limits: "No build step." },
+    questions: [
+      { id: "q1", options: opts({ pros: ["Strong [[src/a.ts:2]]", "Second"], cons: ["Breaks first"], price: "One more line." }),
+        context: { now: "Today.", limits: "Tight.", affects: "Everyone.", decided: "Q0 fixes the width." },
+        unknowns: [{ text: "Fits 1280?", how: "Screenshot it.", userOnly: false }, { text: "Enough for you?", userOnly: true }] },
+      // Your call: no ratings, but for, against and price are fine.
+      { id: "q2", options: opts({ pros: ["Pretty"], cons: ["Taste"], price: "None." }) },
+    ] });
+  const st = stateOf(session);
+  assert.deepEqual(st.context, { product: "A grill page.", stack: "Node, **no deps** [[src/a.ts:1]].", limits: "No build step." });
+  assert.deepEqual(st.questions[0].options[0].pros, ["Strong [[src/a.ts:2]]", "Second"]);
+  assert.equal(st.questions[0].options[0].price, "One more line.");
+  assert.equal(st.questions[0].context.decided, "Q0 fixes the width.");
+  assert.equal(st.questions[0].unknowns[1].userOnly, true);
+  applied(session, { questions: [{ id: "q1", context: { affects: "Only you." } }] });
+  assert.deepEqual(stateOf(session).questions[0].context, { affects: "Only you." }, "context is replaced whole; every part optional");
+
+  const long = (n) => "x".repeat(n);
+  const o = (extra) => ({ questions: [{ id: "q1", options: opts(extra) }] });
+  rejected(session, o({ pros: "one" }), /q1\.options\[0\]\.pros must be an array of 1–6 non-empty strings of at most 240 chars/);
+  rejected(session, o({ cons: [] }), /q1\.options\[0\]\.cons must be an array of 1–6/);
+  rejected(session, o({ pros: Array(7).fill("p") }), /pros must be an array of 1–6/);
+  rejected(session, o({ cons: [long(241)] }), /cons must be an array/);
+  rejected(session, o({ pros: [" "] }), /pros must be an array/);
+  rejected(session, o({ pros: [3] }), /pros must be an array/);
+  applied(session, o({ pros: Array(6).fill(long(240)), cons: [long(240)], price: long(200) }));
+  rejected(session, o({ price: long(201) }), /q1\.options\[0\]\.price must be a non-empty string of at most 200 chars/);
+  rejected(session, o({ price: "" }), /price must be a non-empty string/);
+  rejected(session, o({ price: ["x"] }), /price must be a non-empty string/);
+
+  const q = (extra) => ({ questions: [{ id: "q1", ...extra }] });
+  rejected(session, q({ context: {} }), /q1\.context is empty; give at least one of now, limits, affects, decided/);
+  rejected(session, q({ context: { now: "x", why: "y" } }), /q1\.context: unknown field "why" \(allowed: now, limits, affects, decided\)/);
+  rejected(session, q({ context: { now: long(241) } }), /q1\.context\.now must be a non-empty string of at most 240 chars/);
+  rejected(session, q({ context: { decided: "" } }), /q1\.context\.decided must be a non-empty string/);
+  rejected(session, q({ context: "today" }), /q1\.context must be an object with any of now, limits, affects, decided/);
+  rejected(session, q({ context: ["x"] }), /q1\.context must be an object/);
+  applied(session, q({ context: { now: long(240), limits: long(240), affects: long(240), decided: long(240) } }));
+
+  rejected(session, q({ unknowns: [] }), /q1\.unknowns must be an array of 1–8 items/);
+  rejected(session, q({ unknowns: Array(9).fill({ text: "t" }) }), /q1\.unknowns must be an array of 1–8/);
+  rejected(session, q({ unknowns: ["t"] }), /q1\.unknowns\[0\] must be an object/);
+  rejected(session, q({ unknowns: [{ how: "h" }] }), /q1\.unknowns\[0\]\.text must be a non-empty string of at most 240 chars/);
+  rejected(session, q({ unknowns: [{ text: long(241) }] }), /unknowns\[0\]\.text must be/);
+  rejected(session, q({ unknowns: [{ text: "t", how: "" }] }), /q1\.unknowns\[0\]\.how must be a non-empty string/);
+  rejected(session, q({ unknowns: [{ text: "t", userOnly: "yes" }] }), /q1\.unknowns\[0\]\.userOnly must be true or false/);
+  rejected(session, q({ unknowns: [{ text: "t", check: true }] }), /q1\.unknowns\[0\]: unknown field "check" \(allowed: text, how, userOnly\)/);
+  applied(session, q({ unknowns: Array(8).fill({ text: long(240), how: long(240) }) }));
+
+  rejected(session, { context: {} }, /unchanged\): context is empty; give at least one of product, stack, limits/);
+  rejected(session, { context: { product: "p", now: "n" } }, /context: unknown field "now" \(allowed: product, stack, limits\)/);
+  rejected(session, { context: { stack: long(601) } }, /context\.stack must be a non-empty string of at most 600 chars/);
+  rejected(session, { context: "p" }, /context must be an object with any of product, stack, limits/);
+  applied(session, { context: { product: long(600) } });
+
+  applied(session, { context: null, questions: [{ id: "q1", context: null, unknowns: null, options: opts({}) }] });
+  const cleared = stateOf(session);
+  assert.ok(!("context" in cleared) && !("context" in cleared.questions[0]) && !("unknowns" in cleared.questions[0]) && !("pros" in cleared.questions[0].options[0]));
+});
+
+test("GET /ref: chips in pros, cons, price, context, unknowns and the grill-wide context are referenced", async (t) => {
+  const project = realpathSync(tmp("grill-cardref-"));
+  mkdirSync(join(project, "src"));
+  const files = ["pro", "con", "price", "ctx", "decided", "unk", "how", "grill"];
+  for (const f of [...files, "uncited"]) writeFileSync(join(project, "src", `${f}.ts`), "one\ntwo\n");
+  const { session } = newSession(project, "Card refs");
+  const c = (f) => `see [[src/${f}.ts:1]]`;
+  applied(session, { context: { stack: c("grill") }, questions: [{ id: "q1", round: 1, title: "T", rec: { option: "A", why: "w" },
+    options: [{ k: "A", text: "a", pros: [c("pro")], cons: [c("con")], price: c("price") }],
+    context: { now: c("ctx"), decided: c("decided") }, unknowns: [{ text: c("unk") }, { text: "t", how: c("how") }] }] });
+  const s = await startServe(session); t.after(s.stop);
+  for (const f of files) assert.equal((await fetch(s.ready.url + `ref?path=src/${f}.ts&line=1`)).status, 200, f);
+  assert.equal((await fetch(s.ready.url + "ref?path=src/uncited.ts&line=1")).status, 403);
+});

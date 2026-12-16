@@ -81,11 +81,13 @@ try {
   ok((await text(".card .rec-hist summary")) === "History (1)" && !(await page.locator(".card .rec-hist").evaluate((d) => d.open)), "History (1), folded");
   await page.locator(".card .rec-hist summary").click();
   ok(/\d{1,2}:\d\d(\s?[AP]M)?\s*A → B · because Uploads time out on big PDFs\./.test((await text(".card .rec-hist li")).replace(/\s+/g, " ")), "the older change lists its time, from → to and reason");
-  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".why"), i(".rec-changed"), i(".rec-hist"), i(".card > .sources"), i(".details")]; });
-  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: why, what changed, history, sources, Details " + order);
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".why"), i(".rec-changed"), i(".rec-hist"), i(".details"), i(".srcfold")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: why, what changed, history, Details, the Sources fold " + order);
+  ok(await count(".card > .sources") === 0 && (await text(".srcfold summary")) === "Sources (4)", "no bottom Sources row on the card: refs fold under Details as Sources (4)");
+  await page.locator(".srcfold summary").click();
 
   // Sources row: code chips path:line, web chips with the domain first.
-  const src = page.locator(".card > .sources");
+  const src = page.locator(".card .srcfold .sources");
   ok(JSON.stringify(await src.locator(".ref-chip").allTextContents()) === JSON.stringify(["src/queue.ts:42", "src/queue.ts:1-3"]), "code chips read path:line");
   ok(JSON.stringify(await src.locator(".src-chip.web .src-host").allTextContents()) === JSON.stringify(["rabbitmq.com", "example.com"]) && (await src.locator(".src-chip.web .src-t").first().textContent()) === "Dead letter exchanges", "web chips: domain, then title");
   ok((await src.locator(".src-chip.web").first().getAttribute("target")) === "_blank" && (await src.locator(".src-chip.web").first().getAttribute("rel")) === "noopener noreferrer", "web chips open safely in a new tab");
@@ -143,7 +145,7 @@ try {
   // Screenshots: what changed + sources (card top), the thread's sources, both themes.
   for (const t of ["light", "dark"]) {
     await theme(t);
-    const box = await page.locator(".card .why").boundingBox(), end = await page.locator(".card > .sources").boundingBox();
+    const box = await page.locator(".card .why").boundingBox(), end = await page.locator(".card .srcfold").boundingBox();
     await page.screenshot({ path: join(shots, `changed-sources-${t}.png`), clip: { x: box.x - 16, y: box.y - 16, width: 712, height: end.y + end.height - box.y + 32 } });
     await page.locator("aside").screenshot({ path: join(shots, `thread-sources-${t}.png`) });
   }

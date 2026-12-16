@@ -240,3 +240,12 @@ test("module has no imports and no nondeterministic APIs (it is inlined into pag
   assert.ok(!/^\s*import\s/m.test(src));
   assert.ok(!/Math\.random|Date\b|require\(|process\./.test(src));
 });
+
+test("renderFigure leaves the spec untouched, so the same object renders twice", async () => {
+  const { renderFigure } = await import("../figure.mjs");
+  const spec = { kind: "flow", nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", col: 1 }], edges: [{ from: "a", to: "b", label: "go" }] };
+  const before = JSON.stringify(spec);
+  const svg = renderFigure(spec);
+  assert.equal(JSON.stringify(spec), before);
+  assert.equal(renderFigure(spec), svg);
+});

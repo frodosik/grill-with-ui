@@ -31,6 +31,7 @@ import os from "node:os";
 import tty from "node:tty";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { validateFigure } from "./figure.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
@@ -653,7 +654,134 @@ const RATINGS = ["good", "mixed", "poor", "na"];
 // What a wrong pick costs the system; the page sorts a round by it (missing ranks as medium).
 const IMPACTS = ["blocker", "high", "medium", "low"];
 const DEFAULT_AXES = [{ key: "ux", name: "User experience" }, { key: "correct", name: "Technical correctness" }, { key: "risk", name: "Risk" }, { key: "cost", name: "Cost" }];
-function validateState(s) {
+// Content blocks (docs/rich-grill-design.md, "Content blocks"): on a question (≤ 12) and on an
+// agent thread message (≤ 4). Every block is {type, fold?, …}; unknown fields are rejected so a
+// typo fails loudly instead of rendering nothing. Text fields are block markdown on the page.
+const BLOCK_LIMITS = { question: 12, message: 4, text: 4000, short: 200, items: 20, columns: 8, rows: 40, code: 8000, detail: 2000 };
+const CALLOUT_TONES = ["info", "tip", "insight", "warn", "risk"];
+const SCALE_TONES = ["good", "mixed", "poor", "neutral"];
+const VERDICTS = ["use", "consider", "avoid"];
+const LIST_STYLES = ["bullet", "numbered", "check"];
+const BLOCK_FIELDS = {
+  callout: ["tone", "title", "text"], list: ["style", "items"], table: ["columns", "rows", "caption", "highlight"],
+  code: ["lang", "text", "caption"], quote: ["text", "source", "href"], beforeAfter: ["before", "after"],
+  metric: ["items"], steps: ["items"], scenario: ["title", "text", "outcome", "tone"], patterns: ["items"], figure: null,
+};
+const BLOCK_TYPES = Object.keys(BLOCK_FIELDS);
+const HTTP_URL = /^https?:\/\/[^\s"'<>]+$/;
+const FIGURE_FILE_MAX = 200 * 1024;
+// ctx: { options: the question's option letters, session: the session folder, files: check figure files }.
+function validateBlocks(list, where, max, ctx) {
+  const need = (ok, msg) => { if (!ok) bad(msg); };
+  need(Array.isArray(list), `${where} must be an array of blocks`);
+  need(list.length <= max, `${where} has ${list.length} blocks; at most ${max}`);
+  const text = (v, at, limit = BLOCK_LIMITS.text) => need(typeof v === "string" && v.trim() !== "" && v.length <= limit, `${at} must be a non-empty string of at most ${limit} chars`);
+  const opt = (o, k, at, limit = BLOCK_LIMITS.short) => { if (k in o) text(o[k], `${at}.${k}`, limit); };
+  const oneOf = (v, at, enums) => need(enums.includes(v), `${at} must be one of ${enums.join("|")}`);
+  const fields = (o, at, allowed, required = []) => {
+    need(isObj(o), `${at} must be an object`);
+    for (const k of Object.keys(o)) need(allowed.includes(k), `${at}: unknown field "${k}" (allowed: ${allowed.join(", ")})`);
+    for (const k of required) need(o[k] !== undefined, `${at} needs "${k}"`);
+  };
+  const items = (v, at, limit = BLOCK_LIMITS.items) => need(Array.isArray(v) && v.length >= 1 && v.length <= limit, `${at} must be an array of 1–${limit} items`);
+  list.forEach((b, i) => {
+    const at = `${where}[${i}]`;
+    need(isObj(b), `${at} must be an object {"type", …}`);
+    need(typeof b.type === "string" && Object.hasOwn(BLOCK_FIELDS, b.type), `${at}.type ${JSON.stringify(b.type ?? null)} is not a block type (allowed: ${BLOCK_TYPES.join(", ")})`);
+    const w = `${at} (${b.type})`;
+    if ("fold" in b) need(typeof b.fold === "boolean", `${w}.fold must be true or false`);
+    if (b.type === "figure") {
+      const { type, fold, ...spec } = b;
+      const e = validateFigure(spec);
+      if (e) bad(`${w}: ${e}`);
+      if (spec.kind === "compare" && ctx.options) for (const [j, p] of spec.panels.entries()) {
+        need(ctx.options.includes(p.option), `${w}.panels[${j}].option ${JSON.stringify(p.option)} is not an option of this question (options: ${ctx.options.join(", ") || "none"})`);
+      }
+      if (spec.file !== undefined && ctx.files) {
+        const root = path.join(ctx.session, "figures");
+        let real = null, size = 0;
+        try { real = fs.realpathSync(path.join(ctx.session, spec.file)); size = fs.statSync(real).size; } catch {}
+        need(real !== null, `${w}.file ${spec.file} does not exist in the session folder (${ctx.session})`);
+        let rootReal = root; try { rootReal = fs.realpathSync(root); } catch {}
+        need(path.dirname(real) === rootReal && fs.statSync(real).isFile(), `${w}.file ${spec.file} must be a regular file inside the session's figures/ folder`);
+        need(size <= FIGURE_FILE_MAX, `${w}.file ${spec.file} is ${Math.ceil(size / 1024)} KB; at most 200 KB`);
+      }
+      return;
+    }
+    const allowed = ["type", "fold", ...BLOCK_FIELDS[b.type]];
+    switch (b.type) {
+      case "callout":
+        fields(b, w, allowed, ["tone", "text"]); oneOf(b.tone, `${w}.tone`, CALLOUT_TONES); opt(b, "title", w); text(b.text, `${w}.text`);
+        break;
+      case "list": {
+        fields(b, w, allowed, ["items"]);
+        if ("style" in b) oneOf(b.style, `${w}.style`, LIST_STYLES);
+        items(b.items, `${w}.items`);
+        b.items.forEach((it, j) => {
+          const iw = `${w}.items[${j}]`;
+          if (typeof it === "string") return text(it, iw);
+          need(b.style === "check", `${iw} must be a string (only check items may be {"text","done"})`);
+          fields(it, iw, ["text", "done"], ["text"]); text(it.text, `${iw}.text`);
+          if ("done" in it) need(typeof it.done === "boolean", `${iw}.done must be true or false`);
+        });
+        break;
+      }
+      case "table":
+        fields(b, w, allowed, ["columns", "rows"]);
+        items(b.columns, `${w}.columns`, BLOCK_LIMITS.columns);
+        b.columns.forEach((c, j) => text(c, `${w}.columns[${j}]`));
+        need(Array.isArray(b.rows) && b.rows.length >= 1 && b.rows.length <= BLOCK_LIMITS.rows, `${w}.rows must be an array of 1–${BLOCK_LIMITS.rows} rows`);
+        b.rows.forEach((r, j) => {
+          need(Array.isArray(r) && r.length === b.columns.length, `${w}.rows[${j}] must be an array of ${b.columns.length} cells (one per column)`);
+          r.forEach((c, k) => need(typeof c === "string" && c.length <= BLOCK_LIMITS.text, `${w}.rows[${j}][${k}] must be a string`));
+        });
+        opt(b, "caption", w);
+        if ("highlight" in b) need(Number.isInteger(b.highlight) && b.highlight >= 0 && b.highlight < b.columns.length, `${w}.highlight must be a column index 0–${b.columns.length - 1}`);
+        break;
+      case "code":
+        fields(b, w, allowed, ["text"]); text(b.text, `${w}.text`, BLOCK_LIMITS.code); opt(b, "caption", w);
+        if ("lang" in b) need(typeof b.lang === "string" && /^[A-Za-z0-9_+#.-]{1,24}$/.test(b.lang), `${w}.lang must be a short language name like "ts" or "sql"`);
+        break;
+      case "quote":
+        fields(b, w, allowed, ["text"]); text(b.text, `${w}.text`); opt(b, "source", w);
+        if ("href" in b) need(typeof b.href === "string" && HTTP_URL.test(b.href), `${w}.href must be an http(s) URL`);
+        break;
+      case "beforeAfter":
+        fields(b, w, allowed, ["before", "after"]);
+        for (const k of ["before", "after"]) { fields(b[k], `${w}.${k}`, ["title", "text"], ["text"]); opt(b[k], "title", `${w}.${k}`); text(b[k].text, `${w}.${k}.text`); }
+        break;
+      case "metric":
+        fields(b, w, allowed, ["items"]); items(b.items, `${w}.items`, 8);
+        b.items.forEach((it, j) => {
+          const iw = `${w}.items[${j}]`;
+          fields(it, iw, ["label", "value", "hint", "tone"], ["label", "value"]); text(it.label, `${iw}.label`, 80);
+          need((typeof it.value === "string" && it.value.trim() !== "" && it.value.length <= 40) || Number.isFinite(it.value), `${iw}.value must be a short string (≤ 40 chars) or a number`);
+          opt(it, "hint", iw, 300); if ("tone" in it) oneOf(it.tone, `${iw}.tone`, SCALE_TONES);
+        });
+        break;
+      case "steps":
+        fields(b, w, allowed, ["items"]); items(b.items, `${w}.items`);
+        b.items.forEach((it, j) => { const iw = `${w}.items[${j}]`; fields(it, iw, ["title", "text"], ["title"]); text(it.title, `${iw}.title`, BLOCK_LIMITS.short); opt(it, "text", iw, BLOCK_LIMITS.text); });
+        break;
+      case "scenario":
+        fields(b, w, allowed, ["text"]); opt(b, "title", w); text(b.text, `${w}.text`); opt(b, "outcome", w, BLOCK_LIMITS.text);
+        if ("tone" in b) oneOf(b.tone, `${w}.tone`, SCALE_TONES);
+        break;
+      case "patterns":
+        fields(b, w, allowed, ["items"]); items(b.items, `${w}.items`, 10);
+        b.items.forEach((it, j) => {
+          const iw = `${w}.items[${j}]`;
+          fields(it, iw, ["name", "text", "verdict", "href"], ["name", "text", "verdict"]);
+          text(it.name, `${iw}.name`, BLOCK_LIMITS.short); text(it.text, `${iw}.text`); oneOf(it.verdict, `${iw}.verdict`, VERDICTS);
+          if ("href" in it) need(typeof it.href === "string" && HTTP_URL.test(it.href), `${iw}.href must be an http(s) URL`);
+        });
+        break;
+    }
+  });
+}
+// ctx.session and ctx.touched (question ids the patch gives): figure files are checked on disk only
+// for those, so a later unrelated patch never fails on a file the agent has since removed.
+function validateState(s, ctx = {}) {
   const need = (ok, msg) => { if (!ok) bad(msg); };
   const str = (v) => typeof v === "string";
   const strs = (v) => Array.isArray(v) && v.every(str);
@@ -717,9 +845,14 @@ function validateState(s) {
     check(q, "levelReason", str, `${w}.levelReason must be a string`);
     if ("level" in q) need(str(q.levelReason) && q.levelReason.trim() !== "", `${w}.levelReason is required with a level: a short line saying what drove it ("high stakes, close call")`);
     texts(q, ["tldr", "breaks"], w);
+    check(q, "tldr", (v) => v.length <= 200, `${w}.tldr is ${String(q.tldr).length} chars; at most 200 (one sentence)`);
+    check(q, "breaks", (v) => v.length <= 240, `${w}.breaks is ${String(q.breaks).length} chars; at most 240 (one sentence)`);
     check(q, "impact", (v) => IMPACTS.includes(v), `${w}.impact must be one of ${IMPACTS.join("|")}`);
+    const blockCtx = { options: (q.options || []).map((o) => o.k), session: ctx.session, files: !!ctx.session && !!ctx.touched && ctx.touched.has(q.id) };
+    if ("blocks" in q) validateBlocks(q.blocks, `${w}.blocks`, BLOCK_LIMITS.question, blockCtx);
     (q.options || []).forEach((o, i) => {
-      check(o, "breaks", str, `${w}.options[${i}].breaks must be a string`);
+      check(o, "breaks", (v) => str(v) && v.length <= 240, `${w}.options[${i}].breaks must be a string of at most 240 chars`);
+      check(o, "detail", (v) => str(v) && v.length <= BLOCK_LIMITS.detail, `${w}.options[${i}].detail must be a string of at most ${BLOCK_LIMITS.detail} chars (block markdown)`);
       if (!("ratings" in o)) return;
       const where = `${w}.options[${i}].ratings`;
       // Your call means the axes do not separate the options, so ratings there would be noise.
@@ -747,7 +880,14 @@ function validateState(s) {
       });
     }
     for (const k of ["durable", "updated"]) check(q, k, bool, `${w}.${k} must be true or false`);
-    if ("thread" in q) messages(q.thread, `${w}.thread`);
+    if ("thread" in q) {
+      messages(q.thread, `${w}.thread`);
+      q.thread.forEach((m, i) => {
+        if (!("blocks" in m)) return;
+        need(m.who === "agent", `${w}.thread[${i}].blocks: only agent messages carry blocks`);
+        validateBlocks(m.blocks, `${w}.thread[${i}].blocks`, BLOCK_LIMITS.message, blockCtx);
+      });
+    }
   });
   if ("visual" in s) {
     const v = s.visual;
@@ -791,7 +931,7 @@ function cmdPatch(o) {
   let state;
   try { state = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { die(`state.json in ${session} is not valid JSON, so it was not patched: ${oneLine(e.message)}`); }
   let next;
-  try { next = applyPatch(state, p, new Date().toISOString()); validateState(next); validateAxesChange(state, next); } catch (e) {
+  try { next = applyPatch(state, p, new Date().toISOString()); validateState(next, { session, touched: new Set(Array.isArray(p.questions) ? p.questions.filter(isObj).map((q) => q.id) : []) }); validateAxesChange(state, next); } catch (e) {
     // Every failure owes the caller one line, never a stack trace: an error the merge never
     // expected (a patch nested deep enough to overflow clean, say) reports the same way.
     die(e instanceof PatchError ? `patch rejected (state.json unchanged): ${oneLine(e.message)}`

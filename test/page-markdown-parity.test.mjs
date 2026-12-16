@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { md as libMd, esc as libEsc } from "../markdown.mjs";
+import { md as libMd, inline as libInline, esc as libEsc } from "../markdown.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pageHtml = fs.readFileSync(path.join(here, "..", "page.html"), "utf8");
@@ -33,12 +33,23 @@ function loadPageMd() {
   const snippet = pageHtml.slice(begin, end);
   const sandbox = { esc: pageEsc, console };
   vm.createContext(sandbox);
-  vm.runInContext(`${snippet}; globalThis.__md = md;`, sandbox);
+  vm.runInContext(`${snippet}; globalThis.__md = md; globalThis.__inline = inline;`, sandbox);
   assert.equal(typeof sandbox.__md, "function", "md not defined in page.html snippet");
-  return sandbox.__md;
+  assert.equal(typeof sandbox.__inline, "function", "inline not defined in page.html snippet");
+  return [sandbox.__md, sandbox.__inline];
 }
 
-const pageMd = loadPageMd();
+const [pageMd, pageInline] = loadPageMd();
+const section = (text, name) => {
+  const b = text.indexOf(`// ---- ${name} BEGIN ----`), e = text.indexOf(`// ---- ${name} END ----`);
+  assert.ok(b !== -1 && e > b, `${name} markers missing`);
+  return text.slice(b, e);
+};
+
+test("page.html carries markdown.mjs's renderer verbatim between the markers", () => {
+  const lib = fs.readFileSync(path.join(here, "..", "markdown.mjs"), "utf8");
+  assert.equal(section(pageHtml, "markdown"), section(lib, "markdown"));
+});
 
 const cases = [
   "Use `code` here",
@@ -65,11 +76,15 @@ const cases = [
   "[guide](https://example.com/_docs_/x)",
   "[**bold** guide](https://example.com)",
   "<b>hi</b> `a<b`",
+  "plain line", "line one\nline two", "one\n\ntwo", "- a\n  - b\n- [x] c", "3. x\n4. y", "```ts\nconst a = `<b>`;\n```",
+  "> [!WARNING]\n> careful", "> quoted", "| a | b |\n|---|--:|\n| 1 | 2 |", "### H\n---\ntext", "see [[src/a.ts:4-9]] and [[../x:1]]",
+  '[[a" onclick="x:1]]', "<img src=x onerror=alert(1)>\n\n- <script>",
 ];
 
 test("page.html inline md matches markdown.mjs", () => {
   for (const input of cases) {
     assert.equal(pageMd(input), libMd(input), `drift on ${JSON.stringify(input)}`);
+    assert.equal(pageInline(input), libInline(input), `inline drift on ${JSON.stringify(input)}`);
   }
 });
 

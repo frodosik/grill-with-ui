@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect, createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -1288,4 +1288,130 @@ test("patch: optional tldr, impact, breaks (question and option) and pack; old s
   applied(session, { pack: null, questions: [{ id: "q1", impact: null, tldr: null, breaks: null }] });
   const cleared = stateOf(session);
   assert.ok(!("pack" in cleared) && !("impact" in cleared.questions[0]) && !("tldr" in cleared.questions[0]));
+});
+
+// ---- rich grill: content blocks, figures, option detail (docs/rich-grill-design.md) ----
+const blocksGuide = readFileSync(join(here, "..", "blocks.md"), "utf8");
+// Every ```json example in blocks.md that is a single block ({"type": …}).
+const guideBlocks = () => [...blocksGuide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => { try { return JSON.parse(m[1]); } catch { return null; } })
+  .filter((b) => b && typeof b.type === "string");
+const workedExample = () => JSON.parse(blocksGuide.split("## 9. Worked example")[1].match(/```json\n([\s\S]*?)```/)[1]);
+const withBlocks = (blocks, extra = {}) => ({ questions: [{ id: "q1", blocks, ...extra }] });
+const threeOpts = [{ k: "A", text: "Alpha" }, { k: "B", text: "Beta" }, { k: "C", text: "Gamma" }];
+
+test("patch: every block example in blocks.md and the worked example pass validation", () => {
+  const examples = guideBlocks();
+  assert.ok(examples.length >= 13, `found ${examples.length} block examples`);
+  const session = seeded({ questions: [qn("q1", 1, { options: threeOpts })] });
+  for (const b of examples.filter((x) => x.file === undefined)) applied(session, withBlocks([b]));
+  const ex = workedExample();
+  applied(session, { questions: [{ ...ex, round: 1 }] });
+  const st = stateOf(session).questions.find((q) => q.id === "q3");
+  assert.equal(st.blocks.length, 5);
+  assert.equal(st.options[1].detail.startsWith("Retrieval scores"), true);
+});
+
+test("patch: blocks on a question: types, fields, enums, tones and limits", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const ok = [
+    { type: "callout", tone: "risk", title: "T", text: "x", fold: true },
+    { type: "list", items: ["a", "b"] },
+    { type: "list", style: "check", items: ["plain = not done", { text: "t", done: true }, { text: "u" }] },
+    { type: "table", columns: ["a", "b"], rows: [["1", "2"]], caption: "c", highlight: 1 },
+    { type: "code", lang: "ts", text: "const a = 1;", caption: "c" },
+    { type: "quote", text: "q", source: "s", href: "https://example.com/x" },
+    { type: "beforeAfter", before: { text: "b" }, after: { title: "After", text: "a" } },
+    { type: "metric", items: [{ label: "l", value: "≈ $1", hint: "h", tone: "mixed" }, { label: "n", value: 42 }] },
+    { type: "steps", items: [{ title: "one" }, { title: "two", text: "t" }] },
+    { type: "scenario", text: "t", outcome: "o", tone: "mixed", title: "s" },
+    { type: "patterns", items: [{ name: "n", text: "t", verdict: "avoid", href: "http://example.com" }] },
+    { type: "figure", kind: "flow", fold: false, nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", col: 1 }], edges: [{ from: "a", to: "b" }] },
+  ];
+  applied(session, withBlocks(ok));
+  assert.equal(stateOf(session).questions[0].blocks.length, 12);
+  applied(session, withBlocks(null));
+  assert.ok(!("blocks" in stateOf(session).questions[0]), "null removes blocks");
+
+  const cases = [
+    [[...ok, ok[0]], /q1\.blocks has 13 blocks; at most 12/],
+    [{ type: "callout" }, /q1\.blocks must be an array of blocks/],
+    [[{ type: "chart", data: [] }], /q1\.blocks\[0\]\.type "chart" is not a block type \(allowed: callout, list, table, code, quote, beforeAfter, metric, steps, scenario, patterns, figure\)/],
+    [[{ text: "no type" }], /q1\.blocks\[0\]\.type null is not a block type/],
+    [["text"], /q1\.blocks\[0\] must be an object/],
+    [[{ type: "callout", tone: "danger", text: "x" }], /q1\.blocks\[0\] \(callout\)\.tone must be one of info\|tip\|insight\|warn\|risk/],
+    [[{ type: "callout", tone: "info" }], /\(callout\) needs "text"/],
+    [[{ type: "callout", tone: "info", text: "   " }], /\(callout\)\.text must be a non-empty string/],
+    [[{ type: "callout", tone: "info", text: "x", body: "y" }], /\(callout\): unknown field "body" \(allowed: type, fold, tone, title, text\)/],
+    [[{ type: "callout", tone: "info", text: "x", fold: "yes" }], /\(callout\)\.fold must be true or false/],
+    [[{ type: "list", style: "dots", items: ["a"] }], /\(list\)\.style must be one of bullet\|numbered\|check/],
+    [[{ type: "list", items: [] }], /\(list\)\.items must be an array of 1–20 items/],
+    [[{ type: "list", items: [{ text: "a", done: true }] }], /\(list\)\.items\[0\] must be a string \(only check items/],
+    [[{ type: "list", style: "check", items: [{ text: "a", done: "no" }] }], /\(list\)\.items\[0\]\.done must be true or false/],
+    [[{ type: "table", columns: ["a", "b"], rows: [["1"]] }], /\(table\)\.rows\[0\] must be an array of 2 cells/],
+    [[{ type: "table", columns: ["a"], rows: [["1"]], highlight: 1 }], /\(table\)\.highlight must be a column index 0–0/],
+    [[{ type: "table", columns: ["a"], rows: [[1]] }], /\(table\)\.rows\[0\]\[0\] must be a string/],
+    [[{ type: "code", text: "x", lang: "ts\" onload=\"x" }], /\(code\)\.lang must be a short language name/],
+    [[{ type: "quote", text: "q", href: "javascript:alert(1)" }], /\(quote\)\.href must be an http\(s\) URL/],
+    [[{ type: "beforeAfter", before: { text: "b" } }], /\(beforeAfter\) needs "after"/],
+    [[{ type: "beforeAfter", before: "b", after: { text: "a" } }], /\(beforeAfter\)\.before must be an object/],
+    [[{ type: "metric", items: [{ label: "l", value: "v", tone: "great" }] }], /\(metric\)\.items\[0\]\.tone must be one of good\|mixed\|poor\|neutral/],
+    [[{ type: "metric", items: [{ label: "l" }] }], /\(metric\)\.items\[0\] needs "value"/],
+    [[{ type: "steps", items: [{ text: "no title" }] }], /\(steps\)\.items\[0\] needs "title"/],
+    [[{ type: "scenario", text: "t", tone: "risk" }], /\(scenario\)\.tone must be one of good\|mixed\|poor\|neutral/],
+    [[{ type: "patterns", items: [{ name: "n", text: "t", verdict: "maybe" }] }], /\(patterns\)\.items\[0\]\.verdict must be one of use\|consider\|avoid/],
+    [[{ type: "patterns", items: [{ name: "n", text: "t", verdict: "use", href: "/local" }] }], /\(patterns\)\.items\[0\]\.href must be an http\(s\) URL/],
+  ];
+  for (const [blocks, re] of cases) rejected(session, withBlocks(blocks), re);
+});
+
+test("patch: figure blocks go through validateFigure without type/fold; compare panels name real options", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const panel = (option) => ({ option, title: `Panel ${option}`, nodes: [{ id: "a", label: "A" }] });
+  applied(session, withBlocks([{ type: "figure", kind: "compare", fold: true, panels: [panel("A"), panel("B")] }]));
+  applied(session, withBlocks([{ type: "figure", kind: "sequence", actors: [{ id: "u", label: "U" }, { id: "s", label: "S" }], steps: [{ from: "u", to: "s", label: "go" }] }]));
+  rejected(session, withBlocks([{ type: "figure", kind: "compare", panels: [panel("A"), panel("Z")] }]), /q1\.blocks\[0\] \(figure\)\.panels\[1\]\.option "Z" is not an option of this question \(options: A, B\)/);
+  rejected(session, withBlocks([{ type: "figure", kind: "flow", nodes: [{ id: "a", label: "A" }], edges: [{ from: "a", to: "b" }] }]), /\(figure\): edges\[0\]\.to: unknown node id "b"/);
+  rejected(session, withBlocks([{ type: "figure", kind: "pie" }]), /\(figure\): figure\.kind: must be one of flow\|compare\|sequence\|file/);
+  rejected(session, withBlocks([{ type: "figure", kind: "flow", nodes: [{ id: "a", label: "A" }], extra: 1 }]), /\(figure\): figure: unknown field "extra"/);
+});
+
+test("patch: a file figure must match the name rule, exist in the session's figures/ folder and be ≤ 200 KB", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const fig = (file) => withBlocks([{ type: "figure", file, caption: "c" }]);
+  const refuse = (body, re) => { const r = patch(session, body); assert.notEqual(r.code, 0, JSON.stringify(body)); assert.match(r.err, re); };
+  refuse(fig("figures/../state.json"), /file: must match/);
+  refuse(fig("figures/Q3.svg"), /file: must match/);
+  refuse(fig("figures/q3.svg"), /\(figure\)\.file figures\/q3\.svg does not exist in the session folder/);
+  mkdirSync(join(session, "figures"));
+  writeFileSync(join(session, "figures", "q3.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  applied(session, fig("figures/q3.svg"));
+  writeFileSync(join(session, "figures", "big.svg"), "x".repeat(200 * 1024 + 1));
+  refuse(fig("figures/big.svg"), /\(figure\)\.file figures\/big\.svg is 201 KB; at most 200 KB/);
+  symlinkSync(join(session, "state.json"), join(session, "figures", "link.svg"));
+  refuse(fig("figures/link.svg"), /must be a regular file inside the session's figures\/ folder/);
+  // A later patch that does not touch q1 is not failed by a file removed in the meantime.
+  rmSync(join(session, "figures", "q3.svg"));
+  applied(session, { note: "unrelated" });
+  refuse({ questions: [{ id: "q1", title: "touched" }] }, /does not exist/);
+});
+
+test("patch: agent thread messages carry up to 4 blocks; user messages carry none", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const callout = { type: "callout", tone: "tip", text: "t" };
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "see", blocks: [callout, { type: "code", text: "x" }] }] }] });
+  assert.equal(stateOf(session).questions[0].thread[0].blocks.length, 2);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [callout, callout, callout, callout, callout] }] }] }, /q1\.thread\[1\]\.blocks has 5 blocks; at most 4/);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "user", text: "x", blocks: [callout] }] }] }, /q1\.thread\[1\]\.blocks: only agent messages carry blocks/);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [{ type: "video" }] }] }] }, /q1\.thread\[1\]\.blocks\[0\]\.type "video" is not a block type/);
+});
+
+test("patch: option detail is a string of at most 2000 chars; tldr ≤ 200 and breaks ≤ 240", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  applied(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", detail: "- one\n- two" }, { k: "B", text: "Beta" }] }] });
+  assert.equal(stateOf(session).questions[0].options[0].detail, "- one\n- two");
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", detail: "x".repeat(2001) }] }] }, /q1\.options\[0\]\.detail must be a string of at most 2000 chars/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", detail: ["x"] }] }] }, /q1\.options\[0\]\.detail/);
+  rejected(session, { questions: [{ id: "q1", tldr: "x".repeat(201) }] }, /q1\.tldr is 201 chars; at most 200/);
+  rejected(session, { questions: [{ id: "q1", breaks: "x".repeat(241) }] }, /q1\.breaks is 241 chars; at most 240/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", breaks: "x".repeat(241) }] }] }, /q1\.options\[0\]\.breaks must be a string of at most 240/);
 });

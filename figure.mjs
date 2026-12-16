@@ -224,7 +224,8 @@ function figPlace(nodes) {
   });
 }
 function figFlow(f, P, maxBox = 210) {
-  const nodes = figPlace(f.nodes), edges = f.edges ?? [];
+  // Copies: layout fields (lines, x, y) must never land on the caller's spec, or a second render fails validation.
+  const nodes = figPlace(f.nodes), edges = (f.edges ?? []).map((e) => ({ ...e }));
   const natural = Math.max(...nodes.map((n) => Math.max(figMeasure(n.label, 13, true), n.note ? figMeasure(n.note, 11) * 0.6 : 0)));
   const W = Math.round(Math.min(maxBox, Math.max(124, natural + 28)));
   for (const n of nodes) {

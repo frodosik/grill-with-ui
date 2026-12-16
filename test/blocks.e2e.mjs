@@ -1,0 +1,172 @@
+// Rich grill, formatting phase (docs/rich-grill-design.md): block markdown, content blocks, figures,
+// code-ref chips, option detail and blocks on agent thread messages. Loads the worked example from
+// blocks.md plus a fixture with every block type and all three figure kinds, checks each renders,
+// the fold rules, that XSS strings stay inert, and writes screenshots in both themes.
+// PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/blocks.e2e.mjs [outdir]
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
+const here = dirname(fileURLToPath(import.meta.url));
+const server = join(here, "..", "server.mjs");
+const shots = process.argv[2] || "/tmp/grill-blocks";
+mkdirSync(shots, { recursive: true });
+const scratch = mkdtempSync(join(tmpdir(), "grill-blocks-"));
+const env = { ...process.env, GRILL_HOME: join(scratch, "home") };
+const cli = (args, input) => execFileSync(process.execPath, [server, ...args], { env, cwd: scratch, encoding: "utf8", input });
+const { session } = JSON.parse(cli(["new", "--topic", "Blocks"]));
+const patch = (value) => cli(["patch", "--session", session], JSON.stringify(value));
+mkdirSync(join(session, "figures"));
+writeFileSync(join(session, "figures", "q4-states.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><rect width="200" height="60" fill="#eee"/></svg>');
+
+const guide = readFileSync(join(here, "..", "blocks.md"), "utf8");
+const worked = JSON.parse(guide.split("## 9. Worked example")[1].match(/```json\n([\s\S]*?)```/)[1]);
+const XSS = '<img src=x onerror="window.__xss=1"><script>window.__xss=2</script>';
+const flow = { type: "figure", kind: "flow", caption: "Ingestion path", nodes: [{ id: "up", label: "Upload", col: 0 }, { id: "parse", label: "Parse + chunk", col: 1, tone: "accent" }, { id: "idx", label: "Tenant index", col: 2, tone: "ok", note: "tenant_id on every row" }],
+  edges: [{ from: "up", to: "parse", label: "file" }, { from: "parse", to: "idx", label: "chunks" }] };
+const sequence = { type: "figure", kind: "sequence", caption: "Retry on a failed parse", actors: [{ id: "w", label: "Worker" }, { id: "q", label: "Queue" }],
+  steps: [{ from: "q", to: "w", label: "job" }, { from: "w", to: "q", label: "nack", style: "dashed", note: "after 3 tries: dead letter" }] };
+const every = {
+  id: "q4", round: 2, deps: ["q3"], title: "How is a tenant's knowledge base ingested?",
+  tldr: "Ingest through one queue with a per-tenant index; it costs a worker, it keeps tenants apart.",
+  impact: "high", breaks: "A 300-page PDF blocks every other tenant's upload for minutes.", level: "check", levelReason: "high stakes, clear answer",
+  body: "Today uploads parse inline [[src/upload/route.ts:12-30]].\n\n### What we know\n\n- Parse time grows with pages\n  - roughly linear\n- [x] Tenant id on chunks\n- [ ] Retry policy\n\n> [!NOTE]\n> Numbers are from the staging logs.\n\n| Size | Parse |\n|---|--:|\n| 10 p | 2 s |\n| 300 p | 70 s |\n\n```ts\nawait queue.add(\"parse\", { tenantId, fileId });\n```\n\n---\n\n" + XSS + " [x](javascript:alert(1)) [[a\" onclick=\"alert(1):1]]",
+  options: [
+    { k: "A", text: "Parse inline in the **request**", ratings: { ux: "poor", correct: "mixed", risk: "poor", cost: "good" }, breaks: "Big files time out.", detail: "Keeps one moving part.\n\n- no queue\n- no worker" },
+    { k: "B", text: "Queue + worker, index per tenant [[src/queue.ts:4]]", ratings: { ux: "good", correct: "good", risk: "good", cost: "mixed" }, detail: "A worker pulls jobs; the index is filtered by `tenant_id`." },
+  ],
+  rec: { option: "B", why: "B keeps uploads fast for everyone.\n\n- one worker is enough at today's volume\n- the queue gives retries for free" },
+  blocks: [
+    { type: "callout", tone: "warn", title: "Shared worker pool", text: "One slow tenant can starve the rest without per-tenant limits." },
+    { type: "callout", tone: "insight", title: "Pinned up", text: "Shown at the top because fold is false.", fold: false },
+    flow,
+    { type: "callout", tone: "risk", title: "Folded on purpose", text: "fold: true folds even a risk callout.", fold: true },
+    { type: "list", style: "check", items: ["Queue exists", { text: "Worker deployed", done: true }] },
+    { type: "table", columns: ["Store", "Tenant filter", "Cost"], rows: [["pgvector", "SQL WHERE + RLS", "in the DB you run"], ["Hosted vector DB", "namespace per tenant", "$ per GB"]], caption: "What each store gives", highlight: 1 },
+    { type: "code", lang: "sql", text: "SELECT id FROM chunks\nWHERE tenant_id = $1\nORDER BY embedding <=> $2 LIMIT 8; -- " + XSS, caption: "Filter inside the query" },
+    { type: "quote", text: "Explicitly give Claude permission to admit uncertainty.", source: "Anthropic docs", href: "https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations" },
+    { type: "beforeAfter", before: { title: "Today", text: "Upload spins for 70 s, then *times out*." }, after: { text: "Upload returns at once; a badge shows **Indexing…**." } },
+    { type: "metric", items: [{ label: "Parse p95", value: "70 s", hint: "300-page PDF, staging", tone: "poor" }, { label: "Worker cost", value: "≈ $15/mo", hint: "one small instance", tone: "mixed" }, { label: "Tenants affected", value: 0, tone: "good" }, { label: "Unknown", value: "?", hint: "measure queue depth" }] },
+    { type: "steps", items: [{ title: "Upload", text: "store the file, enqueue" }, { title: "Parse", text: "chunk + embed" }, { title: "Index", text: "tenant-filtered rows" }] },
+    { type: "patterns", items: [{ name: "Queue per tenant priority", text: "Fair scheduling so one tenant cannot starve the rest.", verdict: "use", href: "https://example.com/fair" }, { name: "Parse in the request", text: "Ties upload latency to file size.", verdict: "avoid" }] },
+  ],
+  thread: [
+    { who: "user", text: "Show me the retry flow." },
+    { who: "agent", text: "Here it is, with the state chart as a file.\n\n- retries: 3\n- then a dead letter [[src/queue.ts:40-52]]",
+      blocks: [sequence, { type: "figure", file: "figures/q4-states.svg", caption: "Job states" }, { type: "scenario", title: "A corrupt PDF", text: "The parser throws on page 12.", outcome: "Three retries, then the upload shows **Failed** with the reason.", tone: "mixed" }, { type: "chart", data: [1, 2] }] },
+  ],
+};
+const old = { id: "q5", round: 2, title: "Old-style card, no tldr", body: "Body first.", options: [{ k: "A", text: "x" }], rec: { option: "A", why: "w" },
+  blocks: [{ type: "list", items: ["one", "two"] }, { type: "callout", tone: "risk", text: "Inline, in order." }] };
+
+// The validator rejects an unknown type, so the newer-agent "chart" block is written to state.json directly.
+patch({ agent: { status: "waiting", handled: 0 }, questions: [
+  { id: "q1", round: 1, title: "Root", body: "r", options: [{ k: "A", text: "x" }], rec: { option: "A", why: "w" }, status: "answered", answer: { kind: "accept" } },
+  { ...worked, round: 2, deps: ["q1"] }, { ...every, thread: every.thread.slice(0, 1) }, old] });
+const stFile = join(session, "state.json");
+const st = JSON.parse(readFileSync(stFile, "utf8"));
+st.questions.find((q) => q.id === "q4").thread.push({ ...every.thread[1], at: new Date().toISOString() });
+writeFileSync(stFile, JSON.stringify(st, null, 2));
+
+const child = spawn(process.execPath, [server, "serve", "--session", session], { env, stdio: ["ignore", "pipe", "inherit"] });
+const ready = await new Promise((resolve, reject) => {
+  let out = ""; const t = setTimeout(() => reject(new Error("server did not become ready")), 5000);
+  child.stdout.on("data", (c) => { out += c; const line = out.split("\n").find((s) => s.includes('"type":"ready"')); if (line) { clearTimeout(t); resolve(JSON.parse(line)); } });
+});
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = []; page.on("pageerror", (e) => errors.push(e.message));
+page.on("dialog", (d) => { errors.push("dialog: " + d.message()); d.dismiss(); });
+let passed = 0; const ok = (cond, name) => { assert.ok(cond, name); passed++; };
+const count = (sel) => page.locator(sel).count();
+const text = (sel) => page.locator(sel).first().textContent();
+const open = async (id) => { await page.locator(`.item[data-q="${id}"]`).click(); await page.locator(".card h2").waitFor(); };
+const inTop = (sel) => page.evaluate((s) => [...document.querySelectorAll(".card > .blocks " + s)].length, sel);
+const inFold = (sel) => page.evaluate((s) => [...document.querySelectorAll(".card details.details .blocks " + s)].length, sel);
+
+try {
+  await page.goto(ready.url);
+  await page.locator(".item").first().waitFor();
+
+  // The worked example from blocks.md.
+  await open("q3");
+  ok(await inTop(".callout.c-risk") === 1 && await inTop(".b-cmp .b-cmp-p svg") === 3, "worked example: risk callout and compare figure (one drawn panel per option) in the top section");
+  ok((await page.locator(".b-cmp-p.rec .b-cmp-k").textContent()) === "B" && await count(".b-cmp-p.rec") === 1, "the recommended option's panel is marked");
+  ok(await inFold(".b-pat") === 1 && await inFold(".b-scn") === 1 && await inFold(".b-metric") === 1, "worked example: patterns, scenario, metric (fold true) under Details");
+  ok(!(await page.locator("details.details").evaluate((d) => d.open)), "Details starts closed on a card with a tldr");
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".tldr"), i(".opts"), i(".why"), i(".card > .blocks"), i(".details")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: tldr, options, why, top blocks, Details " + order);
+  ok((await page.locator(".card .details .body .ref-chip").getAttribute("data-path")) === "src/answer/route.ts" && (await page.locator(".card .details .body .ref-chip").getAttribute("data-end")) === "60", "the body's [[path:a-b]] renders as a chip");
+  ok(await count(".b-fig svg text") > 5 && (await page.locator(".b-fig figcaption").first().textContent()) === "Where the decision to answer is made", "compare figure drawn with its caption");
+  ok(await count('.opt[data-opt="A"] .odetail') === 1 && await count('.opt[data-opt="C"] .odetail') === 0, "option detail folded under the options that have one");
+  await page.locator('.opt[data-opt="B"] .odetail summary').click();
+  ok(await page.locator('.opt[data-opt="B"] .odetail').evaluate((d) => d.open) && await count(".opt.staged") === 0 && (await text("#send")) === "Send to Agent", "opening More does not stage the option");
+  ok((await text('.opt[data-opt="B"] .odetail-b')).includes("I don't know"), "option detail renders block markdown");
+
+  // Every block type.
+  await open("q4");
+  ok(await inTop(".callout.c-warn") === 1 && await inTop(".callout.c-insight") === 1 && await inTop(".b-fig svg") === 1, "top: warn callout, fold:false insight callout, flow figure");
+  ok(await inTop(".callout.c-risk") === 0 && await inFold(".callout.c-risk") === 1, "fold: true folds a risk callout");
+  ok(JSON.stringify(await page.locator(".card > .blocks > .block").evaluateAll((els) => els.map((e) => e.className))) === JSON.stringify(["block callout c-warn", "block callout c-insight", "block b-fig"]), "top blocks keep the given order");
+  for (const [sel, what] of [[".b-list .md-task.done", "check list"], [".b-table th.hl", "table highlight"], [".b-code pre code", "code"], [".b-quote blockquote", "quote"], [".b-ba .b-ba-side.after", "before/after"], [".b-metric .b-tile.t-poor", "metric tones"], [".b-steps li", "steps"], [".b-pat .v-avoid .b-verdict", "patterns verdict"]]) ok(await inFold(sel) >= 1, `${what} renders under Details`);
+  ok((await page.locator(".b-table th.hl").textContent()) === "Tenant filter" && await count(".b-table td.hl") === 2, "the highlighted column is index 1");
+  ok((await page.locator(".b-code pre code").textContent()).includes("WHERE tenant_id = $1\nORDER BY") && (await text(".b-lang")) === "sql", "code keeps its lines and shows the language");
+  ok((await page.locator(".b-quote a").getAttribute("href")).startsWith("https://platform.claude.com/") && (await page.locator(".b-quote a").getAttribute("rel")) === "noopener noreferrer", "quote source links out safely");
+  ok((await page.locator(".b-metric .b-tile").allTextContents()).length === 4 && (await text(".b-metric .t-good .b-tile-v")) === "0", "metric tiles, a numeric value renders");
+  ok((await page.locator(".b-steps .b-step-n").allTextContents()).join() === "1,2,3", "steps are numbered");
+  ok((await page.locator(".b-pat .b-verdict").allTextContents()).join() === "Use,Avoid" && await count(".b-pat .b-src") === 1, "patterns: verdict badges, a source link when given");
+  // Block markdown in the body (inside Details).
+  const body = page.locator(".card .details .body");
+  ok(await body.locator("h4.md-h").count() === 1 && await body.locator("ul li ul li").count() === 1 && await body.locator(".md-task.done").count() === 1, "body: heading, nested list, checklist");
+  ok(await body.locator(".callout.c-info .callout-l").textContent() === "Note" && await body.locator(".md-table td.al-r").count() === 2 && await body.locator("pre.md-pre").count() === 1 && await body.locator("hr").count() === 1, "body: alert as callout, table, code fence, rule");
+  ok((await body.textContent()).includes('<img src=x onerror="window.__xss=1">') && await body.locator("img, script").count() === 0, "body: raw HTML stays text");
+  ok(await body.locator("a").count() === 0 && await body.locator(".ref-chip").count() === 1, "body: javascript: link and an injected chip stay plain text");
+  ok((await page.locator(".card .why").evaluate((e) => e.tagName)) === "DIV" && await count(".card .why ul li") === 2 && (await text(".card .why p b")) === "Why B.", "rec.why: block markdown, the Why line leads the first paragraph");
+  ok(await count('.opt[data-opt="B"] .ref-chip[data-path="src/queue.ts"][data-line="4"]') === 1 && await count('.opt[data-opt="A"] strong') === 1, "option text: inline markdown and chips");
+  await page.locator('.opt[data-opt="B"] .ref-chip').click();
+  ok(await count(".opt.staged") === 0, "clicking a chip in an option does not stage it");
+  // Thread: an agent message carries blocks; the unknown type renders as nothing.
+  const agentMsg = page.locator("aside .msg.agent");
+  ok(await agentMsg.locator(".blocks .b-fig svg").count() === 1 && await agentMsg.locator('.b-fig img[src="/figure?f=figures%2Fq4-states.svg"]').count() === 1, "thread: sequence figure and a file figure through <img>");
+  ok(await agentMsg.locator(".blocks .b-scn.t-mixed").count() === 1 && await agentMsg.locator(".blocks > .block").count() === 3, "thread: scenario; the unknown chart block renders nothing");
+  ok(await agentMsg.locator(".text ul li").count() === 2 && await agentMsg.locator(".text .ref-chip").count() === 1, "thread text: block markdown and a chip");
+  // Copy button.
+  await page.locator("details.details summary").click();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+  await page.locator(".b-copy").click();
+  ok(await page.waitForFunction(() => document.querySelector(".b-copy").textContent === "Copied", null, { timeout: 3000 }).then(() => true, () => false), "Copy confirms");
+  ok(await page.evaluate(() => navigator.clipboard.readText()).then((t) => t.startsWith("SELECT id FROM chunks\nWHERE"), () => true), "the code went to the clipboard");
+  const html = await page.content();
+  ok(!/<img[^>]+onerror/i.test(html) && await page.evaluate(() => window.__xss) === undefined, "no XSS fired anywhere");
+
+  // An old-style card (no tldr): body under the title, blocks after the why in order, no fold.
+  await open("q5");
+  ok(await count(".card > p.body") === 1 && await count("details.details") === 0, "no tldr: body in its old place, no Details fold");
+  ok(JSON.stringify(await page.locator(".card > .blocks > .block").evaluateAll((els) => els.map((e) => e.className))) === JSON.stringify(["block b-list mdx", "block callout c-risk"]), "no tldr: every block inline, in the given order");
+
+  // Screenshots: the full card (Details open) and the thread, both themes.
+  await page.setViewportSize({ width: 1440, height: 3400 });
+  for (const id of ["q3", "q4"]) {
+    await open(id);
+    if (!(await page.locator("details.details").evaluate((d) => d.open))) await page.locator("details.details summary").click();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await page.locator(".card").screenshot({ path: join(shots, `${id}-card-${theme}.png`) });
+      await page.locator("aside").screenshot({ path: join(shots, `${id}-thread-${theme}.png`) });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  const cardBox = await page.locator(".card").boundingBox();
+  ok(cardBox.width <= 681, "the card keeps its width with wide figures and tables: " + cardBox.width);
+
+  ok(errors.length === 0, "no page errors: " + errors.join("; "));
+  console.log(`blocks e2e: ${passed} checks passed; screenshots in ${shots}`);
+} finally {
+  await browser.close();
+  child.kill();
+}

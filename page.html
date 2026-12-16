@@ -23,6 +23,8 @@
     --chip-g-bg: light-dark(#e3eee5, #1f2b22); --chip-g-ink: light-dark(#2f5a3b, #8fc29d); --chip-g-line: light-dark(#c7dccb, #2f4a36);
     --chip-x-bg: light-dark(#f8ecd2, #2e2616); --chip-x-ink: light-dark(#7f5413, #e0b45a); --chip-x-line: light-dark(#ead3a2, #4a3a1c);
     --chip-p-bg: light-dark(#fbe4dd, #38211b); --chip-p-ink: light-dark(#9a3a26, #ec8b72); --chip-p-line: light-dark(#f0c7bb, #5a2e24);
+    /* Content blocks: the info tone (callouts, NOTE alerts) is the only hue the page did not have. */
+    --info: light-dark(#35628f, #8db4dc); --info-soft: light-dark(#eef3f9, #18212b); --info-line: light-dark(#cbdaea, #2b3b4f);
     --serif: "Iowan Old Style", Charter, Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   }
@@ -164,7 +166,7 @@
   .imp.ip-medium, .imp.ip-low { color: var(--ink-2); border-color: var(--rule); background: var(--bg); }
   .breaks { margin: 10px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 62ch; } .breaks b { color: var(--chip-p-ink); font-weight: 600; }
   .tldr { margin: -4px 0 12px; font-size: 17px; line-height: 1.4; color: var(--ink); max-width: 62ch; }
-  .details { margin-top: 16px; } .details summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); } .details .body { margin-top: 8px; }
+  .details { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); } .details summary { cursor: pointer; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); } .details .body { margin-top: 8px; }
   .item .imk { display: inline-block; width: 7px; height: 7px; border-radius: 1px; margin-right: 6px; vertical-align: 1px; border: 1.5px solid var(--chip-p-ink); }
   .item .imk.blocker { background: var(--chip-p-ink); } .item .imk.high { border-color: var(--chip-x-ink); }
   .obreaks { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); } .obreaks b { font-weight: 600; color: var(--ink-3); }
@@ -190,8 +192,8 @@
   #explore { font-size: 13px; padding: 6px 12px; flex-shrink: 0; }
   #explore:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
   .card .body { font-size: 15px; color: var(--ink-2); max-width: 62ch; margin: 0; white-space: pre-line; }
-  .card .body code, .opt code, .why code, .msg .text code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
-  .card .body a, .opt a, .why a, .msg .text a { color: var(--accent); }
+  .card .body code, .opt code, .why code, .msg .text code, .mdx code, .blocks code, .tldr code, .breaks code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  .card .body a, .opt a, .why a, .msg .text a, .blocks a { color: var(--accent); }
   .opts { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 8px; }
   .opt { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); cursor: pointer; }
   .opt .check { width: 20px; height: 20px; color: var(--ok); visibility: hidden; align-self: center; }
@@ -267,6 +269,131 @@
   footer .hint { font-size: 12px; color: var(--ink-3); } footer .warn { font-size: 12px; color: var(--accent); }
   footer .confirm { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; align-items: center; }
   #finish:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); animation: none; } #finish .spin { margin-right: 4px; }
+
+  /* ---- block markdown (md) inside any text box ---- */
+  .mdx { white-space: pre-line; }
+  .mdx > :first-child { margin-top: 0; } .mdx > :last-child { margin-bottom: 0; }
+  .mdx p { margin: 0 0 .6em; }
+  .mdx ul, .mdx ol { margin: .3em 0 .65em; padding-left: 1.35em; } .mdx li { margin: .18em 0; } .mdx li > ul, .mdx li > ol { margin: .15em 0 .2em; }
+  .mdx li::marker { color: var(--ink-3); } .mdx ol > li::marker { font-variant-numeric: tabular-nums; }
+  .mdx .md-tasks, .b-list .md-tasks { list-style: none; padding-left: 0; }
+  .md-task { position: relative; padding-left: 25px; list-style: none; }
+  .md-box { position: absolute; left: 0; top: .2em; width: 15px; height: 15px; border: 1.5px solid var(--ink-3); border-radius: 4px; background: var(--panel); }
+  .md-task.done .md-box { background: var(--ok); border-color: var(--ok); }
+  .md-task.done .md-box::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--on-fill); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .md-task.done { color: var(--ink-2); }
+  .mdx .md-h { font-size: 13.5px; font-weight: 650; color: var(--ink); margin: 1em 0 .3em; }
+  .mdx h5.md-h { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .mdx hr { border: 0; border-top: 1px solid var(--rule); margin: .9em 0; }
+  .md-pre, .b-code pre { white-space: pre; overflow-x: auto; margin: .5em 0 .7em; padding: 10px 12px; border-radius: 6px; background: var(--bg); border: 1px solid var(--rule); font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); tab-size: 2; }
+  .card .body pre code, .msg .text pre code, .mdx pre code, .b-code pre code { background: none; padding: 0; border-radius: 0; font-size: inherit; }
+  .md-quote { margin: .5em 0 .7em; padding: 1px 0 1px 12px; border-left: 3px solid var(--rule); color: var(--ink-2); }
+  .md-table, .b-scroll { overflow-x: auto; margin: .5em 0 .75em; white-space: normal; }
+  .md-table table, .b-table table { border-collapse: collapse; font-size: 13.5px; width: 100%; }
+  .md-table th, .b-table th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: bottom; }
+  .md-table td, .b-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--ink); }
+  .md-table .al-c { text-align: center; } .md-table .al-r { text-align: right; font-variant-numeric: tabular-nums; }
+  /* Code-ref chip: [[path:line]] */
+  .ref-chip { display: inline-flex; align-items: center; gap: 5px; font: 500 12px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 7px; margin: 0 1px; border-radius: 5px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink-2); cursor: pointer; vertical-align: baseline; white-space: nowrap; }
+  .ref-chip:hover { border-color: var(--ink-3); color: var(--accent); }
+
+  /* ---- content blocks ---- */
+  .blocks { container-type: inline-size; display: grid; gap: 14px; margin-top: 20px; font-size: 14px; line-height: 1.5; color: var(--ink); max-width: 680px; }
+  .blocks .block { margin: 0; min-width: 0; }
+  .details .blocks { margin-top: 14px; } .details .body + .blocks { margin-top: 16px; }
+  .b-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .b-text { color: var(--ink-2); }
+  .blocks figcaption { margin-top: 7px; font-size: 12.5px; color: var(--ink-3); }
+  /* callout (also the GitHub alerts in md) */
+  .callout { --c-ink: var(--info); --c-soft: var(--info-soft); --c-line: var(--info-line); border: 1px solid var(--c-line); border-left: 3px solid var(--c-ink); background: var(--c-soft); border-radius: 8px; padding: 10px 14px 11px; margin: .5em 0 .75em; color: var(--ink); white-space: normal; }
+  .c-tip { --c-ink: var(--chip-g-ink); --c-soft: var(--chip-g-bg); --c-line: var(--chip-g-line); }
+  .c-insight { --c-ink: var(--taste); --c-soft: var(--taste-soft); --c-line: var(--taste-line); }
+  .c-warn { --c-ink: var(--chip-x-ink); --c-soft: var(--chip-x-bg); --c-line: var(--chip-x-line); }
+  .c-risk { --c-ink: var(--chip-p-ink); --c-soft: var(--chip-p-bg); --c-line: var(--chip-p-line); }
+  .callout-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .callout-h::before { content: "i"; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--c-ink); color: var(--on-fill); font: italic 700 11px/1 var(--serif); flex-shrink: 0; }
+  .c-tip .callout-h::before { content: "✓"; font: 700 10px/1 var(--sans); } .c-insight .callout-h::before { content: "✦"; font: 10px/1 var(--sans); }
+  .c-warn .callout-h::before, .c-risk .callout-h::before { content: "!"; font: 800 11px/1 var(--sans); } .c-risk .callout-h::before { border-radius: 4px; }
+  .callout-l { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-ink); }
+  .callout-title { font-weight: 600; font-size: 14.5px; color: var(--ink); }
+  .callout-b { margin-top: 5px; font-size: 14px; color: var(--ink); }
+  .callout-h + .callout-b { padding-left: 25px; }
+  /* list */
+  .b-list > ul, .b-list > ol { margin: 0; }
+  /* table */
+  .b-table .b-scroll { margin: 0; border: 1px solid var(--rule); border-radius: 8px; }
+  .b-table th { background: var(--bg); } .b-table tr:last-child td { border-bottom: 0; }
+  .b-table .hl { background: var(--accent-soft); } .b-table th.hl { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+  .b-cell { white-space: pre-line; }
+  /* code */
+  .b-code-h { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 12px; border: 1px solid var(--rule); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--hover); }
+  .b-lang { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-3); }
+  .b-copy { font-size: 11.5px; padding: 2px 9px; border-radius: 5px; background: var(--panel); color: var(--ink-2); }
+  .b-code pre { margin: 0; border-radius: 0 0 8px 8px; }
+  /* quote */
+  .b-quote blockquote { margin: 0; padding: 2px 0 2px 16px; border-left: 3px solid var(--accent-line); font-family: var(--serif); font-size: 16.5px; line-height: 1.45; }
+  .b-quote blockquote .b-text { color: var(--ink); }
+  .b-quote figcaption { margin: 6px 0 0 19px; }
+  .b-src { font-size: 12px; color: var(--ink-3) !important; text-decoration: none; } .b-src:hover { color: var(--accent) !important; text-decoration: underline; }
+  /* before / after */
+  .b-ba { display: grid; grid-template-columns: 1fr 20px 1fr; gap: 6px; }
+  .b-ba-side { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 13px 11px; background: var(--bg); }
+  .b-ba-side.after { background: var(--ok-soft); border-color: var(--chip-g-line); } .b-ba-side.after .b-text { color: var(--ink); }
+  .b-ba-l { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; margin-bottom: 4px; } .after .b-ba-l { color: var(--chip-g-ink); }
+  .b-ba-arrow { align-self: center; text-align: center; color: var(--ink-3); font-size: 15px; }
+  @container (max-width: 500px) { .b-ba { grid-template-columns: 1fr; } .b-ba-arrow { transform: rotate(90deg); line-height: 1; } }
+  /* tones shared by metric tiles and scenarios */
+  .t-neutral { --t: var(--ink-3); --ts: var(--bg); --ti: var(--ink); }
+  .t-good { --t: var(--ok); --ts: var(--ok-soft); --ti: var(--chip-g-ink); }
+  .t-mixed { --t: var(--stage); --ts: var(--stage-soft); --ti: var(--chip-x-ink); }
+  .t-poor { --t: var(--careful); --ts: var(--careful-soft); --ti: var(--chip-p-ink); }
+  /* metric */
+  .b-metric { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+  .b-tile { border: 1px solid var(--rule); border-top: 3px solid var(--t); border-radius: 8px; padding: 9px 12px 10px; background: var(--panel); }
+  .b-tile-l { font-size: 12px; color: var(--ink-2); }
+  .b-tile-v { font: 600 22px/1.2 var(--sans); color: var(--ti); margin-top: 3px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .b-tile-h { margin-top: 4px; font-size: 12px; color: var(--ink-3); line-height: 1.4; }
+  /* steps */
+  .b-steps { list-style: none; padding: 0; }
+  .b-steps li { display: grid; grid-template-columns: 26px 1fr; gap: 11px; position: relative; padding-bottom: 12px; }
+  .b-steps li:last-child { padding-bottom: 0; }
+  .b-steps li:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 28px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--rule); }
+  .b-step-n { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); font: 600 12.5px/23px var(--sans); text-align: center; }
+  .b-step-c { padding-top: 3px; } .b-step-c b { font-weight: 600; } .b-step-c .b-text { font-size: 13.5px; margin-top: 1px; }
+  /* scenario */
+  .b-scn { border: 1px solid var(--rule); border-radius: 8px; padding: 11px 14px 12px; background: var(--panel); }
+  .b-scn-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 4px; } .b-scn-h b { font-weight: 600; font-size: 14.5px; }
+  .b-scn-o { margin-top: 9px; padding: 7px 11px 8px; border-radius: 6px; background: var(--ts); border-left: 3px solid var(--t); }
+  .b-scn-o .b-label { color: var(--ti); display: block; margin-bottom: 1px; } .b-scn-o .b-text { color: var(--ink); }
+  /* patterns */
+  .b-pat { border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+  .b-pat-h { padding: 7px 13px; background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .b-pat-i { display: grid; grid-template-columns: 76px 1fr; gap: 10px; padding: 10px 13px 11px; border-bottom: 1px solid var(--rule); }
+  .b-pat-i:last-child { border-bottom: 0; }
+  .b-verdict { justify-self: start; align-self: start; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid; margin-top: 1px; }
+  .v-use .b-verdict { color: var(--chip-g-ink); background: var(--chip-g-bg); border-color: var(--chip-g-line); }
+  .v-consider .b-verdict { color: var(--chip-x-ink); background: var(--chip-x-bg); border-color: var(--chip-x-line); }
+  .v-avoid .b-verdict { color: var(--chip-p-ink); background: var(--chip-p-bg); border-color: var(--chip-p-line); }
+  .b-pat-n { font-weight: 600; margin-right: 8px; } .b-pat-i .b-text { font-size: 13.5px; margin-top: 2px; }
+  /* figure */
+  .b-fig-box { overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); padding: 6px; }
+  .b-fig-box svg, .b-fig-box img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+  .b-fig-box svg { min-width: var(--fig-min, 0); }
+  .b-cmp { display: grid; gap: 8px; }
+  .b-cmp-p { border: 1px solid var(--rule); border-radius: 8px; padding: 9px 10px 4px; }
+  .b-cmp-p.rec { border-color: var(--accent); }
+  .b-cmp-p .b-fig-box { border: 0; padding: 0; }
+  .b-cmp-h { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+  .b-cmp-k { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--hover); color: var(--ink-2); font: 600 12px/1 var(--sans); }
+  .b-cmp-p.rec .b-cmp-k { background: var(--accent); color: var(--on-fill); }
+  .b-cmp-h b { font-weight: 600; } .b-cmp-tag { margin-left: auto; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .b-cmp figcaption { margin-top: 0; }
+  /* option detail, folded under its option */
+  .odetail { margin-top: 7px; cursor: default; } .odetail summary { cursor: pointer; font-size: 12px; color: var(--ink-3); width: fit-content; }
+  .odetail summary:hover { color: var(--accent); } .odetail-b { margin-top: 5px; font-size: 13.5px; color: var(--ink-2); }
+  /* blocks under an agent message in the thread */
+  .msg .blocks { margin-top: 10px; gap: 10px; font-size: 13.5px; }
+  .msg .b-metric { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 
   /* Narrow screens. The desktop layout is three fixed columns (260px / flexible
      / 33vw) in a 100vh grid. At 390px the middle column is crushed and the option
@@ -374,31 +501,606 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // ---- markdown BEGIN ----
-// Minimal markdown (issue #9, fork). Keep in sync with markdown.mjs.
-// Escape first, then inline code, bold, italic, and safe links only.
+// Inline: code spans, [[path:line]] code-ref chips, safe links, bold, italic. Block: paragraphs,
+// lists (one nesting level), checklists, fenced code, quotes, GitHub alerts, pipe tables, ###/####
+// headings, rules. A text that is one plain paragraph renders exactly as the inline renderer
+// always did (no <p>), so old sessions and tests are unchanged.
 const formatInline = (text) => text
   .replace(/\*\*(?!\s)([^*]+?)(?<!\s)\*\*/g, (_, b) => `<strong>${b}</strong>`)
   .replace(/(?<!\*)\*(?!\s)([^*]+?)(?<!\s)\*(?!\*)/g, (_, i) => `<em>${i}</em>`)
   .replace(/(^|\W)_([^_]+?)_(\W|$)/g, (_, pre, i, post) => `${pre}<em>${i}</em>${post}`);
-const isSafeMdUrl = (url) => /^https?:\/\/[^\s"'<>]+$/.test(url); // absolute http(s) only
-const md = (s) => {
-  const codes = [];
-  const noCode = esc(s).replace(/`([^`\n]+?)`/g, (_, code) => {
-    codes.push(`<code>${code}</code>`);
-    return `\0CODE${codes.length - 1}\0`;
+// Only absolute http(s) links render. Relative paths (/visual would open the agent's visual
+// unsandboxed), protocol-relative //host, #fragments and every other scheme stay plain text.
+const isSafeMdUrl = (url) => /^https?:\/\/[^\s"'<>]+$/.test(url);
+// Code-ref chip paths: relative, plain characters only, no empty, "." or ".." segment.
+const MD_REF_PATH = /^[A-Za-z0-9_@+.-]+(?:\/[A-Za-z0-9_@+.-]+)*$/;
+const mdRefOk = (p) => p.length <= 240 && MD_REF_PATH.test(p) && !p.split("/").some((s) => s === "." || s === "..");
+function inline(text) {
+  const codes = [], refs = [], links = [];
+  const stash = (list, tag, html) => { list.push(html); return `\0${tag}${list.length - 1}\0`; };
+  // Code spans first so ** and * inside code stay literal.
+  let s = esc(text).replace(/`([^`\n]+?)`/g, (_, code) => stash(codes, "CODE", `<code>${code}</code>`));
+  s = s.replace(/\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g, (m, p, a, b) => {
+    const line = Number(a), end = b === undefined ? 0 : Number(b);
+    if (!mdRefOk(p) || line < 1 || (b !== undefined && (end < line || end - line > 200))) return m;
+    const label = `${p}:${line}${b !== undefined ? "-" + end : ""}`;
+    return stash(refs, "REF", `<button type="button" class="ref-chip" data-path="${p}" data-line="${line}"${b !== undefined ? ` data-end="${end}"` : ""} title="Show ${label}">${label}</button>`);
   });
-  const links = [];
-  const withLinks = noCode.replace(/\[([^\]]+?)\]\(([^)\s]+?)\)/g, (m, label, url) => {
-    if (!isSafeMdUrl(url)) return m;
-    links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${formatInline(label)}</a>`);
-    return `\0LINK${links.length - 1}\0`;
-  });
-  const formatted = formatInline(withLinks);
-  return formatted
+  // Links next, formatting the label but keeping the URL literal: the finished <a> is stashed
+  // so bold/italic never rewrites the href (e.g. https://example.com/_docs_/x).
+  s = s.replace(/\[([^\]]+?)\]\(([^)\s]+?)\)/g, (m, label, url) => (isSafeMdUrl(url)
+    ? stash(links, "LINK", `<a href="${url}" target="_blank" rel="noopener noreferrer">${formatInline(label)}</a>`) : m));
+  // Content is already escaped, so this injects only our safe tags.
+  return formatInline(s)
     .replace(/\0LINK(\d+)\0/g, (m, n) => links[Number(n)] ?? m)
+    .replace(/\0REF(\d+)\0/g, (m, n) => refs[Number(n)] ?? m)
     .replace(/\0CODE(\d+)\0/g, (m, n) => codes[Number(n)] ?? m);
+}
+
+const MD_FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)\s*$/;
+const MD_HEAD = /^ {0,3}(#{3,4})\s+(.+?)\s*#*\s*$/;
+const MD_RULE = /^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const MD_QUOTE = /^ {0,3}> ?/;
+const MD_ITEM = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const MD_TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+const MD_ALERTS = { NOTE: ["info", "Note"], TIP: ["tip", "Tip"], IMPORTANT: ["insight", "Important"], WARNING: ["warn", "Warning"], CAUTION: ["risk", "Caution"] };
+const mdText = (lines) => inline(lines.map((l) => l.trim()).join("\n")).replace(/\n/g, "<br>");
+const mdCells = (line) => {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 };
+const mdTableAt = (lines, i) => i + 1 < lines.length && lines[i].includes("|") && lines[i + 1].includes("-")
+  && MD_TABLE_SEP.test(lines[i + 1]) && mdCells(lines[i + 1]).length === mdCells(lines[i]).length;
+// Does line i start a block other than a list item (which ends a paragraph or a list item's text)?
+const mdOpens = (lines, i) => MD_FENCE.test(lines[i]) || MD_HEAD.test(lines[i]) || MD_RULE.test(lines[i])
+  || MD_QUOTE.test(lines[i]) || mdTableAt(lines, i);
+const mdTask = (text) => { const m = /^\[([ xX])\]\s+(.*)$/.exec(text); return m ? { lines: [m[2]], done: m[1] !== " " } : { lines: [text], done: null }; };
+const mdList = (ordered, items, start) => {
+  const tag = ordered ? "ol" : "ul", tasks = items.some((it) => it.done !== null);
+  const li = (it) => `<li${it.done === null ? "" : ` class="md-task${it.done ? " done" : ""}"`}>`
+    + (it.done === null ? "" : `<span class="md-box" role="img" aria-label="${it.done ? "done" : "to do"}"></span>`)
+    + mdText(it.lines) + (it.kids ? mdList(it.kids.ordered, it.kids.items, 1) : "") + "</li>";
+  return `<${tag}${tasks ? ` class="md-tasks"` : ""}${ordered && start !== 1 ? ` start="${start}"` : ""}>${items.map(li).join("")}</${tag}>`;
+};
+// Lines → [{ html, p }]; p marks a plain paragraph.
+function mdBlocks(lines, depth) {
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    let m;
+    if (!line.trim()) { i++; continue; }
+    if ((m = MD_FENCE.exec(line))) {
+      const body = [];
+      const closes = (l) => { const c = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(l); return !!c && c[1][0] === m[1][0] && c[1].length >= m[1].length; };
+      for (i++; i < lines.length && !closes(lines[i]); i++) body.push(lines[i]);
+      i++;
+      out.push({ html: `<pre class="md-pre"><code${m[2] ? ` class="lang-${esc(m[2])}"` : ""}>${esc(body.join("\n"))}</code></pre>` });
+      continue;
+    }
+    if ((m = MD_HEAD.exec(line))) { out.push({ html: `<${m[1].length === 3 ? "h4" : "h5"} class="md-h">${inline(m[2])}</${m[1].length === 3 ? "h4" : "h5"}>` }); i++; continue; }
+    if (MD_RULE.test(line)) { out.push({ html: "<hr>" }); i++; continue; }
+    if (MD_QUOTE.test(line)) {
+      const inner = [];
+      for (; i < lines.length && MD_QUOTE.test(lines[i]); i++) inner.push(lines[i].replace(MD_QUOTE, ""));
+      const a = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i.exec(inner[0]);
+      const render = (ls) => (depth < 2 ? mdBlocks(ls, depth + 1).map((b) => b.html).join("") : `<p>${mdText(ls.filter((l) => l.trim()))}</p>`);
+      if (a) {
+        const [tone, label] = MD_ALERTS[a[1].toUpperCase()];
+        const rest = (a[2] ? [a[2]] : []).concat(inner.slice(1));
+        out.push({ html: `<div class="callout c-${tone}" role="note"><div class="callout-h"><span class="callout-l">${label}</span></div>${rest.some((l) => l.trim()) ? `<div class="callout-b">${render(rest)}</div>` : ""}</div>` });
+      } else out.push({ html: `<blockquote class="md-quote">${render(inner)}</blockquote>` });
+      continue;
+    }
+    if (mdTableAt(lines, i)) {
+      const head = mdCells(lines[i]);
+      const align = mdCells(lines[i + 1]).map((c) => (/^:-+:$/.test(c) ? " class=\"al-c\"" : /-:$/.test(c) ? " class=\"al-r\"" : ""));
+      const rows = [];
+      for (i += 2; i < lines.length && lines[i].includes("|") && lines[i].trim(); i++) rows.push(mdCells(lines[i]));
+      const cells = (r, tag) => head.map((_, k) => `<${tag}${align[k]}>${inline(r[k] ?? "")}</${tag}>`).join("");
+      out.push({ html: `<div class="md-table"><table><thead><tr>${cells(head, "th")}</tr></thead><tbody>${rows.map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody></table></div>` });
+      continue;
+    }
+    if ((m = MD_ITEM.exec(line))) {
+      const ordered = /\d/.test(m[2]), start = ordered ? Number(m[2].slice(0, -1)) : 1, items = [];
+      while (i < lines.length) {
+        const l = lines[i];
+        if (!l.trim()) {
+          // A blank line ends the list unless the next text is another item of it.
+          let j = i + 1;
+          while (j < lines.length && !lines[j].trim()) j++;
+          const n = j < lines.length && MD_ITEM.exec(lines[j]);
+          if (n && (n[1].length >= 2 ? items.length > 0 : /\d/.test(n[2]) === ordered)) { i = j; continue; }
+          break;
+        }
+        const it = MD_ITEM.exec(l), last = items[items.length - 1];
+        if (it && it[1].length >= 2 && last) {
+          if (!last.kids) last.kids = { ordered: /\d/.test(it[2]), items: [] };
+          last.kids.items.push(mdTask(it[3]));
+        } else if (it) {
+          if (/\d/.test(it[2]) !== ordered) break;
+          items.push(mdTask(it[3]));
+        } else if (mdOpens(lines, i)) break;
+        else (last.kids && /^ {2,}/.test(l) ? last.kids.items[last.kids.items.length - 1] : last).lines.push(l);
+        i++;
+      }
+      out.push({ html: mdList(ordered, items, start) });
+      continue;
+    }
+    const para = [];
+    for (; i < lines.length && lines[i].trim() && !(para.length && (mdOpens(lines, i) || MD_ITEM.test(lines[i]))); i++) para.push(lines[i]);
+    out.push({ html: `<p>${mdText(para)}</p>`, p: true });
+  }
+  return out;
+}
+function md(text) {
+  const src = String(text ?? "").replace(/\r\n?/g, "\n");
+  const blocks = mdBlocks(src.split("\n"), 0);
+  if (!blocks.length || (blocks.length === 1 && blocks[0].p)) return inline(src);
+  return blocks.map((b) => b.html).join("");
+}
 // ---- markdown END ----
+// ---- figure BEGIN ----
+// Figure renderer for grill-with-ui (docs/rich-grill-design.md, "Figures").
+// Pure, zero dependencies, no imports: page.html inlines this file between
+// markers, so internal names carry a fig prefix to avoid clashing with page code.
+// validateFigure(spec) -> null | one-line error. renderFigure(spec, {palette}) -> <svg> string.
+
+const FIG_TONES = ["default", "accent", "ok", "warn", "risk", "muted"];
+const FIG_STYLES = ["solid", "dashed"];
+const FIG_ID = /^[A-Za-z0-9_-]{1,32}$/;
+const FIG_FILE = /^figures\/[a-z0-9-]+\.svg$/;
+const FIG_LIMITS = { nodes: 16, edges: 24, panels: 4, actors: 8, steps: 30, label: 60, note: 120, caption: 200, grid: 12 };
+
+// Default palette: page CSS variables, with the light values as fallbacks.
+const figVar = (name, hex) => `var(--${name}, ${hex})`;
+const LIGHT_PALETTE = {
+  bg: "#ffffff", ground: "#f7f4ee", ink: "#1f1c18", ink2: "#625b51", ink3: "#9a9285", rule: "#e6e0d4",
+  onFill: "#ffffff", accent: "#9a3a26", accentSoft: "#fbefeb", ok: "#3d6b4a", okSoft: "#e3eee5",
+  warn: "#b8791f", warnSoft: "#f8ecd2", risk: "#9a3a26", riskSoft: "#fbefeb",
+  font: `-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`,
+};
+const FIG_VARS = { bg: "panel", ground: "bg", ink: "ink", ink2: "ink-2", ink3: "ink-3", rule: "rule", onFill: "on-fill",
+  accent: "accent", accentSoft: "accent-soft", ok: "ok", okSoft: "ok-soft", warn: "stage", warnSoft: "stage-soft",
+  risk: "careful", riskSoft: "careful-soft" };
+const THEME_PALETTE = Object.fromEntries(Object.entries(LIGHT_PALETTE)
+  .map(([k, v]) => [k, FIG_VARS[k] ? figVar(FIG_VARS[k], v) : v]));
+
+// ---- validation ----
+function figCheckObj(o, path, allowed, required) {
+  if (!o || typeof o !== "object" || Array.isArray(o)) return `${path}: must be an object`;
+  for (const k of Object.keys(o)) if (!allowed.includes(k)) return `${path}: unknown field "${k}" (allowed: ${allowed.join(", ")})`;
+  for (const k of required) if (o[k] === undefined) return `${path}: missing "${k}"`;
+  return null;
+}
+function figCheckText(v, path, max, required) {
+  if (v === undefined && !required) return null;
+  if (typeof v !== "string" || !v.trim()) return `${path}: must be a non-empty string`;
+  if (v.length > max) return `${path}: longer than ${max} chars`;
+  return null;
+}
+function figCheckEnum(v, path, list) {
+  return v === undefined || list.includes(v) ? null : `${path}: must be one of ${list.join("|")}`;
+}
+function figCheckList(v, path, min, max) {
+  if (!Array.isArray(v)) return `${path}: must be an array`;
+  if (v.length < min || v.length > max) return `${path}: needs ${min}–${max} items, got ${v.length}`;
+  return null;
+}
+function figCheckInt(v, path) {
+  return v === undefined || (Number.isInteger(v) && v >= 0 && v < FIG_LIMITS.grid) ? null : `${path}: must be an integer 0–${FIG_LIMITS.grid - 1}`;
+}
+function figCheckIds(items, path) {
+  const seen = new Set();
+  for (const [i, it] of items.entries()) {
+    if (typeof it.id !== "string" || !FIG_ID.test(it.id)) return `${path}[${i}].id: must match ${FIG_ID}`;
+    if (seen.has(it.id)) return `${path}[${i}].id: duplicate id "${it.id}"`;
+    seen.add(it.id);
+  }
+  return null;
+}
+function figCheckFlow(f, path) {
+  let e = figCheckList(f.nodes, `${path}nodes`, 1, FIG_LIMITS.nodes);
+  if (e) return e;
+  for (const [i, n] of f.nodes.entries()) {
+    const p = `${path}nodes[${i}]`;
+    e = figCheckObj(n, p, ["id", "label", "col", "row", "tone", "note"], ["id", "label"])
+      || figCheckText(n.label, `${p}.label`, FIG_LIMITS.label, true) || figCheckText(n.note, `${p}.note`, FIG_LIMITS.note)
+      || figCheckInt(n.col, `${p}.col`) || figCheckInt(n.row, `${p}.row`) || figCheckEnum(n.tone, `${p}.tone`, FIG_TONES);
+    if (e) return e;
+  }
+  if ((e = figCheckIds(f.nodes, `${path}nodes`))) return e;
+  const cells = new Map();
+  for (const n of figPlace(f.nodes)) {
+    const key = `${n.col},${n.row}`;
+    if (cells.has(key)) return `${path}nodes: "${cells.get(key)}" and "${n.id}" share col ${n.col} row ${n.row}`;
+    cells.set(key, n.id);
+  }
+  if (f.edges === undefined) return null;
+  if ((e = figCheckList(f.edges, `${path}edges`, 0, FIG_LIMITS.edges))) return e;
+  const ids = new Set(f.nodes.map((n) => n.id));
+  for (const [i, ed] of f.edges.entries()) {
+    const p = `${path}edges[${i}]`;
+    e = figCheckObj(ed, p, ["from", "to", "label", "style"], ["from", "to"])
+      || figCheckText(ed.label, `${p}.label`, FIG_LIMITS.label) || figCheckEnum(ed.style, `${p}.style`, FIG_STYLES);
+    if (e) return e;
+    for (const end of ["from", "to"]) if (!ids.has(ed[end])) return `${p}.${end}: unknown node id "${ed[end]}"`;
+    if (ed.from === ed.to) return `${p}: an edge cannot connect "${ed.from}" to itself`;
+  }
+  return null;
+}
+
+function validateFigure(spec) {
+  const top = ["type", "kind", "caption"];
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) return "figure: must be an object";
+  if (spec.type !== undefined && spec.type !== "figure") return `figure.type: must be "figure"`;
+  const kind = spec.kind ?? (spec.file !== undefined ? "file" : undefined);
+  let e = figCheckText(spec.caption, "caption", FIG_LIMITS.caption);
+  if (e) return e;
+  if (kind === "file") {
+    if ((e = figCheckObj(spec, "figure", [...top, "file"], ["file"]))) return e;
+    return typeof spec.file === "string" && FIG_FILE.test(spec.file) ? null : `file: must match ${FIG_FILE}`;
+  }
+  if (kind === "flow") return figCheckObj(spec, "figure", [...top, "nodes", "edges"], ["nodes"]) || figCheckFlow(spec, "");
+  if (kind === "compare") {
+    if ((e = figCheckObj(spec, "figure", [...top, "panels"], ["panels"]) || figCheckList(spec.panels, "panels", 2, FIG_LIMITS.panels))) return e;
+    for (const [i, p] of spec.panels.entries()) {
+      const path = `panels[${i}]`;
+      e = figCheckObj(p, path, ["option", "title", "nodes", "edges"], ["option", "title", "nodes"])
+        || figCheckText(p.option, `${path}.option`, 3, true) || figCheckText(p.title, `${path}.title`, FIG_LIMITS.label, true)
+        || figCheckFlow(p, `${path}.`);
+      if (e) return e;
+    }
+    return null;
+  }
+  if (kind === "sequence") {
+    if ((e = figCheckObj(spec, "figure", [...top, "actors", "steps"], ["actors", "steps"]) || figCheckList(spec.actors, "actors", 2, FIG_LIMITS.actors))) return e;
+    for (const [i, a] of spec.actors.entries()) {
+      e = figCheckObj(a, `actors[${i}]`, ["id", "label"], ["id", "label"]) || figCheckText(a.label, `actors[${i}].label`, FIG_LIMITS.label, true);
+      if (e) return e;
+    }
+    if ((e = figCheckIds(spec.actors, "actors") || figCheckList(spec.steps, "steps", 1, FIG_LIMITS.steps))) return e;
+    const ids = new Set(spec.actors.map((a) => a.id));
+    for (const [i, s] of spec.steps.entries()) {
+      const p = `steps[${i}]`;
+      e = figCheckObj(s, p, ["from", "to", "label", "style", "note"], ["from", "to", "label"])
+        || figCheckText(s.label, `${p}.label`, FIG_LIMITS.label, true) || figCheckText(s.note, `${p}.note`, FIG_LIMITS.note)
+        || figCheckEnum(s.style, `${p}.style`, FIG_STYLES);
+      if (e) return e;
+      for (const end of ["from", "to"]) if (!ids.has(s[end])) return `${p}.${end}: unknown actor id "${s[end]}"`;
+    }
+    return null;
+  }
+  return `figure.kind: must be one of flow|compare|sequence|file`;
+}
+
+// ---- text ----
+const figEsc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const figN = (v) => String(Math.round(v * 10) / 10);
+function figMeasure(text, size, bold) {
+  let w = 0;
+  for (const ch of text) {
+    if (" ilI.,:;|!'()[]{}/\\".includes(ch) || ch === "f" || ch === "j" || ch === "t" || ch === "r") w += 0.32;
+    else if ("mwMW@%".includes(ch)) w += 0.86;
+    else if (/[A-Z0-9#&]/.test(ch)) w += 0.66;
+    else w += 0.55;
+  }
+  return w * size * (bold ? 1.07 : 1);
+}
+function figFit(word, max, size, bold) {
+  let s = word;
+  while (s.length > 1 && figMeasure(s + "…", size, bold) > max) s = s.slice(0, -1);
+  return s + "…";
+}
+// Greedy word wrap into at most `lines` lines; the last line ends in "…" if text is left over.
+function figWrap(text, max, size, bold, lines = 2) {
+  const words = String(text).trim().split(/\s+/);
+  const out = [];
+  let cur = "";
+  while (words.length) {
+    const w = words[0];
+    const next = cur ? `${cur} ${w}` : w;
+    if (figMeasure(next, size, bold) <= max) { cur = next; words.shift(); continue; }
+    if (!cur) { cur = figMeasure(w, size, bold) <= max ? w : figFit(w, max, size, bold); words.shift(); }
+    out.push(cur); cur = "";
+    if (out.length === lines) break;
+  }
+  if (cur) out.push(cur);
+  if (words.length && out.length) {
+    const last = out[out.length - 1].replace(/…$/, "");
+    out[out.length - 1] = figMeasure(last + "…", size, bold) <= max ? last + "…" : figFit(last, max, size, bold);
+  }
+  return out.slice(0, lines);
+}
+function figText(lines, x, y, lh, size, fill, extra = "") {
+  const spans = lines.map((l, i) => `<tspan x="${figN(x)}" y="${figN(y + i * lh)}">${figEsc(l)}</tspan>`).join("");
+  return `<text font-size="${size}" fill="${figEsc(fill)}" text-anchor="middle" dominant-baseline="central"${extra}>${spans}</text>`;
+}
+
+// ---- shapes ----
+function figTone(P, tone) {
+  switch (tone) {
+    case "accent": return { fill: P.accentSoft, stroke: P.accent, ink: P.ink };
+    case "ok": return { fill: P.okSoft, stroke: P.ok, ink: P.ink };
+    case "warn": return { fill: P.warnSoft, stroke: P.warn, ink: P.ink };
+    case "risk": return { fill: P.riskSoft, stroke: P.risk, ink: P.ink };
+    case "muted": return { fill: P.ground, stroke: P.ink3, ink: P.ink2, dash: true };
+    default: return { fill: P.bg, stroke: P.ink3, ink: P.ink };
+  }
+}
+function figArrowHead(x, y, dx, dy, fill) {
+  const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, L = 8, W = 4.2;
+  const pts = [[x, y], [x - ux * L - uy * W, y - uy * L + ux * W], [x - ux * L + uy * W, y - uy * L - ux * W]];
+  return `<path d="M${pts.map((p) => `${figN(p[0])} ${figN(p[1])}`).join("L")}Z" fill="${figEsc(fill)}"/>`;
+}
+// Orthogonal polyline with rounded corners, shortened at the end to leave room for the arrowhead.
+function figPolyline(pts, P, dashed) {
+  const [ex, ey] = pts[pts.length - 1], [px, py] = pts[pts.length - 2];
+  const len = Math.hypot(ex - px, ey - py) || 1;
+  const pts2 = pts.slice(0, -1).concat([[ex - ((ex - px) / len) * 6, ey - ((ey - py) / len) * 6]]);
+  let d = `M${figN(pts2[0][0])} ${figN(pts2[0][1])}`;
+  for (let i = 1; i < pts2.length; i++) {
+    const [x, y] = pts2[i];
+    if (i < pts2.length - 1) {
+      const [ax, ay] = pts2[i - 1], [bx, by] = pts2[i + 1];
+      const r = Math.min(8, Math.hypot(x - ax, y - ay) / 2, Math.hypot(bx - x, by - y) / 2);
+      const s1 = Math.hypot(x - ax, y - ay) || 1, s2 = Math.hypot(bx - x, by - y) || 1;
+      d += `L${figN(x - ((x - ax) / s1) * r)} ${figN(y - ((y - ay) / s1) * r)}Q${figN(x)} ${figN(y)} ${figN(x + ((bx - x) / s2) * r)} ${figN(y + ((by - y) / s2) * r)}`;
+    } else d += `L${figN(x)} ${figN(y)}`;
+  }
+  return `<path d="${d}" fill="none" stroke="${figEsc(P.ink2)}" stroke-width="1.4"${dashed ? ` stroke-dasharray="5 4"` : ""}/>`
+    + figArrowHead(ex, ey, ex - px, ey - py, P.ink2);
+}
+function figPill(lines, x, y, P) {
+  const w = Math.max(...lines.map((l) => figMeasure(l, 11))) + 14, h = lines.length * 13 + 6;
+  return `<rect x="${figN(x - w / 2)}" y="${figN(y - h / 2)}" width="${figN(w)}" height="${figN(h)}" rx="${figN(Math.min(h / 2, 9))}" fill="${figEsc(P.bg)}" stroke="${figEsc(P.rule)}"/>`
+    + figText(lines, x, y - (lines.length - 1) * 6.5, 13, 11, P.ink2);
+}
+
+// ---- flow layout ----
+function figPlace(nodes) {
+  const perCol = new Map();
+  return nodes.map((n) => {
+    const col = n.col ?? 0, k = perCol.get(col) ?? 0;
+    perCol.set(col, k + 1);
+    return { ...n, col, row: n.row ?? k };
+  });
+}
+function figFlow(f, P, maxBox = 210) {
+  // Copies: layout fields (lines, x, y) must never land on the caller's spec, or a second render fails validation.
+  const nodes = figPlace(f.nodes), edges = (f.edges ?? []).map((e) => ({ ...e }));
+  const natural = Math.max(...nodes.map((n) => Math.max(figMeasure(n.label, 13, true), n.note ? figMeasure(n.note, 11) * 0.6 : 0)));
+  const W = Math.round(Math.min(maxBox, Math.max(124, natural + 28)));
+  for (const n of nodes) {
+    n.lines = figWrap(n.label, W - 24, 13, true);
+    n.noteLines = n.note ? figWrap(n.note, W - 20, 11, false) : [];
+    n.h = Math.max(44, 22 + n.lines.length * 17 + (n.noteLines.length ? 4 + n.noteLines.length * 14 : 0));
+  }
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const e of edges) e.lines = e.label ? figWrap(e.label, 140, 11, false) : [];
+  const pillW = (e) => (e.lines.length ? Math.max(...e.lines.map((l) => figMeasure(l, 11))) + 14 : 0);
+  const across = edges.filter((e) => byId.get(e.from).col !== byId.get(e.to).col);
+  const down = edges.filter((e) => byId.get(e.from).col === byId.get(e.to).col);
+  const gapX = Math.min(190, Math.max(64, ...across.map((e) => pillW(e) + 34)));
+  const gapY = Math.max(38, ...down.map((e) => (e.lines.length ? e.lines.length * 13 + 30 : 0)));
+  const cols = Math.max(...nodes.map((n) => n.col)) + 1, rows = Math.max(...nodes.map((n) => n.row)) + 1;
+  const rowH = Array.from({ length: rows }, (_, r) => Math.max(44, ...nodes.filter((n) => n.row === r).map((n) => n.h)));
+  const rowY = rowH.reduce((acc, h, i) => (acc.push(i ? acc[i - 1] + rowH[i - 1] + gapY : 0), acc), []);
+  for (const n of nodes) {
+    n.x = n.col * (W + gapX); n.y = rowY[n.row] + (rowH[n.row] - n.h) / 2;
+    n.cx = n.x + W / 2; n.cy = n.y + n.h / 2;
+  }
+  // Ports: edges sharing a node side are spread along it, ordered by the far end, so lines never stack.
+  const ends = edges.map((e) => {
+    const a = byId.get(e.from), b = byId.get(e.to);
+    if (a.col === b.col) return b.row > a.row ? ["b", "t"] : ["t", "b"];
+    return b.col > a.col ? ["r", "l"] : ["l", "r"];
+  });
+  const sides = new Map();
+  edges.forEach((e, i) => [[e.from, e.to, 0], [e.to, e.from, 1]].forEach(([id, other, k]) => {
+    const key = `${id}:${ends[i][k]}`, o = byId.get(other);
+    if (!sides.has(key)) sides.set(key, []);
+    sides.get(key).push({ i, k, sort: "lr".includes(ends[i][k]) ? o.cy : o.cx });
+  }));
+  const port = new Map();
+  for (const [key, list] of sides) {
+    list.sort((p, q) => p.sort - q.sort || p.i - q.i);
+    const node = byId.get(key.split(":")[0]), len = "lr".includes(key.slice(-1)) ? node.h : W;
+    const step = list.length > 1 ? Math.min(22, (len * 0.7) / (list.length - 1)) : 0;
+    list.forEach((p, j) => port.set(`${p.i}:${p.k}`, (j - (list.length - 1) / 2) * step));
+  }
+  // A straight (same row or column) edge takes the offsets of its less crowded end, so it stays straight.
+  edges.forEach((e, i) => {
+    const a = byId.get(e.from), b = byId.get(e.to);
+    if (a.col !== b.col && a.row !== b.row) return;
+    const na = sides.get(`${e.from}:${ends[i][0]}`).length, nb = sides.get(`${e.to}:${ends[i][1]}`).length;
+    if (na > nb) port.set(`${i}:0`, port.get(`${i}:1`));
+    if (nb > na) port.set(`${i}:1`, port.get(`${i}:0`));
+  });
+  const at = (n, side, off) => side === "r" ? [n.x + W, n.cy + off] : side === "l" ? [n.x, n.cy + off]
+    : side === "t" ? [n.cx + off, n.y] : [n.cx + off, n.y + n.h];
+  let out = "";
+  const labels = [];
+  edges.forEach((e, i) => {
+    const a = byId.get(e.from), b = byId.get(e.to);
+    const oa = port.get(`${i}:0`), ob = port.get(`${i}:1`);
+    const [sx, sy] = at(a, ends[i][0], oa), [ex, ey] = at(b, ends[i][1], ob);
+    let pts, lx, ly;
+    if (a.col === b.col) {
+      const mid = (sy + ey) / 2;
+      pts = sx === ex ? [[sx, sy], [ex, ey]] : [[sx, sy], [sx, mid], [ex, mid], [ex, ey]];
+      lx = (sx + ex) / 2 + Math.sign(oa) * (pillW(e) / 2 + 4); ly = mid;
+    } else if (a.row === b.row) {
+      const mx = (sx + ex) / 2;
+      pts = sy === ey ? [[sx, sy], [ex, ey]] : [[sx, sy], [mx, sy], [mx, ey], [ex, ey]];
+      const ph = e.lines.length * 13 + 6;
+      lx = mx; ly = (sy + ey) / 2 + (oa ? Math.sign(oa) * (ph / 2 - 2) : 0);
+    } else {
+      const mx = ex - Math.sign(ex - sx) * gapX / 2;
+      pts = [[sx, sy], [mx, sy], [mx, ey], [ex, ey]];
+      lx = mx; ly = (sy + ey) / 2;
+    }
+    out += figPolyline(pts, P, e.style === "dashed");
+    if (e.lines.length) labels.push(figPill(e.lines, lx, ly, P));
+  });
+  for (const n of nodes) {
+    const t = figTone(P, n.tone);
+    out += `<rect x="${figN(n.x)}" y="${figN(n.y)}" width="${W}" height="${figN(n.h)}" rx="8" fill="${figEsc(t.fill)}" stroke="${figEsc(t.stroke)}" stroke-width="1.3"${t.dash ? ` stroke-dasharray="4 3"` : ""}/>`;
+    const textH = n.lines.length * 17 + (n.noteLines.length ? 4 + n.noteLines.length * 14 : 0);
+    const top = n.cy - textH / 2;
+    out += figText(n.lines, n.cx, top + 8.5, 17, 13, t.ink, ` font-weight="600"`);
+    if (n.noteLines.length) out += figText(n.noteLines, n.cx, top + n.lines.length * 17 + 4 + 7, 14, 11, P.ink2);
+  }
+  return { w: cols * W + (cols - 1) * gapX, h: rowY[rows - 1] + rowH[rows - 1], body: out + labels.join("") };
+}
+
+// ---- compare ----
+function figCompare(spec, P) {
+  const flows = spec.panels.map((p) => figFlow(p, P, 180));
+  const pad = 18, gap = 16;
+  const heads = spec.panels.map((p, i) => figWrap(p.title, Math.max(flows[i].w, 150) - 34, 14, true));
+  const headH = Math.max(...heads.map((h) => h.length)) * 18 + 40;
+  const panelH = headH + Math.max(...flows.map((f) => f.h)) + pad;
+  let x = 0, out = "";
+  spec.panels.forEach((p, i) => {
+    const f = flows[i], pw = Math.max(f.w, 150) + pad * 2;
+    out += `<g transform="translate(${figN(x)} 0)">`
+      + `<rect x="0.5" y="0.5" width="${figN(pw - 1)}" height="${figN(panelH - 1)}" rx="10" fill="none" stroke="${figEsc(P.rule)}" stroke-width="1"/>`
+      + `<circle cx="${pad + 11}" cy="${pad + 9}" r="11" fill="${figEsc(P.accent)}"/>`
+      + figText([String(p.option).slice(0, 3)], pad + 11, pad + 9, 0, 12, P.onFill, ` font-weight="700"`)
+      + heads[i].map((l, j) => `<text x="${pad + 30}" y="${figN(pad + 9 + j * 18)}" font-size="14" font-weight="600" fill="${figEsc(P.ink)}" dominant-baseline="central">${figEsc(l)}</text>`).join("")
+      + `<g transform="translate(${figN((pw - f.w) / 2)} ${figN(headH)})">${f.body}</g></g>`;
+    x += pw + gap;
+  });
+  return { w: x - gap, h: panelH, body: out };
+}
+
+// ---- sequence ----
+function figSequence(spec, P) {
+  const actors = spec.actors, idx = new Map(actors.map((a, i) => [a.id, i]));
+  const headW = Math.round(Math.min(170, Math.max(96, ...actors.map((a) => figMeasure(a.label, 13, true) + 26))));
+  const heads = actors.map((a) => figWrap(a.label, headW - 18, 13, true));
+  const headH = Math.max(...heads.map((h) => h.length)) * 17 + 18;
+  let colGap = headW + 34;
+  for (const s of spec.steps) {
+    const span = Math.abs(idx.get(s.to) - idx.get(s.from));
+    if (span) colGap = Math.max(colGap, Math.min(260, figMeasure(s.label, 12) + 40) / span);
+  }
+  colGap = Math.round(Math.min(260, colGap));
+  const lx = (i) => headW / 2 + i * colGap;
+  const selfLast = spec.steps.some((s) => s.from === s.to && idx.get(s.from) === actors.length - 1);
+  let y = headH + 26, rows = "";
+  for (const s of spec.steps) {
+    const i = idx.get(s.from), j = idx.get(s.to), dashed = s.style === "dashed";
+    const self = i === j, width = self ? colGap - 60 : Math.abs(j - i) * colGap - 28;
+    const lines = figWrap(s.label, Math.max(80, self && i === actors.length - 1 ? 150 : width), 12, false);
+    const notes = s.note ? figWrap(s.note, Math.max(110, self ? colGap - 60 : width), 11, false) : [];
+    y += lines.length * 15;
+    const dash = dashed ? ` stroke-dasharray="5 4"` : "";
+    if (self) {
+      const x = lx(i), w = 30, h = 20;
+      rows += `<path d="M${figN(x)} ${figN(y)}H${figN(x + w)}V${figN(y + h)}H${figN(x + 7)}" fill="none" stroke="${figEsc(P.ink2)}" stroke-width="1.4"${dash}/>`
+        + figArrowHead(x + 1, y + h, -1, 0, P.ink2);
+      rows += lines.map((l, k) => `<text x="${figN(x + w + 8)}" y="${figN(y + 3 + k * 15 - (lines.length - 1) * 15)}" font-size="12" fill="${figEsc(P.ink)}" dominant-baseline="central">${figEsc(l)}</text>`).join("");
+      rows += notes.map((l, k) => `<text x="${figN(x + w + 8)}" y="${figN(y + h + 2 + k * 14)}" font-size="11" font-style="italic" fill="${figEsc(P.ink2)}" dominant-baseline="central">${figEsc(l)}</text>`).join("");
+      y += h + Math.max(0, notes.length * 14 - 8) + 18;
+    } else {
+      const x1 = lx(i), x2 = lx(j), dir = j > i ? 1 : -1;
+      rows += figPolyline([[x1, y], [x2 - dir * 1, y]], P, dashed);
+      rows += figText(lines, (x1 + x2) / 2, y - 9 - (lines.length - 1) * 15, 15, 12, P.ink);
+      if (notes.length) rows += figText(notes, (x1 + x2) / 2, y + 13, 14, 11, P.ink2, ` font-style="italic"`);
+      y += 22 + notes.length * 14;
+    }
+  }
+  const h = y + 6;
+  let out = actors.map((a, i) => `<line x1="${figN(lx(i))}" y1="${headH}" x2="${figN(lx(i))}" y2="${figN(h)}" stroke="${figEsc(P.ink3)}" stroke-width="1" stroke-dasharray="3 4"/>`).join("");
+  out += actors.map((a, i) => `<rect x="${figN(lx(i) - headW / 2)}" y="0" width="${headW}" height="${headH}" rx="8" fill="${figEsc(P.accentSoft)}" stroke="${figEsc(P.accent)}" stroke-width="1.3"/>`
+    + figText(heads[i], lx(i), headH / 2 - (heads[i].length - 1) * 8.5, 17, 13, P.ink, ` font-weight="600"`)).join("");
+  return { w: lx(actors.length - 1) + headW / 2 + (selfLast ? 150 : 0), h, body: out + rows };
+}
+
+// ---- entry ----
+function renderFigure(spec, { palette } = {}) {
+  const err = validateFigure(spec);
+  if (err) throw new Error(err);
+  const kind = spec.kind ?? "file";
+  if (kind === "file") return "";
+  const P = { ...THEME_PALETTE, ...(palette || {}) };
+  const r = kind === "flow" ? figFlow(spec, P) : kind === "compare" ? figCompare(spec, P) : figSequence(spec, P);
+  const m = 16, w = Math.ceil(r.w + m * 2), h = Math.ceil(r.h + m * 2);
+  const title = spec.caption || `${kind} figure`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${figEsc(title)}" font-family="${figEsc(P.font)}">`
+    + `<title>${figEsc(title)}</title><rect width="${w}" height="${h}" fill="${figEsc(P.bg)}"/>`
+    + `<g transform="translate(${m} ${m})">${r.body}</g></svg>`;
+}
+// ---- figure END ----
+// ---- content blocks (docs/rich-grill-design.md, "Content blocks"; agent guide: blocks.md) ----
+// md() output in a box: one plain paragraph stays in the tag the page always used, so an old card
+// renders as before; block markdown needs a <div> (a <p> cannot hold a list). `lead` (e.g.
+// "<b>Why B.</b> ") joins the first paragraph.
+const BLOCK_HTML = /^<(?:p|ul|ol|pre|blockquote|div|h4|h5|hr)[\s>]/;
+function mdBox(tag, cls, text, lead = "") {
+  const h = md(text);
+  if (!BLOCK_HTML.test(h)) return `<${tag} class="${cls} mdx">${lead}${h}</${tag}>`;
+  return `<div class="${cls} mdx">${!lead ? h : h.startsWith("<p>") ? "<p>" + lead + h.slice(3) : `<p>${lead}</p>${h}`}</div>`;
+}
+const CALLOUT_LABEL = { info: "Note", tip: "Tip", insight: "Insight", warn: "Warning", risk: "Risk" };
+const SCALE_TONE = { good: 1, mixed: 1, poor: 1, neutral: 1 };
+const VERDICT_LABEL = { use: "Use", consider: "Consider", avoid: "Avoid" };
+const FIG_FILE_RE = /^figures\/[a-z0-9-]+\.svg$/;
+// Shown in the top section of a card: fold false, or by default risk/warn callouts and figures.
+const isTopBlock = (b) => b.fold === false || (b.fold !== true && (b.type === "figure" || (b.type === "callout" && (b.tone === "risk" || b.tone === "warn"))));
+const blockList = (v, max) => (Array.isArray(v) ? v.filter((b) => b && typeof b === "object" && typeof b.type === "string").slice(0, max) : []);
+const arr = (v) => (Array.isArray(v) ? v : []);
+const bText = (t, cls = "") => mdBox("div", "b-text" + (cls ? " " + cls : ""), t);
+const toneOf = (t) => (Object.hasOwn(SCALE_TONE, t) ? t : "neutral");
+const hostOf = (href) => { try { return new URL(href).hostname.replace(/^www\./, ""); } catch { return "source"; } };
+const extLink = (href, label, cls) => `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+const BLOCK_RENDER = {
+  callout: (b) => { const t = Object.hasOwn(CALLOUT_LABEL, b.tone) ? b.tone : "info";
+    return `<div class="block callout c-${t}" role="note"><div class="callout-h"><span class="callout-l">${CALLOUT_LABEL[t]}</span>${strOf(b.title) ? `<b class="callout-title">${inline(b.title)}</b>` : ""}</div>${bText(b.text, "callout-b")}</div>`; },
+  list: (b) => { const check = b.style === "check", tag = b.style === "numbered" ? "ol" : "ul";
+    const li = (it) => { const o = it && typeof it === "object" ? it : { text: it, done: false };
+      return check ? `<li class="md-task${o.done === true ? " done" : ""}"><span class="md-box" role="img" aria-label="${o.done === true ? "done" : "to do"}"></span>${md(o.text)}</li>` : `<li>${md(o.text)}</li>`; };
+    return `<div class="block b-list mdx"><${tag}${check ? ` class="md-tasks"` : ""}>${arr(b.items).map(li).join("")}</${tag}></div>`; },
+  table: (b) => { const hl = Number.isInteger(b.highlight) ? b.highlight : -1, cols = arr(b.columns), c = (i) => (i === hl ? ` class="hl"` : "");
+    return `<figure class="block b-table"><div class="b-scroll"><table><thead><tr>${cols.map((x, i) => `<th${c(i)}>${inline(x)}</th>`).join("")}</tr></thead><tbody>${arr(b.rows).map((r) =>
+      `<tr>${cols.map((_, i) => `<td${c(i)}>${mdBox("div", "b-cell", arr(r)[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${strOf(b.caption) ? `<figcaption>${inline(b.caption)}</figcaption>` : ""}</figure>`; },
+  code: (b) => `<figure class="block b-code"><div class="b-code-h"><span class="b-lang">${esc(strOf(b.lang) || "code")}</span><button type="button" class="b-copy" title="Copy to the clipboard">Copy</button></div><pre><code>${esc(b.text)}</code></pre>${strOf(b.caption) ? `<figcaption>${inline(b.caption)}</figcaption>` : ""}</figure>`,
+  quote: (b) => { const src = strOf(b.source), href = typeof b.href === "string" && isSafeMdUrl(b.href) ? b.href : "";
+    return `<figure class="block b-quote"><blockquote>${bText(b.text)}</blockquote>${src || href ? `<figcaption>— ${href ? extLink(href, esc(src || hostOf(href)) + " ↗", "b-src") : inline(src)}</figcaption>` : ""}</figure>`; },
+  beforeAfter: (b) => { const side = (x, k, def) => { const o = x && typeof x === "object" ? x : {}; return `<div class="b-ba-side ${k}"><div class="b-ba-l">${inline(strOf(o.title) || def)}</div>${bText(o.text)}</div>`; };
+    return `<div class="block b-ba">${side(b.before, "before", "Before")}<div class="b-ba-arrow" aria-hidden="true">→</div>${side(b.after, "after", "After")}</div>`; },
+  metric: (b) => `<div class="block b-metric">${arr(b.items).map((it) => `<div class="b-tile t-${toneOf(it && it.tone)}"><div class="b-tile-l">${inline(it.label)}</div><div class="b-tile-v">${esc(it.value)}</div>${strOf(it.hint) ? `<div class="b-tile-h">${inline(it.hint)}</div>` : ""}</div>`).join("")}</div>`,
+  steps: (b) => `<ol class="block b-steps">${arr(b.items).map((it, i) => `<li><span class="b-step-n">${i + 1}</span><div class="b-step-c"><b>${inline(it.title)}</b>${strOf(it.text) ? bText(it.text) : ""}</div></li>`).join("")}</ol>`,
+  scenario: (b) => `<div class="block b-scn t-${toneOf(b.tone)}"><div class="b-scn-h"><span class="b-label">Scenario</span>${strOf(b.title) ? `<b>${inline(b.title)}</b>` : ""}</div>${bText(b.text)}${strOf(b.outcome) ? `<div class="b-scn-o"><span class="b-label">Outcome</span>${bText(b.outcome)}</div>` : ""}</div>`,
+  patterns: (b) => `<div class="block b-pat"><div class="b-pat-h b-label">Patterns and prior art</div>${arr(b.items).map((it) => { const v = Object.hasOwn(VERDICT_LABEL, it.verdict) ? it.verdict : "consider";
+    return `<div class="b-pat-i v-${v}"><span class="b-verdict">${VERDICT_LABEL[v]}</span><div><b class="b-pat-n">${inline(it.name)}</b>${typeof it.href === "string" && isSafeMdUrl(it.href) ? extLink(it.href, esc(hostOf(it.href)) + " ↗", "b-src") : ""}${bText(it.text)}</div></div>`; }).join("")}</div>`,
+  figure: (b, ctx) => {
+    const { type, fold, ...spec } = b;
+    const cap = strOf(b.caption) ? `<figcaption>${inline(b.caption)}</figcaption>` : "";
+    if (spec.kind === undefined || spec.kind === "file") {
+      if (typeof spec.file !== "string" || !FIG_FILE_RE.test(spec.file)) return "";
+      return `<figure class="block b-fig"><div class="b-fig-box"><img src="${esc(withToken("/figure?f=" + encodeURIComponent(spec.file)))}" alt="${esc(strOf(b.caption) || "Figure")}" loading="lazy"></div>${cap}</figure>`;
+    }
+    // Wide figures shrink to the card down to 70 % of their size, then scroll sideways instead.
+    const box = (svg) => { const w = Number((/ width="(\d+)"/.exec(svg) || [])[1]) || 0; return `<div class="b-fig-box"${w ? ` style="--fig-min:${Math.round(w * 0.7)}px"` : ""}>${svg}</div>`; };
+    if (spec.kind === "compare") {
+      // Side by side, three panels shrink past reading size in a 680px card. validateFigure checks the
+      // whole spec, then each panel is drawn by figure.mjs as its own flow under an option header,
+      // stacked like the options, the recommended one marked.
+      if (validateFigure(spec)) return "";
+      const rec = ctx && ctx.q ? recKeys(ctx.q) : [];
+      return `<figure class="block b-fig b-cmp">${spec.panels.map((p) => `<div class="b-cmp-p${rec.includes(p.option) ? " rec" : ""}"><div class="b-cmp-h"><span class="b-cmp-k">${esc(p.option)}</span><b>${esc(p.title)}</b>${rec.includes(p.option) ? `<span class="b-cmp-tag">Recommended</span>` : ""}</div>${box(renderFigure({ kind: "flow", caption: p.title, nodes: p.nodes, edges: p.edges }))}</div>`).join("")}${cap}</figure>`;
+    }
+    return `<figure class="block b-fig">${box(renderFigure(spec))}${cap}</figure>`; // theme palette: CSS variables, so it follows light/dark
+  },
+};
+// An unknown type (from a newer agent) or a malformed block renders as nothing, never breaks the card.
+const renderBlock = (b, ctx) => { try { return Object.hasOwn(BLOCK_RENDER, b.type) ? BLOCK_RENDER[b.type](b, ctx) : ""; } catch { return ""; } };
+const blocksHtml = (list, ctx) => { const h = list.map((b) => renderBlock(b, ctx)).join(""); return h ? `<div class="blocks">${h}</div>` : ""; };
 const WORKING_GRACE_MS = 5 * 60 * 1000;
 const DRAW_GRACE_MS = 10 * 60 * 1000; // a background draw older than this is treated as stuck: Regenerate comes back
 const DRAW_STUCK_NOTE = "The draw has run over 10 minutes; regenerate to try again.";
@@ -716,7 +1418,7 @@ function renderHeader() {
   const terms = Array.isArray(S.terms) ? S.terms : [];
   $("terms-toggle").textContent = `Terms${terms.length ? " · " + terms.length : ""}`;
   $("terms").innerHTML = terms.length
-    ? terms.map((t) => `<div class="term"><b>${esc(t.term)}</b> — ${md(t.def)}${t.avoid && t.avoid.length ? `<div class="avoid">Avoid: ${t.avoid.map(esc).join(", ")}</div>` : ""}</div>`).join("")
+    ? terms.map((t) => `<div class="term"><b>${esc(t.term)}</b> — ${inline(t.def)}${t.avoid && t.avoid.length ? `<div class="avoid">Avoid: ${t.avoid.map(esc).join(", ")}</div>` : ""}</div>`).join("")
     : `<div class="term" style="color:var(--ink-3)">No terms yet. The agent adds vocabulary here as it settles.</div>`;
   renderDecided();
   const mt = $("map-toggle"); mt.hidden = !qs().length; mt.textContent = activeView() === "map" ? "Questions" : "Map";
@@ -814,7 +1516,7 @@ function renderMain() {
   const ip = impactOf(q);
   const pills = (lv ? `<div class="imp ${lv}"><b>${LEVEL_NAMES[lv]}</b>${q.levelReason ? `<span class="why-l">${esc(q.levelReason)}</span>` : ""}</div>` : "")
     + (ip ? `<div class="imp ip-${ip}" title="What a wrong pick costs the system"><b>${IMPACT_NAMES[ip]}</b></div>` : "");
-  const pill = (pills ? `<div class="pills">${pills}</div>` : "") + (strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${md(q.breaks)}</p>` : "");
+  const pill = (pills ? `<div class="pills">${pills}</div>` : "") + (strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${inline(q.breaks)}</p>` : "");
   const tldr = strOf(q.tldr);
   const pend = pendingActions(q.id);
   const pendAnswer = pend.filter((a) => a.type === "answer").pop() || null;
@@ -829,25 +1531,32 @@ function renderMain() {
   const canMatrix = !yours && options.some((o) => o.ratings && typeof o.ratings === "object" && Object.keys(o.ratings).length);
   const matrix = canMatrix && local.optView === "matrix";
   const anyBreaks = options.some((o) => strOf(o.breaks));
-  const optBreaks = (o) => (strOf(o.breaks) ? `<div class="obreaks"><b>Breaks first:</b> ${md(o.breaks)}</div>` : "");
+  const optBreaks = (o) => (strOf(o.breaks) ? `<div class="obreaks"><b>Breaks first:</b> ${inline(o.breaks)}</div>` : "");
+  // option.detail: block markdown, folded under its option; opening it never stages the option.
+  const optDetail = (o) => { const key = `${q.id}:opt:${o.k}`; return strOf(o.detail) ? `<details class="odetail" data-fold="${esc(key)}"${openFolds.has(key) ? " open" : ""}><summary>More</summary>${mdBox("div", "odetail-b", o.detail)}</details>` : ""; };
   const listItems = matrix ? "" : options.map((o) => {
     const { isRec, pending, cls } = optState(o);
-    return `<li class="opt${cls}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${md(o.text)}${yours ? "" : chipRow(o)}${optBreaks(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
+    return `<li class="opt${cls}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${inline(o.text)}${yours ? "" : chipRow(o)}${optBreaks(o)}${optDetail(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
   }).join("");
   const RATING_WORD = { good: "good", mixed: "mixed", poor: "poor" };
   const matrixHtml = !matrix ? "" : `<table class="matrix"><thead><tr><th></th><th>Option</th>${axes().map((a) => `<th>${esc(a.name)}</th>`).join("")}${anyBreaks ? "<th>Breaks first</th>" : ""}</tr></thead><tbody>${options.map((o) => {
     const { isRec, pending, cls } = optState(o); const r = o.ratings && typeof o.ratings === "object" ? o.ratings : {};
     const cell = (a) => (typeof r[a.key] === "string" && Object.hasOwn(RATING_CLASS, r[a.key]) ? `<span class="chip ${RATING_CLASS[r[a.key]]}" title="${esc(a.name)}: ${esc(r[a.key])}">${RATING_WORD[r[a.key]]}</span>` : `<span class="na" title="${esc(a.name)}: n/a">—</span>`);
-    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${md(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${md(o.breaks)}</td>` : ""}</tr>`;
+    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${inline(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${inline(o.breaks)}</td>` : ""}</tr>`;
   }).join("")}</tbody></table>`;
   const viewToggle = canMatrix ? `<div class="optview" role="group" aria-label="Options view"><button type="button" data-ov="list" class="${matrix ? "" : "on"}">List</button><button type="button" data-ov="matrix" class="${matrix ? "on" : ""}">Matrix</button></div>` : "";
   const opts = listItems + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
-    ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${md(q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
+    ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${mdBox("div", "ans", q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
     + (pendAnswer && pendAnswer.kind === "text" && pendAnswer.text
-    ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="tag">Your answer · sending</div>${md(pendAnswer.text)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
-  const why = recKeys(q).length && yours ? `<p class="why lean"><b>Leaning ${esc(keyLabel(rec))}.</b> ${md(rec.why)}</p><p class="note-taste">This one is yours: the axes do not separate these options, so there are no ratings.</p>`
-    : recKeys(q).length ? `<p class="why"><b>Why ${esc(keyLabel(rec))}.</b> ${md(rec.why)}</p>`
-    : rec.text ? `<p class="why"><b>Suggested.</b> ${md(rec.text)}${rec.why ? " — " + md(rec.why) : ""}</p>` : rec.why ? `<p class="why">${md(rec.why)}</p>` : "";
+    ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="tag">Your answer · sending</div>${mdBox("div", "ans", pendAnswer.text)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
+  const why = recKeys(q).length && yours ? mdBox("p", "why lean", rec.why, `<b>Leaning ${esc(keyLabel(rec))}.</b> `) + `<p class="note-taste">This one is yours: the axes do not separate these options, so there are no ratings.</p>`
+    : recKeys(q).length ? mdBox("p", "why", rec.why, `<b>Why ${esc(keyLabel(rec))}.</b> `)
+    : rec.text ? (rec.why ? mdBox("p", "why", rec.why, `<b>Suggested.</b> ${inline(rec.text)} — `) : `<p class="why"><b>Suggested.</b> ${inline(rec.text)}</p>`) : rec.why ? mdBox("p", "why", rec.why) : "";
+  // Blocks: with a tldr, the top ones (isTopBlock) follow the why and the rest join the body in
+  // the Details fold; without one, the body keeps its old place and every block follows the why.
+  const blocks = blockList(q.blocks, 12);
+  const topBlocks = blocksHtml(tldr ? blocks.filter(isTopBlock) : blocks, { q });
+  const restBlocks = tldr ? blocksHtml(blocks.filter((b) => !isTopBlock(b)), { q }) : "";
   let stagedLine = "";
   if (s.defer) stagedLine = "Staged: defer this question";
   else if (s.reopen) stagedLine = "Staged: reopen this question";
@@ -870,19 +1579,19 @@ function renderMain() {
       <div class="crumb">${crumb.join("")}</div>
       ${pill}
       <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn}</div>
-      ${tldr ? `<p class="tldr">${md(tldr)}</p>` : `<p class="body">${md(q.body)}</p>`}
+      ${tldr ? `<p class="tldr">${inline(tldr)}</p>` : mdBox("p", "body", q.body)}
       ${(opts || matrixHtml) && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${viewToggle}${matrixHtml}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
-      ${why}
-      ${tldr && strOf(q.body) ? `<details class="details" data-fold="${esc(q.id)}"${openFolds.has(q.id) ? " open" : ""}><summary>Details</summary><p class="body">${md(q.body)}</p></details>` : ""}
+      ${why}${topBlocks}
+      ${tldr && (strOf(q.body) || restBlocks) ? `<details class="details" data-fold="${esc(q.id)}"${openFolds.has(q.id) ? " open" : ""}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}</details>` : ""}
       ${stagedLine}${controls}
     </article>`;
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
   main.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => { if (f.open) openFolds.add(f.dataset.fold); else openFolds.delete(f.dataset.fold); }));
   main.querySelectorAll("[data-ov]").forEach((b) => (b.onclick = () => { local.optView = b.dataset.ov; commit(); }));
   if (lk) return;
-  main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
+  main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .odetail, .ref-chip")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
   $("stage-text").onclick = () => { const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
@@ -913,8 +1622,8 @@ function renderDecided() {
   const b = $("decided-toggle"); b.hidden = !qs().length; b.textContent = `Decided · ${done.length}`;
   if (!qs().length) $("decided").classList.remove("show");
   const row = (q, pick) => `<div class="dec ${esc(q.status)}" data-go="${esc(q.id)}"><span class="id">${esc(q.id).toUpperCase()}</span><b>${esc(q.title)}</b>${q.durable === true ? `<span class="durable" title="Hard to reverse, surprising without context, a real trade-off">durable</span>` : ""}
-    <div class="pick">${pick}</div>${strOf(q.tldr) ? `<div class="tl">${md(q.tldr)}</div>` : ""}</div>`;
-  $("decided").innerHTML = (done.length ? `<h4>Decided</h4>` + done.map((q) => row(q, `→ ${md(answerWords(q))}`)).join("") : `<div class="dec-open">Nothing decided yet.</div>`)
+    <div class="pick">${pick}</div>${strOf(q.tldr) ? `<div class="tl">${inline(q.tldr)}</div>` : ""}</div>`;
+  $("decided").innerHTML = (done.length ? `<h4>Decided</h4>` + done.map((q) => row(q, `→ ${inline(answerWords(q))}`)).join("") : `<div class="dec-open">Nothing decided yet.</div>`)
     + (deferred.length ? `<h4>Deferred</h4>` + deferred.map((q) => row(q, "deferred")).join("") : "")
     + `<div class="dec-open">${open} open</div>`;
 }
@@ -969,13 +1678,13 @@ function renderMapCard(aside) {
   const q = byId(mapSel);
   if (!q) { aside.innerHTML = `<div class="head"><h3>Decision map</h3><div class="sub">${qs().length} question${qs().length === 1 ? "" : "s"}</div></div><div class="mapcard"><p>Click a question to see what it depends on and what depends on it.</p></div>`; return; }
   const rec = q.rec || {};
-  const decided = q.status === "answered" ? `<p><b>Decided:</b> ${md(answerWords(q))}</p>`
-    : recKeys(q).length ? `<p><b>Recommended ${esc(keyLabel(rec))}:</b> ${md(recKeys(q).map((k) => ((q.options || []).find((o) => o && o.k === k) || {}).text || k).join(" + "))}</p>`
-    : rec.text ? `<p><b>Suggested:</b> ${md(rec.text)}</p>` : "";
+  const decided = q.status === "answered" ? `<p><b>Decided:</b> ${inline(answerWords(q))}</p>`
+    : recKeys(q).length ? `<p><b>Recommended ${esc(keyLabel(rec))}:</b> ${inline(recKeys(q).map((k) => ((q.options || []).find((o) => o && o.k === k) || {}).text || k).join(" + "))}</p>`
+    : rec.text ? `<p><b>Suggested:</b> ${inline(rec.text)}</p>` : "";
   const { up, down } = lineage(q.id);
   aside.innerHTML = `<div class="head"><h3>Decision map · ${esc(q.status)}</h3><div class="sub">${esc(q.id).toUpperCase()} · round ${esc(q.round)}</div></div>
-    <div class="mapcard"><h4>${esc(q.title)}</h4>${strOf(q.tldr) ? `<p class="tldr">${md(q.tldr)}</p>` : ""}${decided}
-      ${strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${md(q.breaks)}</p>` : ""}
+    <div class="mapcard"><h4>${esc(q.title)}</h4>${strOf(q.tldr) ? `<p class="tldr">${inline(q.tldr)}</p>` : ""}${decided}
+      ${strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${inline(q.breaks)}</p>` : ""}
       <p>${up.size ? `Depends on ${[...up].map((x) => esc(x).toUpperCase()).join(", ")}` : "A root decision"}${down.size ? ` · unlocks ${[...down].map((x) => esc(x).toUpperCase()).join(", ")}` : ""}</p>
       <button id="map-open" class="primary" type="button">Open question</button></div>`;
   $("map-open").onclick = () => { selected = q.id; local.view = "questions"; commit(); };
@@ -988,14 +1697,15 @@ function renderAside() {
   if (!q) { aside.innerHTML = ""; return; }
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
   const thread = Array.isArray(q.thread) ? q.thread : [];
-  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${md(m.text)}</div></div>`).join("")
-    + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${md(a.text)}</div></div>`).join("")
-    + queuedAsks(q.id).map((a) => `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text">${md(a.text)}</div></div>`).join("")
-    + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
+  // An agent message may carry blocks (up to 4) under its text.
+  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text mdx">${md(m.text)}</div>${m.who === "agent" ? blocksHtml(blockList(m.blocks, 4), { q }) : ""}</div>`).join("")
+    + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
+    + queuedAsks(q.id).map((a) => `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
+    + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text mdx">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
   const rec = q.rec || {};
   let explore = "";
   if (q.explore && Array.isArray(q.explore.rows) && q.explore.rows.length) {
-    const li = (xs) => `<ul>${(Array.isArray(xs) ? xs : []).map((x) => `<li>${md(x)}</li>`).join("")}</ul>`;
+    const li = (xs) => `<ul>${(Array.isArray(xs) ? xs : []).map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`;
     explore = `<div class="explore-head">Pros and cons${q.explore.at ? " · " + timeOf(q.explore.at) : ""}</div>
       <table class="procon"><thead><tr><th></th><th>Pros</th><th>Cons</th></tr></thead><tbody>${q.explore.rows.map((r) =>
         `<tr><td class="k${recKeys(q).includes(r.option) ? " rec" : ""}">${esc(r.option)}</td><td class="pro">${li(r.pros)}</td><td class="con">${li(r.cons)}</td></tr>`).join("")}</tbody></table>`;
@@ -1013,9 +1723,9 @@ function renderAside() {
 function renderFeedback(aside) {
   const v = visual(); const lk = locked(); const d = local.drafts.__visual || {};
   const thread = Array.isArray(v.thread) ? v.thread : [];
-  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${md(m.text)}</div></div>`).join("")
-    + pendingOfType("visual-feedback").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${md(a.text)}</div></div>`).join("")
-    + local.vfeedback.map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rmf="${i}" title="Remove">×</a>`}</div>`).join("");
+  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text mdx">${md(m.text)}</div></div>`).join("")
+    + pendingOfType("visual-feedback").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text mdx">${md(a.text)}</div></div>`).join("")
+    + local.vfeedback.map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text mdx">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rmf="${i}" title="Remove">×</a>`}</div>`).join("");
   aside.innerHTML = `
     <div class="head"><h3>Visual feedback</h3><div class="sub">${v.kind === "diagram" ? "Diagram" : "Prototype"} · v${esc(v.version)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
     <div class="msgs">${msgs || `<div class="empty-thread">Nothing yet. Say what is wrong or missing in the visual; the agent redraws it on the next send. If a note contradicts an answered question, that question is reopened for you.</div>`}</div>
@@ -1088,6 +1798,13 @@ $("theme-toggle").onclick = () => {
 };
 applyTheme();
 document.addEventListener("click", (e) => {
+  const cp = e.target.closest(".b-copy");
+  if (cp) {
+    const code = cp.closest(".b-code").querySelector("code").textContent;
+    const done = () => { cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1400); };
+    const fallback = () => { const t = document.createElement("textarea"); t.value = code; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); done(); } catch {} t.remove(); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
+  }
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");
   if (!e.target.closest("#decided") && !e.target.closest("#decided-toggle")) $("decided").classList.remove("show");

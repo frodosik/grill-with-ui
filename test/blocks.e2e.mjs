@@ -92,20 +92,31 @@ try {
   await page.goto(ready.url);
   await page.locator(".item").first().waitFor();
 
-  // The worked example from blocks-example.md.
+  // The worked example from blocks-example.md: what matters is that it renders cleanly and its
+  // folds follow the rules, not the exact blocks it happens to carry today.
   await open("q3");
-  ok(await inTop(".callout.c-risk") === 1 && await inTop(".b-cmp .b-cmp-p svg") === 3, "worked example: risk callout and compare figure (one drawn panel per option) in the top section");
-  ok((await page.locator(".b-cmp-p.rec .b-cmp-k").textContent()) === "B" && await count(".b-cmp-p.rec") === 1, "the recommended option's panel is marked");
-  ok(await inFold(".b-pat") === 1 && await inFold(".b-scn") === 1 && await inFold(".b-metric") === 1, "worked example: patterns, scenario, metric (fold true) under Details");
-  ok(!(await page.locator("details.details").evaluate((d) => d.open)), "Details starts closed on a card with a tldr");
-  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".tldr"), i(".opts"), i(".why"), i(".card > .blocks"), i(".details")]; });
-  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: tldr, options, why, top blocks, Details " + order);
-  ok((await page.locator(".card .details .body .ref-chip").getAttribute("data-path")) === "src/answer/route.ts" && (await page.locator(".card .details .body .ref-chip").getAttribute("data-end")) === "60", "the body's [[path:a-b]] renders as a chip");
-  ok(await count(".b-fig svg text") > 5 && (await page.locator(".b-fig figcaption").first().textContent()) === "Where the decision to answer is made", "compare figure drawn with its caption");
-  ok(await count('.opt[data-opt="A"] .odetail') === 1 && await count('.opt[data-opt="C"] .odetail') === 0, "option detail folded under the options that have one");
-  await page.locator('.opt[data-opt="B"] .odetail summary').click();
-  ok(await page.locator('.opt[data-opt="B"] .odetail').evaluate((d) => d.open) && await count(".opt.staged") === 0 && (await text("#send")) === "Send to Agent", "opening More does not stage the option");
-  ok((await text('.opt[data-opt="B"] .odetail-b')).includes("I don't know"), "option detail renders block markdown");
+  const isTop = (b) => b.fold === false || (b.fold !== true && (b.type === "figure" || (b.type === "callout" && (b.tone === "risk" || b.tone === "warn"))));
+  const wantTop = worked.blocks.filter(isTop).length, wantFold = worked.blocks.length - wantTop;
+  const topN = await page.evaluate(() => document.querySelector(".card > .blocks") ? document.querySelector(".card > .blocks").children.length : 0);
+  const foldN = await page.evaluate(() => document.querySelector(".card details.details .blocks") ? document.querySelector(".card details.details .blocks").children.length : 0);
+  ok(topN === wantTop && foldN === wantFold, `worked example: ${wantTop} top blocks (risk/warn callouts, figures, fold false) and ${wantFold} under Details (got ${topN} + ${foldN})`);
+  const cmp = worked.blocks.find((b) => b.type === "figure" && b.kind === "compare");
+  if (cmp) {
+    ok(await inTop(".b-cmp .b-cmp-p svg") === cmp.panels.length, "compare figure: one drawn panel per option");
+    ok((await page.locator(".b-cmp-p.rec .b-cmp-k").textContent()) === worked.rec.option && await count(".b-cmp-p.rec") === 1, "the recommended option's panel is marked");
+  }
+  ok(await count(".card .fig-ref[data-ref]") >= 1, "the example's figure node with a ref is clickable");
+  const full = worked.level === "careful" || worked.impact === "blocker";
+  ok((await page.locator("details.details").evaluate((d) => d.open)) === full, `Details ${full ? "starts open on a careful/blocker card" : "starts closed"}`);
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".ctx"), i(".tldr"), i(".opts"), i(".why"), i(".card > .blocks"), i(".details")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: context, tldr, options, why, top blocks, Details " + order);
+  ok(await count(".card .ctx .ref-chip") >= 1, "a [[path:a-b]] chip in the context renders as a chip");
+  ok(await count(".card .opt .oargs:not(.more) > .oa-pro") === worked.options.length && await count(".card .opt .oargs:not(.more) > .oa-con") === worked.options.length && await count(".card .opt .oargs:not(.more) > .oa-price") === worked.options.length, "every option shows for, against and price on the first screen");
+  ok(await count(".card .unk li") === worked.unknowns.length, "the unknowns are listed");
+  const withDetail = worked.options.filter((o) => o.detail).map((o) => o.k);
+  ok(withDetail.length > 0 && (await page.locator('.opt .odetail-b').count()) === withDetail.length, "option detail rendered under the options that have one");
+  await page.locator(`.opt[data-opt="${withDetail[0]}"] .odetail summary`).click();
+  ok(await count(".opt.staged") === 0 && (await text("#send")) === "Send to Agent", "toggling More arguments does not stage the option");
 
   // Every block type.
   await open("q4");

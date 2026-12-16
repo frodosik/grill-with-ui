@@ -81,18 +81,18 @@ try {
   ok((await text(".card .rec-hist summary")) === "History (1)" && !(await page.locator(".card .rec-hist").evaluate((d) => d.open)), "History (1), folded");
   await page.locator(".card .rec-hist summary").click();
   ok(/\d{1,2}:\d\d(\s?[AP]M)?\s*A → B · because Uploads time out on big PDFs\./.test((await text(".card .rec-hist li")).replace(/\s+/g, " ")), "the older change lists its time, from → to and reason");
-  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".why"), i(".rec-changed"), i(".rec-hist"), i(".details"), i(".srcfold")]; });
-  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: why, what changed, history, Details, the Sources fold " + order);
-  ok(await count(".card > .sources") === 0 && (await text(".srcfold summary")) === "Sources (4)", "no bottom Sources row on the card: refs fold under Details as Sources (4)");
-  await page.locator(".srcfold summary").click();
-
-  // Sources row: code chips path:line, web chips with the domain first.
-  const src = page.locator(".card .srcfold .sources");
-  ok(JSON.stringify(await src.locator(".ref-chip").allTextContents()) === JSON.stringify(["src/queue.ts:42", "src/queue.ts:1-3"]), "code chips read path:line");
-  ok(JSON.stringify(await src.locator(".src-chip.web .src-host").allTextContents()) === JSON.stringify(["rabbitmq.com", "example.com"]) && (await src.locator(".src-chip.web .src-t").first().textContent()) === "Dead letter exchanges", "web chips: domain, then title");
-  ok((await src.locator(".src-chip.web").first().getAttribute("target")) === "_blank" && (await src.locator(".src-chip.web").first().getAttribute("rel")) === "noopener noreferrer", "web chips open safely in a new tab");
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".why"), i(".rec-changed"), i(".rec-hist"), i(".details")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: why, what changed, history, Details " + order);
+  ok(await count(".card .sources") === 0 && await count(".card .srcfold") === 0, "no Sources on the card: they live in the Path tab");
   const msgSrc = page.locator("aside .msg.agent .sources");
   ok(await msgSrc.locator(".ref-chip").count() === 1 && (await msgSrc.locator(".src-host").textContent()) === "docs.aws.amazon.com", "an agent message carries its own sources row");
+
+  // Sources in the Path tab: the refs first (code chips path:line, web chips with the domain first).
+  await page.locator('aside .tab[data-tab="path"]').click();
+  const src = page.locator("aside .ps-src .sources");
+  ok(JSON.stringify((await src.locator(".ref-chip").allTextContents()).slice(0, 2)) === JSON.stringify(["src/queue.ts:42", "src/queue.ts:1-3"]), "code chips read path:line");
+  ok(JSON.stringify(await src.locator(".src-chip.web .src-host").allTextContents()) === JSON.stringify(["rabbitmq.com", "example.com"]) && (await src.locator(".src-chip.web .src-t").first().textContent()) === "Dead letter exchanges", "web chips: domain, then title");
+  ok((await src.locator(".src-chip.web").first().getAttribute("target")) === "_blank" && (await src.locator(".src-chip.web").first().getAttribute("rel")) === "noopener noreferrer", "web chips open safely in a new tab");
 
   // The snippet popover from a sources chip.
   await src.locator(".ref-chip").first().click();
@@ -135,6 +135,7 @@ try {
   }
   await page.keyboard.press("Escape");
   // The poll re-renders the card; an open popover stays.
+  await page.locator('aside .tab[data-tab="talk"]').click();
   await msgSrc.locator(".ref-chip").click();
   await pop.locator("table").waitFor();
   patch({ note: "a re-render" });
@@ -145,7 +146,7 @@ try {
   // Screenshots: what changed + sources (card top), the thread's sources, both themes.
   for (const t of ["light", "dark"]) {
     await theme(t);
-    const box = await page.locator(".card .why").boundingBox(), end = await page.locator(".card .srcfold").boundingBox();
+    const box = await page.locator(".card .why").boundingBox(), end = await page.locator(".card .details").boundingBox();
     await page.screenshot({ path: join(shots, `changed-sources-${t}.png`), clip: { x: box.x - 16, y: box.y - 16, width: 712, height: end.y + end.height - box.y + 32 } });
     await page.locator("aside").screenshot({ path: join(shots, `thread-sources-${t}.png`) });
   }

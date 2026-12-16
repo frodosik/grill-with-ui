@@ -87,8 +87,9 @@ try {
   await open("q3");
 
   // 2. Context block right under the breaks line, before the title: now · limits · affects.
-  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".breaks"), i(".ctx"), i("h2"), i(".tldr"), i(".opts"), i(".why"), i(".pathsum"), i(".unk"), i(".details"), i(".srcfold")]; });
-  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: breaks, context, title, tldr, options, why, path, unknowns, Details, Sources " + order);
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".breaks"), i(".ctx"), i("h2"), i(".tldr"), i(".opts"), i(".why"), i(".pathsum"), i(".unk"), i(".details")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: breaks, context, title, tldr, options, why, path, unknowns, Details " + order);
+  ok(await count(".card .srcfold") === 0 && await count(".card .sources") === 0, "no Sources on the card: they moved to the Path tab");
   ok(JSON.stringify(await page.locator(".ctx .ctx-l").allTextContents()) === JSON.stringify(["Now", "Limits", "Affects", "Already decided", "Product", "Stack", "Limits"]), "context rows, then decided, then the grill context rows");
   ok((await text(".ctx-now .ctx-v")).startsWith("Pros and cons appear only after Explore deeper"), "now row");
   // 6. First-screen budget: a check card clamps each row to one line; Show all expands, and it persists.
@@ -125,11 +126,7 @@ try {
   await open("q8");
   ok(await count(".ctx .ctx-rows") === 0 && await count(".ctx-decided") === 0 && await count(".pathsum") === 0 && await count(".oargs") === 0 && await count(".unk") === 0, "an old card has no context rows, decided line, path summary, args or unknowns");
   ok(await count(".card > p.body") === 1 && await count("details.details") === 0 && (await text(".odetail summary")) === "More", "old card: body in place, no Details, the option keeps More");
-  ok(await count(".card > .sources") === 0 && (await text(".srcfold summary")) === "Sources (1)" && !(await isOpen(".srcfold")), "no bottom Sources row; a folded Sources (1)");
-  await page.locator(".srcfold summary").click();
-  await page.locator(".srcfold .ref-chip").click(); await pop.locator("table").waitFor();
-  ok((await pop.locator(".rp-path").textContent()) === "src/page.ts:5", "a chip in the Sources fold opens the snippet");
-  await page.keyboard.press("Escape");
+  ok(await count(".card .sources") === 0 && await count(".card .srcfold") === 0, "old card: no Sources on the card either");
 
   // 1. pros / cons / price: first screen shows the first of each; the rest and detail under More arguments.
   await open("q3");
@@ -152,21 +149,23 @@ try {
   ok(await isOpen('.opt[data-opt="A"] .omore'), "an opened More arguments survives a reload");
   await page.locator('.opt[data-opt="A"] .omore summary').click();
 
-  // 5. Unknowns: text, how, the user-only mark; no Check button yet.
+  // 5. Unknowns: text, how, the user-only mark instead of Check (Check itself: path.e2e.mjs).
   ok(await count(".unk li") === 2 && (await text(".unk-h")) === "Unknowns and how to find out", "unknowns block");
   ok((await text('.unk li[data-unk="0"] .unk-how')).startsWith("How to find out: Open this card") && await count('.unk li[data-unk="0"] .unk-you') === 0, "item 0: how, no user-only mark");
-  ok((await text('.unk li[data-unk="1"] .unk-you')) === "Only you can check this" && await count(".unk button:not(.ref-chip)") === 0, "item 1: only you can check; no button yet");
+  ok((await text('.unk li[data-unk="1"] .unk-you')) === "Only you can check this" && await count('.unk li[data-unk="1"] .u-check') === 0 && await count('.unk li[data-unk="0"] .u-check') === 1, "item 1: only you can check, no Check button; item 0 has one");
 
-  // 8. Path summary: sources (refs + chips, one per file/URL), options, unknowns; open path → the discussion.
+  // 8. Path summary: sources (refs + chips, one per file/URL), options, unknowns; open path → the Path tab.
   ok((await text(".pathsum")) === "2 sources · 3 options considered · 2 unknowns · open path →", "path summary: " + await text(".pathsum"));
   await page.locator("#map-toggle").click(); await page.locator("#map svg").waitFor();
   await page.evaluate(() => openPath("q3"));
-  await until(async () => (await text("aside .head h3")) === "Discussion", "openPath shows the discussion");
-  ok((await text("aside .head .sub")).startsWith("Q3"), "openPath switches the aside to the question's discussion");
+  await until(async () => (await text("aside .tab.on")) === "Path to decision", "openPath shows the Path tab");
+  ok((await text("aside .head .sub")).startsWith("Q3"), "openPath switches the aside to the question's Path tab");
+  await page.locator('aside .tab[data-tab="talk"]').click();
   await page.locator('.item[data-q="q4"]').click();
   await open("q3");
   await page.locator(".pathsum a").click();
-  ok((await text("aside .head h3")) === "Discussion", "the open path link works");
+  ok((await text("aside .tab.on")) === "Path to decision", "the open path link works");
+  await page.locator('aside .tab[data-tab="talk"]').click();
 
   // Matrix carries a Price column.
   await page.locator('[data-ov="matrix"]').click();

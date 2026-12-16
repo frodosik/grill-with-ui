@@ -472,9 +472,15 @@
   .unk ol { margin: 6px 0 0; padding-left: 1.3em; display: grid; gap: 7px; } .unk li::marker { color: var(--chip-x-ink); font-size: 12.5px; }
   .unk-t { color: var(--ink); } .unk-how { margin-top: 1px; font-size: 13px; color: var(--ink-2); } .unk-how b { font-weight: 600; color: var(--ink-2); }
   .unk-you { display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--taste); border: 1px solid var(--taste-line); background: var(--taste-soft); border-radius: 999px; padding: 1px 8px; }
-  .srcfold { margin-top: 12px; font-size: 12px; } .details + .srcfold { margin-top: 10px; }
-  .srcfold summary { cursor: pointer; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); width: fit-content; } .srcfold summary:hover { color: var(--accent); }
-  .srcfold .sources { margin-top: 8px; }
+  /* Check on an unknown (item 12): an immediate send like Devil's advocate, with an optional direction. */
+  .u-act { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; margin-top: 5px; }
+  .u-check { font-size: 12px; padding: 3px 11px; border-radius: 6px; }
+  .u-check:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); }
+  .u-hint { flex: 1; min-width: 200px; } .u-hint summary { cursor: pointer; font-size: 12px; color: var(--ink-3); padding-top: 3px; width: fit-content; }
+  .u-hint summary:hover { color: var(--accent); } .u-hint[open] summary { color: var(--ink-2); }
+  .u-hint textarea { display: block; width: 100%; margin-top: 5px; min-height: 46px; font-size: 13px; padding: 6px 9px; resize: vertical; }
+  .u-sent { font-size: 12.5px; color: var(--stage); display: inline-flex; align-items: center; gap: 7px; padding: 3px 0; }
+  .pathsum a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
   .card.picked .pathsum, .card.picked .unk { opacity: .6; } .card.picked .pathsum:hover, .card.picked .unk:hover { opacity: 1; }
   @media (max-width: 760px) { .ctx-r { grid-template-columns: 1fr; gap: 0; } }
   /* blocks under an agent message in the thread */
@@ -491,6 +497,36 @@
   .verdict.v-fails { color: var(--chip-p-ink); border-color: var(--chip-p-line); background: var(--chip-p-bg); }
   .devil-k { margin: 10px 0 3px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
   .devil .devil-b { color: var(--ink); } .devil .devil-b p { margin: 0 0 6px; } .devil .devil-b p:last-child { margin-bottom: 0; }
+  /* Aside tabs: Discussion | Path to decision (the brief the page builds from the question's data). */
+  aside .tabs { display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--rule); margin-bottom: 10px; }
+  aside .tab { font: 600 11px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); background: none; border: 0; border-radius: 0; padding: 2px 0 9px; }
+  aside .tab:hover { color: var(--ink-2); } aside .tab.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+  aside .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  aside .tab .n { font-weight: 500; margin-left: 5px; color: var(--ink-3); letter-spacing: 0; }
+  .path { font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+  .path .ps + .ps { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  .path .ph { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  .path .ph .n { font-weight: 500; letter-spacing: 0; margin-left: 4px; }
+  .path p { margin: 4px 0; color: var(--ink-2); } .path p > b:first-child { color: var(--ink); font-weight: 600; }
+  .path code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+  .path .dec-i b { color: var(--ink); font-weight: 600; } .path .undecided { color: var(--ink-3); } .path .dec-i a { text-decoration: none; font-weight: 600; }
+  .path .gctx { margin-top: 8px; }
+  .po { padding: 8px 0 9px; } .po + .po { border-top: 1px dashed var(--rule); }
+  .po-h { display: flex; gap: 8px; align-items: baseline; }
+  .po-h .k { font-family: var(--serif); font-size: 16px; color: var(--ink-3); min-width: 14px; } .po-h .po-t { color: var(--ink); font-weight: 600; min-width: 0; }
+  .po-h .tg { margin-left: auto; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+  .po.rec .po-h .k { color: var(--accent); } .po.lean .po-h .k, .po.lean .po-h .tg { color: var(--taste); }
+  .po .oargs { margin: 5px 0 0 22px; gap: 4px; font-size: 13px; }
+  .po .oa { grid-template-columns: 58px minmax(0, 1fr); }
+  .po .po-none { margin: 3px 0 0 22px; font-size: 12.5px; color: var(--ink-3); }
+  .rej { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; } .rej li { color: var(--ink); } .rej li::marker { color: var(--ink-3); }
+  .rej .rej-why { display: block; color: var(--ink-2); font-size: 12.5px; }
+  .path .why-b { color: var(--ink-2); } .path .why-b p { margin: 0 0 6px; } .path .why-b p:last-child { margin-bottom: 0; } .path .why-b strong { color: var(--ink); }
+  .path .rec-changed { margin-top: 8px; }
+  .path .devil { margin: 0; } .path .devil-l { display: none; }
+  .path .unk { margin: 0; max-width: none; padding: 0; border: 0; background: none; font-size: 13.5px; } .path .unk ol { margin-top: 0; gap: 9px; }
+  .path .sources { margin-top: 2px; }
+  .path .p-empty { color: var(--ink-3); font-size: 12.5px; }
   /* Figure nodes with a ref open the code snippet like a ref chip. */
   .fig-ref:hover rect, .fig-ref:focus-visible rect { stroke: var(--accent); stroke-width: 1.8; } .fig-ref:focus { outline: none; }
   .fig-ref:hover .fig-ref-mark, .fig-ref:focus-visible .fig-ref-mark { stroke: var(--accent); }
@@ -1301,12 +1337,14 @@ function sourcesHtml(refs, max, label = true) {
 // What changed: the server keeps every replaced rec in recHistory (newest last, each with why it
 // was replaced). The latest change shows under the why; earlier ones fold under History.
 const recWords = (r) => (!r || typeof r !== "object" ? "—" : keysOf(r).length ? keyLabel(r) : strOf(r.text) ? (r.text.length > 60 ? r.text.slice(0, 59) + "…" : r.text) : "—");
-function whatChanged(q) {
+function whatChanged(q, latestOnly = false) {
   const h = arr(q.recHistory).filter((x) => x && typeof x === "object");
   if (!h.length) return "";
   const step = (x, to) => `Was <b class="was">${esc(recWords(x))}</b> → now <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}`;
   const last = h[h.length - 1], older = h.slice(0, -1), key = `${q.id}:rh`;
-  return `<p class="rec-changed"><span class="rc-l">What changed</span>${step(last, q.rec)}${last.at ? ` <span class="rc-t">· ${esc(timeOf(last.at))}</span>` : ""}</p>`
+  const latest = `<p class="rec-changed"><span class="rc-l">What changed</span>${step(last, q.rec)}${last.at ? ` <span class="rc-t">· ${esc(timeOf(last.at))}</span>` : ""}</p>`;
+  if (latestOnly) return latest;
+  return latest
     + (older.length ? `<details class="rec-hist"${foldAttr(key, false)}><summary>History (${older.length})</summary><ol>${older.map((x, i) => ({ x, to: h[i + 1] })).reverse()
       .map(({ x, to }) => `<li><span class="rc-t">${esc(timeOf(x.at)) || "—"}</span><span>${esc(recWords(x))} → <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}</span></li>`).join("")}</ol></details>` : "");
 }
@@ -1382,7 +1420,7 @@ function setFold(key, open, def) { local.folds = local.folds && typeof local.fol
 let mapSel = null;
 // Focus mode's discussion slide-over: open or not, in memory only (focus itself is in `local`).
 let slideOpen = false;
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list", folds: {}, focus: false }; }
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [], lostAsks: [], optView: "list", folds: {}, focus: false, asideTab: "talk" }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -1504,6 +1542,9 @@ const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a)
 const lastPending = () => local.pending[local.pending.length - 1] || null;
 const isExploring = (id) => pendingActions(id).some((a) => a.type === "explore");
 const isDiagramming = (id) => pendingActions(id).some((a) => a.type === "figure");
+const isChecking = (id, item) => pendingActions(id).some((a) => a.type === "check" && a.item === item);
+// Immediate requests (Devil's advocate, Diagram, Check) do not mark the question "sent" in the list.
+const IMMEDIATE = ["explore", "figure", "check"];
 const pendingOfType = (t) => local.pending.flatMap((p) => p.actions.filter((a) => a.type === t));
 const isVisualizing = () => pendingOfType("visualize").length > 0 || (!!drawing() && !drawStuck());
 // Every draw request says whether the agent should hand the drawing to a subagent (the default,
@@ -1631,6 +1672,26 @@ async function explore(id) {
   if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); commit(); }
 }
 
+// Check skips staging like Devil's advocate: one click asks the agent to investigate unknowns[item],
+// with the reader's optional direction (the hint draft) as `hint`. The answer lands in the discussion.
+const hintsOf = (id) => { const d = local.drafts[id]; return d && isPlainObj(d.hints) ? d.hints : {}; };
+const hintOf = (id, item) => (typeof hintsOf(id)[item] === "string" ? hintsOf(id)[item] : "");
+function setHint(id, item, text) {
+  const d = (local.drafts[id] = local.drafts[id] || {});
+  d.hints = isPlainObj(d.hints) ? d.hints : {};
+  if (text) d.hints[item] = text; else delete d.hints[item];
+  if (!Object.keys(d.hints).length) delete d.hints;
+}
+async function check(id, item) {
+  const q = byId(id), u = q && arr(q.unknowns)[item];
+  if (!u || u.userOnly === true || locked() || sendState(false).disabled || isChecking(id, item) || flushing) return;
+  const a = { q: id, type: "check", item }, hint = hintOf(id, item).trim();
+  if (hint) a.hint = hint;
+  const actions = [a];
+  flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
+  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); setHint(id, item, ""); if (local.folds) delete local.folds[`${id}:hint:${item}`]; commit(); }
+}
+
 // Diagram skips staging too: it asks the agent to add a figure block to the question.
 async function diagram(id) {
   if (sendState(false).disabled || isDiagramming(id) || flushing) return;
@@ -1658,7 +1719,7 @@ const threadKey = () => {
   if (activeView() === "visualize") return "visual";
   if (activeView() === "map") return "map:" + (mapSel || "");
   const q = byId(selected);
-  return "q:" + (selected || "") + (q && q.explore ? "|x" + (q.explore.at || "") : "");
+  return "q:" + (selected || "") + (asideTab() === "path" ? "|path" : q && q.explore ? "|x" + (q.explore.at || "") : "");
 };
 let shownThread = null;
 function withThreadScroll(fn) {
@@ -1763,7 +1824,7 @@ function renderNav() {
       if (lv) el.title = LEVEL_NAMES[lv] + (q.levelReason ? " · " + q.levelReason : "");
       const word = lv === "careful" || lv === "yours" ? `<span class="sword lvc-${lv}${q.status === "answered" ? " done" : ""}">${LEVEL_NAMES[lv]}</span>` : "";
       const mark = s ? `<span class="mark staged">staged</span>`
-        : pendingActions(q.id).some((a) => a.type !== "explore" && a.type !== "figure") || (queuedAsks(q.id).length && !locked()) ? `<span class="mark pending"><span class="spin"></span>sent</span>`
+        : pendingActions(q.id).some((a) => !IMMEDIATE.includes(a.type)) || (queuedAsks(q.id).length && !locked()) ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
       const ip = impactOf(q);
       const imk = ip === "blocker" || ip === "high" ? `<span class="imk ${ip}" title="${IMPACT_NAMES[ip]}"></span>` : "";
@@ -1779,7 +1840,7 @@ function renderNav() {
 // first-screen budget, the path summary and the density by level.
 const isPlainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const argsOf = (v) => arr(v).filter((x) => strOf(x));
-const hasCardFields = (q) => isPlainObj(q.context) || argsOf(arr(q.unknowns).map((u) => u && u.text)).length > 0
+const hasCardFields = (q) => isPlainObj(q.context) || argsOf(arr(q.unknowns).map((u) => u && u.text)).length > 0 || rejectedOf(q).length > 0
   || arr(q.options).some((o) => o && (argsOf(o.pros).length || argsOf(o.cons).length || strOf(o.price)));
 // A rich card (a tldr or any card field) gets the computed lines; an older card renders as it always did.
 const isRichCard = (q) => !!strOf(q.tldr) || hasCardFields(q);
@@ -1854,19 +1915,32 @@ function optMoreHtml(q, o, dens) {
   const list = (cls, label, xs) => (xs.length ? `<div class="oa oa-${cls}"><span class="oa-l">${label}</span><ul class="oa-v">${xs.map((x) => `<li>${inline(x)}</li>`).join("")}</ul></div>` : "");
   return `<details class="odetail omore"${foldAttr(key, dens === "full")}><summary>More arguments</summary><div class="oargs more">${list("pro", "For", pros)}${list("con", "Against", cons)}${price ? ARG_ROW("price", "Price", inline(price)) : ""}</div>${detail ? mdBox("div", "odetail-b", o.detail) : ""}</details>`;
 }
-// Unknowns and how to find out (Q7 → D). Each item keeps its index in q.unknowns.
-// Hook for the next phase (docs/grill-3000-design.md, item 12): the Check button and its optional
-// "where to dig" hint go in unknownActions, sending { q, type: "check", item, hint }.
-function unknownActions(q, i, u) {
-  return u.userOnly === true ? `<span class="unk-you">Only you can check this</span>` : "";
+// Unknowns and how to find out (Q7 → D). Each item keeps its index in q.unknowns. The card and the
+// Path tab show the same list with the same Check controls (where: "c" card, "p" Path tab, so the
+// two hint boxes have their own ids).
+const unknownsOf = (q) => arr(q.unknowns).map((u, i) => ({ u, i })).filter(({ u }) => u && typeof u === "object" && strOf(u.text));
+function unknownActions(q, i, u, where = "c") {
+  if (u.userOnly === true) return `<div class="u-act"><span class="unk-you">Only you can check this</span></div>`;
+  if (locked()) return "";
+  if (isChecking(q.id, i)) return `<div class="u-act"><span class="u-sent" role="status"><span class="spin"></span>Checking… · the answer lands in the discussion</span></div>`;
+  const gate = sendState(false), hint = hintOf(q.id, i);
+  return `<div class="u-act"><button type="button" class="u-check" data-check="${i}"${gate.disabled ? " disabled" : ""} title="${esc(gate.disabled && gate.why ? gate.why : "The agent checks this (code, docs, web) and answers in the discussion")}">Check</button>`
+    + `<details class="u-hint"${foldAttr(`${q.id}:hint:${i}`, !!hint.trim())}><summary>Direction</summary><textarea id="hint-${where}-${i}" data-hint="${i}" rows="2" placeholder="Where to dig / what to consider (optional, goes with the check)">${esc(hint)}</textarea></details></div>`;
 }
-function unknownsHtml(q) {
-  const list = arr(q.unknowns).map((u, i) => ({ u, i })).filter(({ u }) => u && typeof u === "object" && strOf(u.text));
-  if (!list.length) return "";
-  return `<section class="unk" aria-label="Unknowns"><div class="unk-h"><span class="unk-l">Unknowns</span> <span class="unk-sub">and how to find out</span></div><ol>`
-    + list.map(({ u, i }) => `<li data-unk="${i}"><div class="unk-t">${inline(u.text)}</div>${strOf(u.how) ? `<div class="unk-how"><b>How to find out:</b> ${inline(u.how)}</div>` : ""}${unknownActions(q, i, u)}</li>`).join("")
-    + `</ol></section>`;
+const unknownItems = (q, where) => unknownsOf(q).map(({ u, i }) => `<li data-unk="${i}"><div class="unk-t">${inline(u.text)}</div>${strOf(u.how) ? `<div class="unk-how"><b>How to find out:</b> ${inline(u.how)}</div>` : ""}${unknownActions(q, i, u, where)}</li>`).join("");
+function unknownsHtml(q, where = "c") {
+  if (!unknownsOf(q).length) return "";
+  return `<section class="unk" aria-label="Unknowns"><div class="unk-h"><span class="unk-l">Unknowns</span> <span class="unk-sub">and how to find out</span></div><ol>${unknownItems(q, where)}</ol></section>`;
 }
+// Wire the Check controls in a rendered root (the card or the Path tab).
+function wireChecks(root, q) {
+  root.querySelectorAll("[data-check]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); check(q.id, Number(b.dataset.check)); }));
+  root.querySelectorAll("textarea[data-hint]").forEach((t) => (t.oninput = () => {
+    setHint(q.id, t.dataset.hint, t.value); save();
+    document.querySelectorAll(`textarea[data-hint="${t.dataset.hint}"]`).forEach((o) => { if (o !== t) o.value = t.value; });
+  }));
+}
+const rejectedOf = (q) => arr(q && q.rejected).filter((r) => r && typeof r === "object" && strOf(r.text));
 // Path summary (Q3 → D, Q8 → B): counts only. Sources are the question's refs plus the
 // [[path:line]] chips in its own fields (not the thread), one per file or web address.
 const CHIP_RE = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
@@ -1884,25 +1958,19 @@ function sourceCount(q) {
 }
 const nOf = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
 function pathSummaryHtml(q) {
-  const src = sourceCount(q), opts = arr(q.options).filter((o) => o && typeof o === "object").length;
+  const src = sourceCount(q), opts = arr(q.options).filter((o) => o && typeof o === "object").length + rejectedOf(q).length;
   const unk = arr(q.unknowns).filter((u) => u && strOf(u.text)).length;
   const bits = [src ? nOf(src, "source", "sources") : "", opts ? nOf(opts, "option considered", "options considered") : "", unk ? nOf(unk, "unknown", "unknowns") : ""].filter(Boolean);
   if (!bits.length) return "";
   return `<p class="pathsum">${bits.join(`<span class="sep"> · </span>`)}<span class="sep"> · </span><a href="#" data-open-path="${esc(q.id)}">open path →</a></p>`;
 }
-// Open the decision path of a question. TODO(next phase, docs/grill-3000-design.md item 7): switch
-// the aside to its Path tab; until the tab exists this shows the question's discussion.
+// Open the decision path of a question: the aside's Path tab (in focus mode, the slide-over on it).
 function openPath(qid) {
   if (!byId(qid)) return;
-  selected = qid; local.view = "questions"; commit();
-  const a = $("aside"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" });
-}
-// Sources on the card: a compact fold under Details (the Path tab takes them next phase).
-function refsFoldHtml(q) {
-  const h = sourcesHtml(q.refs, 12, false);
-  if (!h) return "";
-  const n = (h.match(/class="(?:ref-chip src-chip|src-chip web)"/g) || []).length;
-  return `<details class="srcfold"${foldAttr(`${q.id}:src`, false)}><summary>Sources (${n})</summary>${h}</details>`;
+  selected = qid; local.view = "questions"; local.asideTab = "path";
+  if (focusOn()) slideOpen = true;
+  commit();
+  const a = $("aside"); if (a && a.scrollIntoView && !focusOn()) a.scrollIntoView({ block: "nearest" });
 }
 function renderMain() {
   const main = $("main"); const q = byId(selected);
@@ -1996,7 +2064,6 @@ function renderMain() {
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
       ${why}${whatChanged(q)}${rich ? pathSummaryHtml(q) : ""}${topBlocks}${unkTop}
       ${tldr && (strOf(q.body) || restBlocks || unkFold) ? `<details class="details"${foldAttr(q.id, dens === "full")}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}${unkFold}</details>` : ""}
-      ${refsFoldHtml(q)}
       ${stagedLine}${controls}
     </article>`;
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
@@ -2016,6 +2083,7 @@ function renderMain() {
   });
   main.querySelectorAll("[data-ov]").forEach((b) => (b.onclick = () => { local.optView = b.dataset.ov; commit(); }));
   if (lk) return;
+  wireChecks(main, q);
   main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .odetail, .ref-chip")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
@@ -2138,14 +2206,89 @@ function renderAside() {
         `<tr><td class="k${recKeys(q).includes(r.option) ? " rec" : ""}">${esc(r.option)}</td><td class="pro">${li(r.pros)}</td><td class="con">${li(r.cons)}</td></tr>`).join("")}</tbody></table>`;
   }
   if (isExploring(q.id)) explore += `<div class="explore-wait"><span class="spin"></span> Arguing against: the agent is building the strongest case against the recommendation.</div>`;
-  aside.innerHTML = `
-    <div class="head"><h3>Discussion</h3><button type="button" class="slide-x" title="Close (Esc)" aria-label="Close the discussion">×</button><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
-    <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here right away.</div>`)}</div>
+  const tab = asideTab();
+  const tabs = `<div class="tabs" role="tablist" aria-label="Side panel">${[["talk", "Discussion", `<span class="n">${thread.length}</span>`], ["path", "Path to decision", ""]].map(([k, l, n]) =>
+    `<button type="button" role="tab" class="tab${tab === k ? " on" : ""}" data-tab="${k}" aria-selected="${tab === k}">${l}${n}</button>`).join("")}</div>`;
+  const head = `<div class="head">${tabs}<button type="button" class="slide-x" title="Close (Esc)" aria-label="Close the side panel">×</button><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}${tab === "talk" ? `<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span>` : ""}</div></div>`;
+  aside.innerHTML = tab === "path" ? head + `<div class="msgs path" role="tabpanel" aria-label="Path to decision">${pathHtml(q)}</div><div></div>` : `
+    ${head}
+    <div class="msgs" role="tabpanel" aria-label="Discussion">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here right away.</div>`)}</div>
     ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Send to the agent now; it replies here (⌘↩)">Add to discussion</button></div>`}`;
+  aside.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { if (local.asideTab !== b.dataset.tab) { local.asideTab = b.dataset.tab; commit(); } }));
+  aside.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
+  aside.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => setFold(f.dataset.fold, f.open, f.dataset.def === "1")));
+  if (tab === "path") { if (!lk) wireChecks(aside, q); return; }
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) ask(q.id, t); };
   $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
+}
+// ---- Path to decision (Q3 → D, Q4 → D): a brief the page builds from the question's data alone,
+// top-down: context, options considered, rejected early, why the rec won, the devil's advocate,
+// unknowns (with Check) and sources. The agent writes no trail. ----
+const asideTab = () => (local.asideTab === "path" ? "path" : "talk");
+const PATH_CTX = [["now", "Now"], ["limits", "Limits"], ["affects", "Affects"]];
+// Every distinct [[path:line]] chip in the question's own fields (not the thread, answer, explore or
+// history), in field order; code spans are not chips.
+function chipsOf(q) {
+  const seen = new Map();
+  const walk = (v, depth) => {
+    if (depth > 8) return;
+    if (typeof v === "string") {
+      if (!v.includes("[[")) return;
+      for (const m of v.replace(/`[^`\n]+?`/g, "").matchAll(CHIP_RE)) {
+        const line = Number(m[2]), end = m[3] === undefined ? 0 : Number(m[3]);
+        if (!mdRefOk(m[1]) || line < 1 || (m[3] !== undefined && (end < line || end - line > 200))) continue;
+        const label = `${m[1]}:${line}${m[3] !== undefined ? "-" + end : ""}`;
+        if (!seen.has(label)) seen.set(label, { path: m[1], line, end: m[3] !== undefined ? end : 0, label });
+      }
+      return;
+    }
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, depth + 1));
+    if (isPlainObj(v)) for (const x of Object.values(v)) walk(x, depth + 1);
+  };
+  for (const [k, v] of Object.entries(q)) if (!["thread", "answer", "explore", "recHistory", "refs"].includes(k)) walk(v, 0);
+  return [...seen.values()];
+}
+function pathSourcesHtml(q) {
+  const refs = arr(q.refs).filter((r) => r && typeof r === "object").slice(0, 12);
+  const given = new Set(refs.filter((r) => r.kind === "code" && typeof r.path === "string").map((r) => `${r.path}:${r.line}${Number.isInteger(r.end) && r.end > r.line ? "-" + r.end : ""}`));
+  const chips = chipsOf(q).filter((c) => !given.has(c.label)).map((c) => `<button type="button" class="ref-chip src-chip" data-path="${esc(c.path)}" data-line="${c.line}"${c.end ? ` data-end="${c.end}"` : ""} title="Show ${esc(c.label)}">${esc(c.label)}</button>`).join("");
+  const general = sourcesHtml(refs, 12, false);
+  if (!general && !chips) return "";
+  return general ? general.replace(/<\/div>$/, chips + "</div>") : `<div class="sources">${chips}</div>`;
+}
+function pathHtml(q) {
+  const sec = (cls, title, body, n) => (body ? `<section class="ps ps-${cls}"><h4 class="ph">${title}${n ? `<span class="n">· ${n}</span>` : ""}</h4>${body}</section>` : "");
+  const c = isPlainObj(q.context) ? q.context : {};
+  const dec = decidedLine(q), decWhy = strOf(c.decided);
+  const ctx = PATH_CTX.filter(([k]) => strOf(c[k])).map(([k, l]) => `<p class="pc-${k}"><b>${l}.</b> ${inline(c[k])}</p>`).join("")
+    + (dec || decWhy ? `<p class="pc-decided"><b>Already decided.</b> ${dec}${decWhy ? `${dec ? `<span class="sep"> — </span>` : ""}${inline(decWhy)}` : ""}</p>` : "")
+    + grillContextHtml();
+  const yours = levelOf(q) === "yours", rk = recKeys(q);
+  const opts = arr(q.options).filter((o) => o && typeof o === "object").map((o) => {
+    const isRec = rk.includes(o.k), pros = argsOf(o.pros), cons = argsOf(o.cons), price = strOf(o.price);
+    const list = (cls, label, xs) => (xs.length ? `<div class="oa oa-${cls}"><span class="oa-l">${label}</span>${xs.length === 1 ? `<span class="oa-v">${inline(xs[0])}</span>` : `<ul class="oa-v">${xs.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`}</div>` : "");
+    const args = list("pro", "For", pros) + list("con", "Against", cons) + (price ? ARG_ROW("price", "Price", inline(price)) : "");
+    const fallback = !args && strOf(o.breaks) ? ARG_ROW("con", "Breaks", inline(o.breaks)) : "";
+    return `<div class="po${isRec ? (yours ? " lean" : " rec") : ""}" data-opt="${esc(o.k)}"><div class="po-h"><span class="k">${esc(o.k)}</span><span class="po-t">${inline(o.text)}</span>${isRec ? `<span class="tg">${yours ? "My lean" : "Recommended"}</span>` : ""}</div>`
+      + (args || fallback ? `<div class="oargs">${args || fallback}</div>` : `<p class="po-none">No arguments written for this option.</p>`) + `</div>`;
+  }).join("");
+  const rej = rejectedOf(q);
+  const rejHtml = rej.length ? `<ol class="rej">${rej.map((r) => `<li>${inline(r.text)}${strOf(r.why) ? `<span class="rej-why">${inline(r.why)}</span>` : ""}</li>`).join("")}</ol>` : "";
+  const rec = q.rec || {};
+  const won = (strOf(rec.why) ? mdBox("div", "why-b", rec.why, rk.length ? `<b>${esc(keyLabel(rec))}.</b> ` : strOf(rec.text) ? `<b>${inline(rec.text)}</b> — ` : "") : "") + whatChanged(q, true);
+  const devil = q.explore && typeof q.explore === "object" && strOf(q.explore.against) ? devilHtml(q) : "";
+  const unk = unknownsOf(q).length ? `<section class="unk" aria-label="Unknowns"><ol>${unknownItems(q, "p")}</ol></section>` : "";
+  const src = pathSourcesHtml(q);
+  const nOpts = arr(q.options).filter((o) => o && typeof o === "object").length;
+  return sec("ctx", "Context", ctx)
+    + sec("opts", "Options considered", opts, nOpts + rej.length > nOpts ? `${nOpts} on the card, ${rej.length} rejected early` : "")
+    + sec("rej", "Rejected early", rejHtml)
+    + sec("won", yours ? "Why I lean this way" : "Why the recommendation won", won)
+    + sec("devil", "Devil's advocate", devil)
+    + sec("unk", "Unknowns and how to find out", unk)
+    + sec("src", "Sources", src || `<p class="p-empty">No sources cited: this decision rests on your answers and the discussion.</p>`);
 }
 // Devil's advocate: explore {against, scenario, holds}. A rec that did not hold and has a recHistory
 // entry from the same send or later reads as changed.
@@ -2259,7 +2402,7 @@ function renderStrip() {
     h += `<span class="qs-r${r === cur ? " current" : ""}">R${esc(r)}</span>`;
     list.forEach((q, i) => {
       const staged = !!local.staged[q.id];
-      const sent = !staged && (pendingActions(q.id).some((a) => a.type !== "explore" && a.type !== "figure") || (queuedAsks(q.id).length && !locked()));
+      const sent = !staged && (pendingActions(q.id).some((a) => !IMMEDIATE.includes(a.type)) || (queuedAsks(q.id).length && !locked()));
       const cls = staged ? "staged" : sent ? "pending" : esc(q.status);
       const ip = impactOf(q);
       const imk = ip === "blocker" || ip === "high" ? `<span class="imk ${ip}" title="${IMPACT_NAMES[ip]}"></span>` : "";
@@ -2268,10 +2411,14 @@ function renderStrip() {
     });
   }
   const q = byId(selected), n = q && Array.isArray(q.thread) ? q.thread.length : 0;
-  h += `<span class="qs-right"><button type="button" id="slide-open" class="${slideOpen ? "on" : ""}" aria-expanded="${slideOpen}">Discussion${n ? " · " + n : ""}</button></span>`;
+  const on = (t) => slideOpen && asideTab() === t;
+  h += `<span class="qs-right"><button type="button" id="slide-open" class="${on("talk") ? "on" : ""}" aria-expanded="${on("talk")}">Discussion${n ? " · " + n : ""}</button><button type="button" id="slide-path" class="${on("path") ? "on" : ""}" aria-expanded="${on("path")}">Path to decision</button></span>`;
   strip.innerHTML = h;
   strip.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => { selected = b.dataset.q; render(); }));
-  $("slide-open").onclick = () => setSlide(!slideOpen);
+  // Each button opens the slide-over on its tab; pressing the one already showing closes it.
+  const slideTo = (t) => { const was = on(t); if (local.asideTab !== t) { local.asideTab = t; save(); } setSlide(!was); };
+  $("slide-open").onclick = () => slideTo("talk");
+  $("slide-path").onclick = () => slideTo("path");
   const sel = strip.querySelector(".qs-i.selected"); if (sel) sel.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 $("focus-toggle").onclick = () => setFocus(!local.focus);
@@ -2288,7 +2435,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("click", (e) => {
   if (e.target.closest && e.target.closest(".slide-x")) { setSlide(false); return; }
   if (!slideOpen || !focusOn()) return;
-  if (e.composedPath().some((el) => el instanceof Element && el.matches("#aside, #qstrip, #ref-pop, #focus-toggle, .ref-chip, .fig-ref"))) return;
+  if (e.composedPath().some((el) => el instanceof Element && el.matches("#aside, #qstrip, #ref-pop, #focus-toggle, .ref-chip, .fig-ref, [data-open-path]"))) return;
   setSlide(false);
 });
 // ---- code-ref popover: GET /ref returns the snippet; the page never reads files any other way ----
@@ -2352,6 +2499,7 @@ document.addEventListener("keydown", (e) => {
   if (!locked()) {
     const act = document.activeElement;
     const t = act && typeof act.value === "string" ? act.value.trim() : "";
+    if (act && act.dataset && act.dataset.hint !== undefined) { const q = byId(selected); if (q) { e.preventDefault(); check(q.id, Number(act.dataset.hint)); return; } }
     if (t) {
       if (act.id === "thread-in") { const q = byId(selected); if (q) { e.preventDefault(); ask(q.id, t); return; } }
       if (act.id === "free") { const q = byId(selected); if (q) { e.preventDefault(); (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); return; } }

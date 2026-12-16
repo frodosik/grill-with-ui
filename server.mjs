@@ -512,7 +512,7 @@ const REF_CONTEXT = 6; // lines around `line` when the ref has no end
 // The paths the state cites: code refs (on a question or an agent thread message, anywhere an
 // object says kind "code"), figure node refs ("ref": "path:line" on a node in a question's or an
 // agent message's blocks) and [[path:line]] chips in any text of a question (pros, cons, price,
-// context, unknowns included) or of the grill-wide context. GET /ref serves only
+// context, unknowns, rejected included) or of the grill-wide context. GET /ref serves only
 // these, so a stale or tampered project root still exposes nothing the agent did not show.
 const CHIP = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
 const NODE_REF = /^([^\s:]+):\d{1,7}(?:-\d{1,7})?$/;
@@ -884,10 +884,12 @@ const BLOCK_TYPES = Object.keys(BLOCK_FIELDS);
 // first) and price; per question context { now, limits, affects, decided } and unknowns; the
 // grill-wide context { product, stack, limits } at the top level. All optional; unknown keys are
 // rejected so a typo fails loudly instead of rendering nothing.
-const CARD_LIMITS = { args: 6, arg: 240, price: 200, ctx: 240, grillCtx: 600, unknowns: 8, unknown: 240 };
+const CARD_LIMITS = { args: 6, arg: 240, price: 200, ctx: 240, grillCtx: 600, unknowns: 8, unknown: 240, rejected: 6, rejectedText: 240 };
 const QUESTION_CONTEXT_KEYS = ["now", "limits", "affects", "decided"];
 const GRILL_CONTEXT_KEYS = ["product", "stack", "limits"];
 const UNKNOWN_KEYS = ["text", "how", "userOnly"];
+// Options dropped before they became cards: shown in the Path tab under Rejected early.
+const REJECTED_KEYS = ["text", "why"];
 function validateContext(c, where, keys, limit) {
   if (!isObj(c)) bad(`${where} must be an object with any of ${keys.join(", ")}`);
   const ks = Object.keys(c);
@@ -1123,6 +1125,15 @@ function validateState(s, ctx = {}) {
         need(str(u.text) && u.text.trim() !== "" && u.text.length <= CARD_LIMITS.unknown, `${uw}.text must be a non-empty string of at most ${CARD_LIMITS.unknown} chars`);
         check(u, "how", (v) => str(v) && v.trim() !== "" && v.length <= CARD_LIMITS.unknown, `${uw}.how must be a non-empty string of at most ${CARD_LIMITS.unknown} chars: the step that would find out`);
         check(u, "userOnly", bool, `${uw}.userOnly must be true or false`);
+      });
+    }
+    if ("rejected" in q) {
+      need(Array.isArray(q.rejected) && q.rejected.length >= 1 && q.rejected.length <= CARD_LIMITS.rejected, `${w}.rejected must be an array of 1–${CARD_LIMITS.rejected} items {"text","why"}: options dropped before they became cards`);
+      q.rejected.forEach((r, j) => {
+        const rw = `${w}.rejected[${j}]`;
+        need(isObj(r), `${rw} must be an object {"text","why"}`);
+        for (const k of Object.keys(r)) need(REJECTED_KEYS.includes(k), `${rw}: unknown field "${k}" (allowed: ${REJECTED_KEYS.join(", ")})`);
+        for (const k of REJECTED_KEYS) need(str(r[k]) && r[k].trim() !== "" && r[k].length <= CARD_LIMITS.rejectedText, `${rw}.${k} must be a non-empty string of at most ${CARD_LIMITS.rejectedText} chars${k === "why" ? ": why it was dropped" : ""}`);
       });
     }
     const letters = (q.options || []).map((o) => o.k);

@@ -1314,9 +1314,14 @@ test("patch: every block example in blocks.md and the worked example pass valida
   const ex = workedExample();
   applied(session, { questions: [{ ...ex, round: 1 }] });
   const st = stateOf(session).questions.find((q) => q.id === ex.id);
-  assert.ok(st.blocks.length >= 5, `the worked example shows a full card (${st.blocks.length} blocks)`);
+  assert.ok(st.blocks.length >= 1, "the worked example carries blocks");
   assert.deepEqual(st.blocks, ex.blocks, "every block of the worked example is stored as given");
-  assert.ok(st.options.some((o) => typeof o.detail === "string" && o.detail.trim()), "an option carries detail");
+  // What the example teaches: the self-contained card fields, not a block count.
+  assert.ok(isObjT(st.context) && Object.keys(st.context).length >= 1, "the example has a question context");
+  assert.ok(st.options.length >= 2 && st.options.every((o) => Array.isArray(o.pros) && o.pros.length && Array.isArray(o.cons) && o.cons.length && typeof o.price === "string"), "every option has pros, cons and a price");
+  assert.ok(Array.isArray(st.unknowns) && st.unknowns.length >= 1, "the example lists unknowns");
+  const nodesOf = (b) => (b.kind === "compare" ? (b.panels || []).flatMap((p) => p.nodes || []) : b.nodes || []);
+  assert.ok(st.blocks.some((b) => b.type === "figure" && nodesOf(b).some((n) => typeof n.ref === "string")), "a figure node carries a code ref");
 });
 
 test("patch: blocks on a question: types, fields, enums, tones and limits", () => {
@@ -1920,16 +1925,38 @@ test("patch: option pros / cons / price, question context and unknowns, grill-wi
   assert.ok(!("context" in cleared) && !("context" in cleared.questions[0]) && !("unknowns" in cleared.questions[0]) && !("pros" in cleared.questions[0].options[0]));
 });
 
-test("GET /ref: chips in pros, cons, price, context, unknowns and the grill-wide context are referenced", async (t) => {
+test("patch: rejected [{ text, why }] on a question: ≤ 6, both non-empty inline ≤ 240, no other keys; null drops it", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const q = (rejected) => ({ questions: [{ id: "q1", rejected }] });
+  const long = (n) => "x".repeat(n);
+  applied(session, q([{ text: "Per-tenant toggle [[src/a.ts:3]]", why: "Moves the liability to every tenant." }]));
+  assert.deepEqual(stateOf(session).questions[0].rejected, [{ text: "Per-tenant toggle [[src/a.ts:3]]", why: "Moves the liability to every tenant." }]);
+  applied(session, q(Array(6).fill({ text: long(240), why: long(240) })));
+  rejected(session, q([]), /q1\.rejected must be an array of 1–6 items \{"text","why"\}/);
+  rejected(session, q(Array(7).fill({ text: "t", why: "w" })), /q1\.rejected must be an array of 1–6/);
+  rejected(session, q({ text: "t", why: "w" }), /q1\.rejected must be an array/);
+  rejected(session, q(["t"]), /q1\.rejected\[0\] must be an object \{"text","why"\}/);
+  rejected(session, q([{ text: "t" }]), /q1\.rejected\[0\]\.why must be a non-empty string of at most 240 chars: why it was dropped/);
+  rejected(session, q([{ why: "w" }]), /q1\.rejected\[0\]\.text must be a non-empty string of at most 240 chars/);
+  rejected(session, q([{ text: " ", why: "w" }]), /rejected\[0\]\.text must be a non-empty string/);
+  rejected(session, q([{ text: "t", why: long(241) }]), /rejected\[0\]\.why must be a non-empty string of at most 240/);
+  rejected(session, q([{ text: long(241), why: "w" }]), /rejected\[0\]\.text must be/);
+  rejected(session, q([{ text: 3, why: "w" }]), /rejected\[0\]\.text must be/);
+  rejected(session, q([{ text: "t", why: "w", k: "D" }]), /q1\.rejected\[0\]: unknown field "k" \(allowed: text, why\)/);
+  applied(session, q(null));
+  assert.ok(!("rejected" in stateOf(session).questions[0]), "null drops rejected");
+});
+
+test("GET /ref: chips in pros, cons, price, context, unknowns, rejected and the grill-wide context are referenced", async (t) => {
   const project = realpathSync(tmp("grill-cardref-"));
   mkdirSync(join(project, "src"));
-  const files = ["pro", "con", "price", "ctx", "decided", "unk", "how", "grill"];
+  const files = ["pro", "con", "price", "ctx", "decided", "unk", "how", "grill", "rejt", "rejw"];
   for (const f of [...files, "uncited"]) writeFileSync(join(project, "src", `${f}.ts`), "one\ntwo\n");
   const { session } = newSession(project, "Card refs");
   const c = (f) => `see [[src/${f}.ts:1]]`;
   applied(session, { context: { stack: c("grill") }, questions: [{ id: "q1", round: 1, title: "T", rec: { option: "A", why: "w" },
     options: [{ k: "A", text: "a", pros: [c("pro")], cons: [c("con")], price: c("price") }],
-    context: { now: c("ctx"), decided: c("decided") }, unknowns: [{ text: c("unk") }, { text: "t", how: c("how") }] }] });
+    context: { now: c("ctx"), decided: c("decided") }, unknowns: [{ text: c("unk") }, { text: "t", how: c("how") }], rejected: [{ text: c("rejt"), why: c("rejw") }] }] });
   const s = await startServe(session); t.after(s.stop);
   for (const f of files) assert.equal((await fetch(s.ready.url + `ref?path=src/${f}.ts&line=1`)).status, 200, f);
   assert.equal((await fetch(s.ready.url + "ref?path=src/uncited.ts&line=1")).status, 403);

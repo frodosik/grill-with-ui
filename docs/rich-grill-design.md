@@ -1,0 +1,188 @@
+# Rich grill: design contract
+
+This file is the contract every change in the `feat/rich-grill` work follows. It fixes the
+state schema additions, the page behaviour, and the agent rules, so independent pieces fit.
+Read it fully before touching code. Keep the project's constraints: **one Node script, one
+HTML page, small helper modules, zero dependencies, no build step**, everything works offline,
+both themes (light/dark via CSS variables and `light-dark()`), and every new field is
+**optional**, so an old `state.json` renders exactly as before.
+
+## Goal (user's words, condensed)
+
+The user must *see and feel* each idea, its advantages and disadvantages, so they can make
+good decisions and cut nonsense fast. Concretely:
+
+1. Information is ordered **top-down by importance**: conclusion first, critical facts next,
+   non-critical detail at the bottom (folded).
+2. Decisions are taken **most critical first**: "what breaks first" if this is decided wrong.
+3. The agent has many good "puzzle pieces" (content blocks, figures, refs) that are cheap for
+   it to emit and render consistently.
+4. The agent **researches** good patterns, prior art and known pitfalls before asking, and
+   shows them with sources.
+5. A **decision map** shows how decisions depend on each other; a **Decided** panel shows a
+   live summary; each recommendation change shows **what changed and why**.
+
+## Order of importance on a question card (top → bottom)
+
+1. Crumb, importance pill, **impact** pill (new) and the `breaks` line (new).
+2. Title + **tldr** (new, one sentence, the conclusion).
+3. Options (with rating chips) — or the **matrix** view of the same (toggle).
+4. Recommendation `why`, then **what changed** (from `recHistory`) when the rec changed.
+5. `blocks` the agent marks `"fold": false` (default for callout tones `risk`/`warn` and for
+   `figure`), in the order given.
+6. `body` (now block markdown) and every other block, under a **Details** fold that starts
+   closed when the card has a `tldr`, open otherwise (old sessions unchanged).
+7. Staged line, answer controls, links.
+
+The thread panel keeps its order; agent messages may carry `blocks` and `refs` too.
+
+## Schema additions (all optional)
+
+### Question
+
+```jsonc
+{
+  "tldr": "One sentence: the conclusion or the crux.",
+  "impact": "blocker|high|medium|low",      // what a wrong pick costs the system
+  "breaks": "What fails first, and how, if this is decided wrong.",
+  "blocks": [ /* content blocks, see below */ ],
+  "refs":   [ /* references, see below */ ],
+  "recHistory": [ /* server-maintained, see below */ ],
+  "options": [{ "k": "A", "text": "short", "ratings": {…},
+                "detail": "block markdown, shown folded under the option",
+                "breaks": "what fails first with this option" }]
+}
+```
+
+`rec` gains an optional `changed` string: *why* the recommendation changed. Validation: when a
+patch changes the recommended key(s) (or `rec.text`) of a question that already had a `rec`,
+`rec.changed` is **required** (non-blank). The server then appends the previous rec to
+`recHistory` as `{ option|options|text, why, at, replacedBecause: <new rec.changed> }`, newest
+last, capped at 10. The agent never writes `recHistory` itself (patch rejects it). A rec patch
+that keeps the same key(s) and only rewrites `why` does not create history.
+
+**Sorting** (page): within a round, questions sort by impact rank (blocker 0, high 1, medium 2,
+low 3, missing = medium) first, then by the existing level rank, then natural id. A round with
+no impact and no levels keeps its order (old sessions unchanged). Default open-question
+selection follows that order. The nav item shows a small impact marker for blocker/high.
+
+### Content blocks (`blocks`, on a question and on an agent thread message)
+
+Every block is `{ "type": "...", "fold"?: boolean, ... }`. Text fields are **block markdown**
+(see Formatting) unless stated. Limits: ≤ 12 blocks per question, ≤ 4 per thread message.
+
+| type | fields | purpose |
+|---|---|---|
+| `callout` | `tone`: info\|tip\|insight\|warn\|risk, `title?`, `text` | one key point, coloured by tone |
+| `list` | `style`: bullet\|numbered\|check, `items`: [text] (check items: `{text, done}`) | enumerations |
+| `table` | `columns`: [text], `rows`: [[text]], `caption?`, `highlight?`: column index | comparisons with own columns |
+| `code` | `lang?`, `text` (raw, never markdown), `caption?` | code, config, payloads |
+| `quote` | `text`, `source?`, `href?` (http/https) | a cited statement |
+| `beforeAfter` | `before`: {title?, text}, `after`: {title?, text} | feel the change |
+| `metric` | `items`: [{label, value, hint?, tone?: good\|mixed\|poor\|neutral}] | numbers, estimates |
+| `steps` | `items`: [{title, text?}] | a flow in words |
+| `scenario` | `title?`, `text`, `outcome?`, `tone?` (good\|poor\|neutral) | "imagine user X does Y" |
+| `patterns` | `items`: [{name, text, verdict: use\|consider\|avoid, href?}] | researched prior art & anti-patterns |
+| `figure` | see Figures | diagrams |
+
+Unknown block types are rejected by `patch` with a one-line error naming the allowed types.
+The page renders an unknown type (from a newer agent) as nothing rather than breaking.
+
+### Figures (`{ "type": "figure", ... }`)
+
+Rendered by the shared pure module `figure.mjs` (`renderFigure(spec, {theme}) → SVG string`),
+inlined into `page.html` exactly like `markdown.mjs`/`md()` with a parity test. Colours come
+from CSS variables when inlined in the page; the export path uses fixed light colours.
+
+```jsonc
+{ "type": "figure", "kind": "flow", "caption": "…",
+  "nodes": [{ "id": "ui", "label": "Widget", "col": 0, "row": 0, "tone": "accent", "note": "optional small text" }],
+  "edges": [{ "from": "ui", "to": "api", "label": "POST /ask", "style": "solid|dashed" }] }
+
+{ "type": "figure", "kind": "compare", "caption": "…",
+  "panels": [{ "option": "A", "title": "…", "nodes": […], "edges": […] }, …] }   // 2–4 panels side by side
+
+{ "type": "figure", "kind": "sequence", "caption": "…",
+  "actors": [{ "id": "u", "label": "User" }, …],
+  "steps": [{ "from": "u", "to": "api", "label": "ask", "style": "solid|dashed", "note": "optional" }] }
+
+{ "type": "figure", "file": "figures/q3.svg", "caption": "…" }   // fallback for anything else
+```
+
+Tones: default, accent, ok, warn, risk, muted. `col`/`row` are small integers (grid layout;
+`row` defaults to the order within the column). Limits: ≤ 16 nodes and ≤ 24 edges per
+flow/panel, ≤ 4 panels, ≤ 8 actors, ≤ 30 steps; labels ≤ 60 chars, notes ≤ 120. Validation
+checks ids unique, edges/steps reference existing ids. The SVG fallback `file` must match
+`^figures/[a-z0-9-]+\.svg$`, exist in the session folder, ≤ 200 KB; the server serves it at
+`/figure?f=<name>` with `Content-Type: image/svg+xml`, `Content-Security-Policy:
+default-src 'none'; style-src 'unsafe-inline'`, `X-Content-Type-Options: nosniff`, and the
+page shows it only through `<img>` (no scripts run). The token gate applies as for `/visual`.
+
+A new send action `{ "q": "q3", "type": "figure" }` (button **Diagram** next to Explore
+deeper, immediate like Explore) asks the agent to add a figure block to that question.
+
+`node server.mjs figure --session S --q q3 [--index N] --out path.svg` writes a figure block
+as a standalone light-theme SVG (used by Finish to embed figures in the doc).
+
+### References (`refs`, on a question and on an agent thread message)
+
+```jsonc
+{ "kind": "code", "path": "src/queue.ts", "line": 42, "end": 60, "note": "why it matters" }
+{ "kind": "web",  "href": "https://…", "title": "…", "note": "…" }
+```
+
+Inline form inside any block-markdown text: `[[src/queue.ts:42]]` or `[[src/queue.ts:42-60]]`
+renders as a code-ref chip. Clicking a code chip opens a popover with the snippet fetched from
+`GET /ref?path=…&line=…&end=…` (token-gated). Server rules: path is relative to the session's
+`project` root; resolve with `realpath` and reject anything outside the root (symlink escapes
+included); reject `.git/`, `node_modules/`, `.env*`, `*.pem`, `*.key`, `id_rsa*`, and files
+> 1 MB or binary (NUL byte in the first 8 KB); return JSON `{ path, start, end, lines: [...],
+total }` with up to 80 lines (default context: 6 lines around `line` when `end` is absent).
+Web refs render as links (http/https only, `target=_blank rel=noopener noreferrer`).
+
+## Formatting (block markdown)
+
+`markdown.mjs` grows from inline-only to block markdown, page `md()` stays its exact inline
+copy (parity test). Escape first, then add tags; never allow raw HTML. Supported: paragraphs
+(blank line), `-`/`*` bullets, `1.` numbered, `- [ ]`/`- [x]` checklists, one level of nesting
+by two-space indent, fenced code ```` ```lang ```` (content escaped, no inline formatting),
+`> ` quotes, GitHub alerts `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`
+rendered as callouts, pipe tables with a header separator row, `###`/`####` headings (rendered
+as small bold headings, never page-level), `---` rule, plus the existing inline set (bold,
+italic, `code`, http(s) links) and the new `[[path:line]]` ref chips. Plain single-line text
+must render exactly as before (no wrapping `<p>` for a single paragraph) so old sessions and
+tests are unchanged. Explore pros/cons and option `text` stay inline-only.
+
+## Page views and panels
+
+- **Map** (header button `Map`, toggles like Visual ⇄ Questions): an SVG decision map built by
+  the page from `questions` alone (no agent cost). Columns = rounds, nodes = questions (id,
+  short title, status colour, impact border weight, level marker), edges = `deps`. Selecting a
+  node highlights its ancestors and descendants, shows a side card (tldr, answer or rec,
+  breaks), and a button to open it. Layout is deterministic (no physics).
+- **Decided** (header button `Decided · N`, a drawer): every answered question in dependency
+  order: id, title, the chosen option's text (or text answer), tldr, durable marker; then
+  deferred ones; then open count. Click navigates. Updates live with the poll.
+- **Matrix** toggle on a card with rated options: a table options × axes with the same chips,
+  the recommended row marked, plus a `breaks` column when options carry `breaks`. The
+  preference (list/matrix) persists in local storage.
+
+## Agent rules (SKILL.md and the reference file `blocks.md`)
+
+- SKILL.md stays the procedure; the full block/figure/ref vocabulary with copy-paste examples
+  lives in `blocks.md` (read when composing a round), so SKILL.md does not bloat.
+- **Research before asking**: before writing a round, spend a bounded effort (codebase first,
+  then project docs, then the web) on established patterns, prior art and known failure modes
+  for the decision; record what helps as a `patterns` block or `refs`, with sources. Never
+  pad; skip when the question is taste.
+- **Domain packs** in `packs/`: `software-product.md` (SaaS/AI product engineering, used for
+  ansura.app — an AI support chat that answers from a customer's knowledge base), and
+  `business.md` (pricing, go-to-market, positioning, operations). A pack gives: axes preset,
+  a "what usually breaks first" checklist, research sources, and question templates. At Start
+  the agent picks the pack matching the topic (or none) and records it as `pack` in state.
+- **Inverted pyramid**: tldr = conclusion; first block = the most decision-relevant fact; folds
+  for detail. **Criticality first**: each round asks the frontier questions with the highest
+  impact first; every question gets `impact` and `breaks`.
+- Use a figure when options differ **structurally** (components, data flow, call order, state);
+  never for skim/yours questions; at most one or two per question.
+- When changing a rec, always give `rec.changed`.

@@ -1,0 +1,21 @@
+{
+  "type": "figure",
+  "kind": "sequence",
+  "caption": "Send to Agent round trip",
+  "actors": [
+    { "id": "u", "label": "User" },
+    { "id": "p", "label": "Page" },
+    { "id": "s", "label": "server.mjs" },
+    { "id": "a", "label": "Agent" }
+  ],
+  "steps": [
+    { "from": "u", "to": "p", "label": "click Send to Agent" },
+    { "from": "p", "to": "s", "label": "POST /send {answers}" },
+    { "from": "s", "to": "s", "label": "write queue file", "note": "atomic rename" },
+    { "from": "s", "to": "p", "label": "202 queued", "style": "dashed" },
+    { "from": "a", "to": "s", "label": "wait (long poll)" },
+    { "from": "s", "to": "a", "label": "answers batch", "style": "dashed", "note": "one batch per send" },
+    { "from": "a", "to": "s", "label": "patch questions" },
+    { "from": "s", "to": "p", "label": "SSE: updated", "style": "dashed" }
+  ]
+}

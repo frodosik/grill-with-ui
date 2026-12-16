@@ -1,0 +1,21 @@
+{
+  "type": "figure",
+  "kind": "flow",
+  "caption": "AI support chat: the widget never talks to the model directly",
+  "nodes": [
+    { "id": "ui", "label": "Chat widget", "col": 0, "row": 0, "note": "embedded on every help page" },
+    { "id": "api", "label": "Support API", "col": 1, "row": 0, "tone": "accent", "note": "auth, rate limit, audit log" },
+    { "id": "ret", "label": "Retrieval", "col": 2, "row": 0, "note": "top-5 help articles" },
+    { "id": "llm", "label": "LLM provider", "col": 2, "row": 1, "tone": "warn", "note": "external, pay per token" },
+    { "id": "kb", "label": "Help-center index", "col": 3, "row": 0, "tone": "muted" },
+    { "id": "esc", "label": "Human agent queue", "col": 1, "row": 1, "tone": "ok" }
+  ],
+  "edges": [
+    { "from": "ui", "to": "api", "label": "POST /ask" },
+    { "from": "api", "to": "ret", "label": "query" },
+    { "from": "ret", "to": "kb", "label": "vector search" },
+    { "from": "ret", "to": "llm", "label": "prompt + context" },
+    { "from": "llm", "to": "api", "label": "streamed answer", "style": "dashed" },
+    { "from": "api", "to": "esc", "label": "low confidence", "style": "dashed" }
+  ]
+}

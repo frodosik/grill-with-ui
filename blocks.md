@@ -14,16 +14,19 @@ full, validated question to copy from; [`schema.md`](schema.md) lists every stat
 decide from the card alone, never from memory, vibes, or guesses, and without wading through
 text: the page shows a **first-screen budget** (per option: `pros[0]`, `cons[0]`, `price`;
 context in ≤ 3 lines) and folds the rest under **More arguments**. Write for that screen.
+A patch **replaces** `context` (grill-wide and question) and `unknowns` whole, as it does
+`options`: resend every part you keep. `pros`, `cons`, `unknowns` need ≥ 1 item when given
+and every string is non-empty; drop a field with `null`, never `[]` or `""`.
 
 | Field | Holds | Rule |
 |---|---|---|
 | top-level `context` `{ product, stack, limits }` | what the product is, its stack, standing constraints | **Once**, in the round 1 patch (each ≤ 600). The page shows it collapsed on every card; a question never repeats it |
 | question `context` `{ now, limits, affects, decided }` | what this question adds: how it works today, constraints specific to it, who or what it touches | each part optional, inline ≤ 240 |
-| `context.decided` | one line on how the answered `deps` constrain this question | the page already prints "Q1 → A" from `deps`; do not restate the answer, say the consequence ("one shared index, so scores are comparable") |
+| `context.decided` | one line on how the answered `deps` constrain this question | the page prints "Already decided: Q1 → A" from `deps` (on cards with a `tldr` or any card field above); do not restate the answer, say the consequence ("one shared index, so scores are comparable") |
 | option `pros` / `cons` | concrete arguments, ≤ 6 each, ≤ 240 chars, **strongest first** | `cons[0]` = what breaks first with this option = that option's `breaks`, same fact |
 | option `price` | what you give up by choosing it (money, time, flexibility, risk), one line ≤ 200 | an answer to "what do I pay", not "cons in general" |
-| question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest |
-| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | shown in the Path tab |
+| question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest (page support landing) |
+| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | shown in the Path tab (page support landing; today the field is stored, not drawn) |
 
 **Omit what you have nothing real for.** Any `context` part, `price`, `unknowns`, `rejected`
 may be absent; never fill one to fill it.
@@ -33,7 +36,7 @@ may be absent; never fill one to fill it.
 decisive objection at position 3 means the user decides without it.
 
 **Concrete and about this product.** Name the thing that gets better or worse, with a chip
-`[[path:line]]` inside the argument it supports (the card has no sources row any more):
+`[[path:line]]` inside the argument it supports:
 - Bad: "More flexible", "scales better", "adds complexity".
 - Good pro: "An uncovered question never produces generated text, which is what the landing
   page promises."
@@ -41,13 +44,16 @@ decisive objection at position 3 means the user decides without it.
   the tenant's inbox [[src/handoff/queue.ts:12]]."
 - Good price: "One more tuning loop on real logs before launch."
 
-**The path is built, not written.** The page assembles the Path tab ("Шлях до рішення") and
-the summary line from these fields, `refs`, `rec.why`, and `recHistory`: write no trail, log
-nothing.
+**The path is built, not written.** The page assembles the path summary line (counts of
+sources, options, unknowns; on cards with a `tldr` or any card field) and, as it lands, the Path
+tab from these fields, `refs`, `rec.why`, and `recHistory`: write no trail, log nothing.
 
-**Depth follows level.** The page expands `careful`/`blocker`, shows the first screen on
-`check`, compacts `skim`. You still write complete data; on `skim` keep one `pro` and one `con`
-per option; on `yours`, context only.
+**Depth follows level.** `careful`, or a `blocker` with no `check`/`skim` level, starts expanded
+(Details and More arguments open); `check` shows the first screen; `skim` shows one-line
+pros/cons, moves `price` under More arguments and `unknowns` into Details. Readers' fold
+choices persist per session. You still write complete data; on `skim` keep one `pro` and one
+`con` per option. A `yours` question may carry `pros`/`cons`/`price` too; use them only when
+they help the user's taste call, otherwise context only.
 
 ## 2. The card: inverted pyramid
 
@@ -160,8 +166,9 @@ Limits: ≤ 16 nodes and ≤ 24 edges per flow/panel, 2–4 panels, 2–8 actors
 integers 0–11, no two nodes in one cell; edges reference existing ids, no self-loops. Node
 `tone`: default, accent, ok, warn, risk, muted; edge/step `style`: solid, dashed. Edge `label`
 optional; sequence step `label` required. A node may carry `ref`: `"path:line"` or
-`"path:a-b"`, which makes it clickable to a code snippet; set it on nodes that are concrete
-code (a function, a file), not on abstract boxes.
+`"path:a-b"`, which makes it clickable (or Enter) to a snippet popover and draws a small ‹› corner mark; set it
+on nodes that are concrete code (a function, a file), not on abstract boxes. The exported SVG
+(light palette) drops refs; `/ref` serves node refs like chips.
 
 ```json
 { "type": "figure", "kind": "flow", "caption": "Answer path with a grounding gate",
@@ -216,8 +223,8 @@ message (≤ 6); only these fields; `note` (what the source proves) ≤ 300, `ti
   required; `end` ≥ `line`, ≤ `line` + 200. Cite only lines you read this session; never cite
   secrets, `.env*`, keys, `.git/`, `node_modules/` or binaries.
 - **Inline chips:** `[[src/kb/search.ts:88]]` or `[[path:42-60]]` go INSIDE the argument they
-  support: `pros`, `cons`, `price`, `context` parts, `unknowns`, block text. There is no sources
-  row at the bottom of the card; question `refs` is the general list, shown in the Path tab. The snippet popover (`/ref`) serves
+  support: `pros`, `cons`, `price`, `context` parts, `unknowns`, block text. Question `refs`
+  is the general list: a folded **Sources (N)** under Details (the Path tab will list them too). The snippet popover (`/ref`) serves
   only paths referenced in state, as a ref or a chip: **reference every snippet the user
   should be able to open.**
 - **Web refs:** http/https only; primary sources (standards, official docs, the original
@@ -281,7 +288,7 @@ model runs) are stated as unknown with where to check, never guessed.
   (except `yours`).
 - Every option of a `blocker`/`high` question has `breaks`; ratings agree with `rec.why`.
 - ≤ 12 blocks, each would change a mind; figures only for structural differences, never on
-  `skim`/`yours`; concrete-code figure nodes carry `ref`.
+  `skim`/`yours`; concrete-code figure nodes carry `ref` (`"path:line"` / `"path:a-b"`).
 - Every number, pattern and claim has a source; every snippet to open is referenced.
 - A moved rec has a new `rec.changed`; user-visible text is in the conversation language.
 
@@ -289,7 +296,10 @@ model runs) are stated as unknown with where to check, never guessed.
 
 Attack your own rec, do not defend it. `against` = the strongest argument against it;
 `scenario` = a concrete failure (who does what, what breaks), not "there are risks"; `holds` =
-whether the rec survives. If not, change `rec` with a new `rec.changed` and set `updated: true`.
+whether the rec survives. `against` and `scenario` are block markdown ≤ 1 200 chars each; `holds` is a
+boolean (legacy `rows` still validates). The page shows "Strongest case against", "How it fails" and
+a verdict: *Recommendation holds* / *changed* / *did not hold*. `holds: false` with the rec not yet
+moved reads "did not hold": in the same patch change `rec` with a new `rec.changed` and set `updated: true`.
 
 ## 12. Check (`check`)
 

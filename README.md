@@ -11,11 +11,11 @@ sources. At the end the agent writes an exhaustive design doc for the topic.
 
 ![A grill in progress: the recommended option accepted on one question, a question asked in
 another one's discussion thread, both shipped with one Send, the agent's reply and next round
-of questions arriving, a pros and cons table from Explore deeper, a prototype of the design
+of questions arriving, a pros and cons table from the earlier Explore deeper, a prototype of the design
 from Visualize, and that prototype redrawn after one note of feedback](docs/demo.gif)
 
 Above: a recommendation accepted on Q3 and a question asked on Q4 go to the agent as one Send,
-and its reply opens the next round. Then one click on **Explore deeper** lays out the pros and
+and its reply opens the next round. Then one click on **Explore deeper** (now **Devil's advocate**) lays out the pros and
 cons of Q6's options, **Visualize** draws the design so far as a prototype, and one note in its
 feedback thread redraws it as v2 with the change asked for. Recorded against a real session by
 [`design/record-demo.mjs`](design/record-demo.mjs).
@@ -89,21 +89,36 @@ feedback box, including questions you navigated away from. These notes count tow
 Send total and can enable Send on their own; sending clears their boxes. A free-text answer
 is sent only once staged (**Stage text**, or ⌘↩ in its box): until then it stays in its box,
 does not count toward Send, and the footer names the question in a warning. If sending fails, carried notes remain
-staged and removable. **Explore deeper** next to a question's title goes to
-the agent the moment you click it, and the pros and cons table for that question's options
-appears in the discussion panel when the agent is done. The agent answers
-threads, writes the tables, records your answers, and adds the next round of questions to
+staged and removable. **Devil's advocate** next to a question's title goes to
+the agent the moment you click it; when the agent is done the discussion panel shows the
+**Strongest case against** its recommendation, **How it fails**, and a verdict
+(*Recommendation holds*, *changed*, or *did not hold*). The agent answers
+threads, writes the cases, records your answers, and adds the next round of questions to
 the page.
 
-A card reads top-down by importance: an **impact** pill (blocker, high, medium, low) and a
-**Breaks first** line, the title with a one-sentence conclusion, the options (each may carry
-its own Breaks first line and a **More** fold), the recommendation's why, and **What changed**
-when the agent moved its recommendation (older moves fold under History). Risk callouts and
-figures follow; the body and the rest of the agent's content blocks (lists, tables, code,
-quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**. Rounds
-sort by impact first. **Sources** lists the agent's references: web links, and code chips
-that open the cited lines in a snippet popover (also inline as `[[path:line]]` in any text;
-secrets, `.git` and `node_modules` are never shown). **Diagram** next to Explore deeper asks
+A card is self-contained: the screen is all you need to decide. It reads top-down by
+importance: an **impact** pill (blocker, high, medium, low) and a **Breaks first** line, the
+title with a one-sentence conclusion, a **Context** block (now, limits, affects, and **Already
+decided**, computed from the answers it depends on, plus the folded **Grill context** the agent
+wrote once for the whole grill), the options (each with the strongest **For**, **Against** and
+**Price**, the rest under **More arguments**, plus its own Breaks first line), the
+recommendation's why, and **What changed** when the agent moved it (older moves fold under
+History). Risk callouts and figures follow; **Unknowns** list what the agent could not close and
+how to find out; the body and the rest of the agent's content blocks (lists, tables, code,
+quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**, with a
+folded **Sources (N)**: web links, and code chips that open the cited lines in a snippet
+popover (also inline as `[[path:line]]` in any text; secrets, `.git` and `node_modules` are
+never shown). Cards with a conclusion or any of these fields also show a one-line path summary.
+How much opens by default follows the question's level: *Decide carefully* and blockers open
+everything, *Check* shows the first screen, *Skim* shows one line of for and against and keeps
+price and unknowns folded; folds you open or close are remembered for the session. Rounds
+sort by impact first. Figure nodes that name a code location carry a small ‹› mark and open
+the same popover when clicked (or Enter); exported SVGs leave the marks out.
+**Focus** in the header (or the **F** key, unless you are typing) widens the card to the full
+window, turns the question list into a strip on top, and moves the discussion into a slide-over
+(×, Esc or a click outside closes it); the choice is remembered. It exists only on screens
+wider than 760px and in the questions view, not in Map or Visual.
+**Diagram** next to Devil's advocate asks
 the agent at once for a figure of how the options differ (a flow, a side-by-side comparison,
 or a sequence). **Matrix** switches a rated card's options to an options × axes table. In
 the header, **Map** draws the decision map (rounds as columns, dependencies as edges; click a
@@ -306,6 +321,8 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/ask.e2
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/map.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/blocks.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/refs.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/card.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/focus.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/page.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual-visual.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
@@ -324,6 +341,9 @@ clearing, and returning. `test/*.test.mjs` covers the server, the markdown and f
 renderers, and the parity of their inline copies in the page. The ask check covers immediate
 discussion messages and their queueing while the agent is busy; map covers impact sorting,
 Map, Decided and Matrix; blocks renders every block type and figure kind plus the worked
-example from `blocks-example.md`; refs covers What changed, Sources, the snippet popover and Diagram.
+example from `blocks-example.md`; refs covers What changed, Sources, the snippet popover and Diagram;
+card covers the self-contained card (context, Already decided, For/Against/Price, unknowns,
+density by level, persisted folds, Devil's advocate); focus covers Focus mode and clickable
+figure nodes.
 Set `GRILL_EVIDENCE_DIR` to save screenshots and send evidence
 from these browser checks.

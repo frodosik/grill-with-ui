@@ -12,7 +12,7 @@ Reference for every field. You write `state.json` only through `patch` (merge ru
   "pack": "software-product",                                  // optional; packs/ file name without .md
   "agent": { "status": "waiting|working", "since": "ISO", "handled": 3 },
   "note": "optional short sentence shown above the question list",
-  "context": { "product": "…", "stack": "…", "limits": "…" },  // optional, each ≤ 600; written once in round 1; the page shows it collapsed on every card
+  "context": { "product": "…", "stack": "…", "limits": "…" },  // optional, each ≤ 600, non-empty; written once in round 1, replaced whole by a patch; shown as a folded "Grill context" on every card
   "finished": { "doc": "docs/x-design.md", "visual": "docs/x-visual.html", "at": "ISO" },  // only after Finish
   "visual": {                                                   // only after a draw request
     "kind": "prototype|diagram", "version": 3, "at": "ISO",
@@ -28,13 +28,13 @@ Reference for every field. You write `state.json` only through `patch` (merge ru
     "id": "q7", "round": 4, "deps": ["q2"], "title": "…", "body": "…",
     "tldr": "…", "impact": "blocker|high|medium|low", "breaks": "…",  // tldr ≤ 200 chars, breaks ≤ 240
     "level": "skim|check|careful|yours", "levelReason": "high stakes, close call",
-    "context": { "now": "…", "limits": "…", "affects": "…", "decided": "…" },  // each optional, inline ≤ 240
+    "context": { "now": "…", "limits": "…", "affects": "…", "decided": "…" },  // each optional, inline ≤ 240; replaced whole by a patch, not merged
     "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … },
                   "breaks": "…", "detail": "…",                 // option breaks ≤ 240, detail ≤ 2000
-                  "pros": ["…"], "cons": ["…"],                 // inline, strongest first, ≤ 6 each, ≤ 240 chars; cons[0] agrees with breaks
-                  "price": "…" }],                              // inline ≤ 200: what choosing it gives up
-    "unknowns": [{ "text": "…", "how": "…", "userOnly": false }],   // ≤ 8; how = concrete check step; userOnly: only the user can check
-    "rejected": [{ "text": "…", "why": "…" }],                  // ≤ 6; options dropped before they became cards (Path tab)
+                  "pros": ["…"], "cons": ["…"],                 // inline, strongest first, 1–6 items, ≤ 240 chars, non-empty; cons[0] agrees with breaks; allowed on `yours`
+                  "price": "…" }],                              // inline ≤ 200, non-empty: what choosing it gives up; allowed on `yours`
+    "unknowns": [{ "text": "…", "how": "…", "userOnly": false }],   // 1–8; how = concrete check step; userOnly: only the user can check; replaced whole
+    "rejected": [{ "text": "…", "why": "…" }],                  // ≤ 6; options dropped before they became cards (Path tab; page support landing, not yet validated or drawn)
     "multi": false,
     "rec": { "option": "A", "why": "…", "changed": "…" },       // or { "text", "why" }; multi: { "options": ["A","C"], "why" }; changed ≤ 300
     "recHistory": [{ "option": "B", "why": "…", "at": "ISO", "replacedBecause": "…" }],  // server-kept, ≤ 10
@@ -61,9 +61,11 @@ Patch-only keys on a question: `blocksAppend`, `refsAppend` (SKILL.md).
 - `ratings` use only the grill's axis keys and the values above. A `yours` question has none:
   when changing a rated question to `yours`, replace its `options` without ratings in the same
   patch.
+- `context` (both levels), `unknowns` and each option's `pros`/`cons`: a patch replaces them
+  whole; an empty object, empty list or blank string is rejected (use `null` to drop).
 - Inline limits (`context` parts, `pros`, `cons`, `price`, `unknowns`, `rejected`) apply to
   plain inline text: no block markdown. Figure nodes take an optional `ref`
-  (`"path:line"` or `"path:a-b"`) that opens a code snippet.
+  (`"path:line"` or `"path:a-b"`) that opens a code snippet (the page only; export drops it).
 - Blocks and refs are checked field by field: an unknown block type or field, a table row whose
   cell count differs from its columns, or a `file` figure whose SVG is not yet in
   `<session>/figures/` rejects the patch.

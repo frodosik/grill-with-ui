@@ -265,3 +265,21 @@ above; the code is the source of truth, and `blocks.md` follows it.
 - **Inline-only fields** also include `rec.text`, `rec.changed`, term `def`, block titles,
   captions, labels and hints; `title` and metric `value` are plain text. `rec.why`, thread
   message text and table cells are block markdown.
+- **Self-contained card (I1)**: question `context` and the grill-wide `context` are replaced
+  whole by a patch, not merged. `pros`/`cons`/`unknowns` need ≥ 1 item when given, every string
+  non-empty; `price` and `pros`/`cons` are allowed on `yours` questions. Density follows level:
+  `careful`, or a `blocker` without a `check`/`skim` level, starts with Details and More
+  arguments open; `check` shows the first screen; `skim` shows one-line pros/cons, moves `price`
+  under More arguments and `unknowns` into Details. The bottom SOURCES row became a folded
+  "Sources (N)" under Details (the Path tab will list them too). "Already decided" and the path
+  summary line appear only on cards with a `tldr` or any new field. Fold choices persist per
+  session. The Path tab, `rejected` validation/rendering and the Check button are still landing.
+- **Figure node refs and Devil's advocate (I2a)**: a node `ref` (`path:line` / `path:a-b`) is
+  clickable (also Enter), opens the snippet popover and shows a ‹› corner mark; the light export
+  palette drops it; `/ref` serves node refs. Explore is the **Devil's advocate** button (action
+  type still `explore`): `explore { against, scenario, holds }`, texts ≤ 1200, legacy `rows`
+  still accepted. The discussion shows "Strongest case against", "How it fails" and a verdict
+  (holds / changed / did not hold; `holds: false` without a moved rec reads "did not hold", so
+  the agent then changes `rec` with `rec.changed`). **Focus mode**: header button and the F key
+  (ignored while typing or with modifiers), full-width card, question strip on top, discussion
+  slide-over (×, Esc, click outside), persisted; hidden in Map/Visual and on screens ≤ 760px.

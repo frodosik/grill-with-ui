@@ -66,7 +66,7 @@ Merge rules (the patch is shaped like `state.json`):
 - `agent` and `visual` merge one level: given keys replace, the rest stay.
 - `questions` is keyed by `id`, case-sensitive (`q7`, never `Q7`). A known id merges one
   level: each field you give replaces that field whole (`rec`, `answer`, `options`, `deps`,
-  `explore`, `blocks`, `refs`). An unknown id is a new question, appended: it needs `round`,
+  `context`, `unknowns`, `explore`, `blocks`, `refs`). An unknown id is a new question, appended: it needs `round`,
   `title`, and `rec` (give `body`, `options`, and `level` too); `status: "open"`, `deps: []`,
   `options: []`, `thread: []`, `durable: false`, `updated: false` are filled in. An unknown id
   without `title` is an error.

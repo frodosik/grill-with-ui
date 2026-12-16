@@ -1,0 +1,34 @@
+{
+  "type": "figure",
+  "kind": "compare",
+  "caption": "Where the outgoing message queue lives",
+  "panels": [
+    {
+      "option": "A",
+      "title": "Queue in the browser",
+      "nodes": [
+        { "id": "page", "label": "Page", "col": 0, "row": 0 },
+        { "id": "q", "label": "localStorage queue", "col": 0, "row": 1, "tone": "risk", "note": "lost if the tab closes" },
+        { "id": "srv", "label": "Server", "col": 1, "row": 1 }
+      ],
+      "edges": [
+        { "from": "page", "to": "q", "label": "enqueue" },
+        { "from": "q", "to": "srv", "label": "flush on reconnect" }
+      ]
+    },
+    {
+      "option": "B",
+      "title": "Queue on the server",
+      "nodes": [
+        { "id": "page", "label": "Page", "col": 0, "row": 0 },
+        { "id": "srv", "label": "Server", "col": 1, "row": 0 },
+        { "id": "q", "label": "Session queue file", "col": 1, "row": 1, "tone": "ok", "note": "survives reloads and restarts" }
+      ],
+      "edges": [
+        { "from": "page", "to": "srv", "label": "POST /send" },
+        { "from": "srv", "to": "q", "label": "append" },
+        { "from": "srv", "to": "page", "label": "ack", "style": "dashed" }
+      ]
+    }
+  ]
+}

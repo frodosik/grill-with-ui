@@ -3,7 +3,7 @@
 You are drawing the **visual** for a grill-with-ui design interview: one HTML file showing
 the design as it stands. Use the session folder, kind (prototype or diagram), project root,
 and change list from the interview context or the interviewer's brief. Drawing mode is
-defined in [Subagent or inline](SKILL.md#subagent-or-inline). This file holds the artifact
+defined in [Subagent or inline](modules/visualize.md#subagent-or-inline). This file holds the artifact
 rules; follow every one.
 
 ## What you read
@@ -68,4 +68,4 @@ Do not paste the file back. For a subagent draw, reply with ONE line: what the v
 shows, or for a redraw what changed, naming question ids ("v3: discussion panel on the right
 per Q3, sidebar collapsible per feedback"). The interviewer copies it into the version note.
 For an inline draw, use that line as the version note and complete the send under
-[Subagent or inline](SKILL.md#subagent-or-inline).
+[Subagent or inline](modules/visualize.md#subagent-or-inline).

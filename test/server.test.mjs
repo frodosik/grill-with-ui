@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
-import { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect, createServer } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -249,9 +249,9 @@ test("serve: /visual carries a sandbox CSP so it never runs with the grill's ori
   const s = await startServe(session); t.after(s.stop);
   const hit = await fetch(s.ready.url + "visual?v=1");
   assert.equal(hit.status, 200);
-  assert.equal(hit.headers.get("content-security-policy"), "sandbox allow-scripts");
+  assert.equal(hit.headers.get("content-security-policy"), "sandbox allow-scripts; frame-ancestors 'self'");
   const page = await fetch(s.ready.url);
-  assert.equal(page.headers.get("content-security-policy"), null, "the page itself is not sandboxed");
+  assert.doesNotMatch(page.headers.get("content-security-policy"), /sandbox/, "the page itself is not sandboxed");
 });
 
 test("serve: a request body over 1 MB is refused with 413 and nothing lands; a large real send still works", async (t) => {
@@ -282,11 +282,27 @@ test("serve: a request body over 1 MB is refused with 413 and nothing lands; a l
   assert.equal(themeBig.status, 413, "/theme has the same cap");
 
   assert.equal(readFileSync(join(session, "events.jsonl"), "utf8"), "", "no oversize send landed");
-  const ok = await post(s.ready.url, { actions: [{ q: "q1", type: "thread", text: "é".repeat(200 * 1024) }] });
-  assert.equal(ok.status, 200, "a long (400 KB) multibyte thread message is well under the cap");
+  // Each text is capped at 8000 chars, so a large send is many long messages.
+  const long = Array.from({ length: 40 }, (_, i) => ({ q: "q1", type: "thread", text: String(i).padEnd(8000, "é") }));
+  const ok = await post(s.ready.url, { actions: long });
+  assert.equal(ok.status, 200, "40 long (16 KB) multibyte thread messages are well under the cap");
   await s.out.nth(2);
   const landed = JSON.parse(readFileSync(join(session, "events.jsonl"), "utf8"));
-  assert.equal(landed.actions[0].text, "é".repeat(200 * 1024), "multibyte text split across chunks survives intact");
+  assert.deepEqual(landed.actions.map((a) => a.text), long.map((a) => a.text), "multibyte text split across chunks survives intact");
+});
+
+test("serve: /send caps each action's text and hint at 8000 chars with a one-line 400; nothing lands", async (t) => {
+  const { session } = newSession(tmp("grill-cap-"));
+  const s = await startServe(session); t.after(s.stop);
+  for (const [i, a] of [[0, { q: "q1", type: "thread", text: "x".repeat(8001) }], [1, { q: "q1", type: "check", item: 0, text: "u", hint: "h".repeat(8001) }]]) {
+    const r = await post(s.ready.url, { actions: i ? [{ q: "q1", type: "defer" }, a] : [a] });
+    assert.equal(r.status, 400);
+    const k = i ? "hint" : "text";
+    assert.deepEqual(await r.json(), { error: `actions[${i}].${k} is 8001 chars; at most 8000` });
+  }
+  assert.equal(readFileSync(join(session, "events.jsonl"), "utf8"), "", "no over-long send landed");
+  const ok = await post(s.ready.url, { actions: [{ q: "q1", type: "answer", kind: "text", text: "y".repeat(8000) }, { q: "q1", type: "check", item: 0, text: "u", hint: "z".repeat(8000) }] });
+  assert.equal(ok.status, 200, "exactly 8000 chars is allowed");
 });
 
 test("url: prints the running server's url; fails fast when there is none", async (t) => {
@@ -628,11 +644,11 @@ test("patch: questions merge one level by id; each given field replaces that fie
     ],
   });
   const before = stateOf(session);
-  applied(session, { questions: [{ id: "q1", status: "answered", answer: { kind: "option", option: "B" }, rec: { option: "B" }, updated: false, options: [{ k: "A", text: "Alpha" }, { k: "B", text: "Beta" }, { k: "C", text: "Gamma" }] }] });
+  applied(session, { questions: [{ id: "q1", status: "answered", answer: { kind: "option", option: "B" }, rec: { option: "B", changed: "The user picked B." }, updated: false, options: [{ k: "A", text: "Alpha" }, { k: "B", text: "Beta" }, { k: "C", text: "Gamma" }] }] });
   const st = stateOf(session);
   assert.deepEqual(st.questions.map((q) => q.id), ["q1", "q2"], "order kept, nothing appended");
   const q1 = st.questions[0];
-  assert.deepEqual(q1.rec, { option: "B" }, "rec replaced whole, not deep-merged");
+  assert.deepEqual(q1.rec, { option: "B", changed: "The user picked B." }, "rec replaced whole, not deep-merged");
   assert.deepEqual(q1.answer, { kind: "option", option: "B" });
   assert.equal(q1.status, "answered");
   assert.equal(q1.updated, false);
@@ -866,7 +882,7 @@ test("patch: every field the page renders must have the shape the render reads, 
   applied(session, {
     terms: [{ term: "round", def: "d", avoid: [] }, { term: "send", def: "One press." }],
     questions: [
-      { id: "q1", status: "answered", answer: { kind: "text", text: "Neither, a third way" }, rec: { text: "t", why: "w" },
+      { id: "q1", status: "answered", answer: { kind: "text", text: "Neither, a third way" }, rec: { text: "t", why: "w", changed: "The user wrote a third way." },
         explore: { rows: [{ option: "A", pros: ["p"], cons: [] }, { option: "B", pros: [], cons: ["c"] }] } },
       { id: "q2", round: 2, title: "No options", body: "b", rec: { why: "only a why" } },
       { id: "q3", round: 2, title: "Multi", body: "b", multi: true, options: [{ k: "A", text: "a" }, { k: "B", text: "b" }],
@@ -1257,4 +1273,799 @@ test("serve --open: no opener (headless) or a failing one leaves one stderr note
     await post(s.ready.url, { actions: [{ q: "q1", type: "defer" }] });
     assert.equal(JSON.parse(await s.out.nth(2)).seq, 1, `${why}: stdout untouched`);
   }
+});
+
+// ---- rich grill: tldr, impact, breaks, pack (docs/rich-grill-design.md) ----
+test("patch: optional tldr, impact, breaks (question and option) and pack; old sessions get none of them", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  applied(session, { note: "plain" });
+  const old = stateOf(session);
+  for (const k of ["tldr", "impact", "breaks"]) assert.ok(!(k in old.questions[0]), `no ${k} by default`);
+  assert.ok(!("pack" in old));
+  applied(session, { pack: "software-product", questions: [
+    { id: "q1", tldr: "Alpha wins.", impact: "blocker", breaks: "Queue overflows under load.",
+      options: [{ k: "A", text: "Alpha", breaks: "Nothing obvious." }, { k: "B", text: "Beta" }] },
+    { id: "q2", round: 1, title: "Low one", rec: { option: "A", why: "w" }, impact: "low", options: [{ k: "A", text: "a" }] },
+  ] });
+  const st = stateOf(session);
+  assert.equal(st.pack, "software-product");
+  assert.equal(st.questions[0].tldr, "Alpha wins.");
+  assert.equal(st.questions[0].impact, "blocker");
+  assert.equal(st.questions[0].breaks, "Queue overflows under load.");
+  assert.equal(st.questions[0].options[0].breaks, "Nothing obvious.");
+  for (const v of ["blocker", "high", "medium", "low"]) applied(session, { questions: [{ id: "q2", impact: v }] });
+
+  rejected(session, { questions: [{ id: "q1", impact: "critical" }] }, /q1\.impact must be one of blocker\|high\|medium\|low/);
+  rejected(session, { questions: [{ id: "q1", impact: "High" }] }, /q1\.impact/);
+  rejected(session, { questions: [{ id: "q1", tldr: 3 }] }, /q1\.tldr must be a string/);
+  rejected(session, { questions: [{ id: "q1", breaks: ["x"] }] }, /q1\.breaks must be a string/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", breaks: {} }] }] }, /q1\.options\[0\]\.breaks must be a string/);
+  rejected(session, { pack: 7 }, /pack must be a string/);
+  applied(session, { pack: null, questions: [{ id: "q1", impact: null, tldr: null, breaks: null }] });
+  const cleared = stateOf(session);
+  assert.ok(!("pack" in cleared) && !("impact" in cleared.questions[0]) && !("tldr" in cleared.questions[0]));
+});
+
+// ---- rich grill: content blocks, figures, option detail (docs/rich-grill-design.md) ----
+const blocksGuide = readFileSync(join(here, "..", "blocks.md"), "utf8");
+const blocksExample = readFileSync(join(here, "..", "blocks-example.md"), "utf8");
+const parseOr = (t) => { try { return JSON.parse(t); } catch { return null; } };
+// Every single-block example in blocks.md: ```json fences that are one block ({"type": …}), plus the
+// backticked example in the last cell of each row of the block-types table (`| `name` | … | `{ "type": … }` |`).
+const guideBlocks = () => [
+  ...[...blocksGuide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => parseOr(m[1])),
+  ...[...blocksGuide.matchAll(/^\|\s*`\w+`\s*\|.*\|\s*`(\{\s*"type"[^`]*\})`\s*\|\s*$/gm)].map((m) => parseOr(m[1])),
+].filter((b) => isObjT(b) && typeof b.type === "string");
+const isObjT = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+// The worked example: the first ```json fence of blocks-example.md, one whole question.
+const workedExample = () => { const m = blocksExample.match(/```json\n([\s\S]*?)```/); assert.ok(m, "blocks-example.md has a ```json fence"); return JSON.parse(m[1]); };
+const withBlocks = (blocks, extra = {}) => ({ questions: [{ id: "q1", blocks, ...extra }] });
+const threeOpts = [{ k: "A", text: "Alpha" }, { k: "B", text: "Beta" }, { k: "C", text: "Gamma" }];
+
+test("patch: every block example in blocks.md and the worked example pass validation", () => {
+  const examples = guideBlocks();
+  assert.ok(examples.length >= 13, `found ${examples.length} block examples`);
+  const session = seeded({ questions: [qn("q1", 1, { options: threeOpts })] });
+  for (const b of examples.filter((x) => x.file === undefined)) applied(session, withBlocks([b]));
+  const ex = workedExample();
+  applied(session, { questions: [{ ...ex, round: 1 }] });
+  const st = stateOf(session).questions.find((q) => q.id === ex.id);
+  assert.ok(st.blocks.length >= 1, "the worked example carries blocks");
+  assert.deepEqual(st.blocks, ex.blocks, "every block of the worked example is stored as given");
+  // What the example teaches: the self-contained card fields, not a block count.
+  assert.ok(isObjT(st.context) && Object.keys(st.context).length >= 1, "the example has a question context");
+  assert.ok(st.options.length >= 2 && st.options.every((o) => Array.isArray(o.pros) && o.pros.length && Array.isArray(o.cons) && o.cons.length && typeof o.price === "string"), "every option has pros, cons and a price");
+  assert.ok(Array.isArray(st.unknowns) && st.unknowns.length >= 1, "the example lists unknowns");
+  const nodesOf = (b) => (b.kind === "compare" ? (b.panels || []).flatMap((p) => p.nodes || []) : b.nodes || []);
+  assert.ok(st.blocks.some((b) => b.type === "figure" && nodesOf(b).some((n) => typeof n.ref === "string")), "a figure node carries a code ref");
+});
+
+test("patch: blocks on a question: types, fields, enums, tones and limits", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const ok = [
+    { type: "callout", tone: "risk", title: "T", text: "x", fold: true },
+    { type: "list", items: ["a", "b"] },
+    { type: "list", style: "check", items: ["plain = not done", { text: "t", done: true }, { text: "u" }] },
+    { type: "table", columns: ["a", "b"], rows: [["1", "2"]], caption: "c", highlight: 1 },
+    { type: "code", lang: "ts", text: "const a = 1;", caption: "c" },
+    { type: "quote", text: "q", source: "s", href: "https://example.com/x" },
+    { type: "beforeAfter", before: { text: "b" }, after: { title: "After", text: "a" } },
+    { type: "metric", items: [{ label: "l", value: "≈ $1", hint: "h", tone: "mixed" }, { label: "n", value: 42 }] },
+    { type: "steps", items: [{ title: "one" }, { title: "two", text: "t" }] },
+    { type: "scenario", text: "t", outcome: "o", tone: "mixed", title: "s" },
+    { type: "patterns", items: [{ name: "n", text: "t", verdict: "avoid", href: "http://example.com" }] },
+    { type: "figure", kind: "flow", fold: false, nodes: [{ id: "a", label: "A" }, { id: "b", label: "B", col: 1 }], edges: [{ from: "a", to: "b" }] },
+  ];
+  applied(session, withBlocks(ok));
+  assert.equal(stateOf(session).questions[0].blocks.length, 12);
+  applied(session, withBlocks(null));
+  assert.ok(!("blocks" in stateOf(session).questions[0]), "null removes blocks");
+
+  const cases = [
+    [[...ok, ok[0]], /q1\.blocks has 13 blocks; at most 12/],
+    [{ type: "callout" }, /q1\.blocks must be an array of blocks/],
+    [[{ type: "chart", data: [] }], /q1\.blocks\[0\]\.type "chart" is not a block type \(allowed: callout, list, table, code, quote, beforeAfter, metric, steps, scenario, patterns, figure\)/],
+    [[{ text: "no type" }], /q1\.blocks\[0\]\.type null is not a block type/],
+    [["text"], /q1\.blocks\[0\] must be an object/],
+    [[{ type: "callout", tone: "danger", text: "x" }], /q1\.blocks\[0\] \(callout\)\.tone must be one of info\|tip\|insight\|warn\|risk/],
+    [[{ type: "callout", tone: "info" }], /\(callout\) needs "text"/],
+    [[{ type: "callout", tone: "info", text: "   " }], /\(callout\)\.text must be a non-empty string/],
+    [[{ type: "callout", tone: "info", text: "x", body: "y" }], /\(callout\): unknown field "body" \(allowed: type, fold, tone, title, text\)/],
+    [[{ type: "callout", tone: "info", text: "x", fold: "yes" }], /\(callout\)\.fold must be true or false/],
+    [[{ type: "list", style: "dots", items: ["a"] }], /\(list\)\.style must be one of bullet\|numbered\|check/],
+    [[{ type: "list", items: [] }], /\(list\)\.items must be an array of 1–20 items/],
+    [[{ type: "list", items: [{ text: "a", done: true }] }], /\(list\)\.items\[0\] must be a string \(only check items/],
+    [[{ type: "list", style: "check", items: [{ text: "a", done: "no" }] }], /\(list\)\.items\[0\]\.done must be true or false/],
+    [[{ type: "table", columns: ["a", "b"], rows: [["1"]] }], /\(table\)\.rows\[0\] must be an array of 2 cells/],
+    [[{ type: "table", columns: ["a"], rows: [["1"]], highlight: 1 }], /\(table\)\.highlight must be a column index 0–0/],
+    [[{ type: "table", columns: ["a"], rows: [[1]] }], /\(table\)\.rows\[0\]\[0\] must be a string/],
+    [[{ type: "code", text: "x", lang: "ts\" onload=\"x" }], /\(code\)\.lang must be a short language name/],
+    [[{ type: "quote", text: "q", href: "javascript:alert(1)" }], /\(quote\)\.href must be an http\(s\) URL/],
+    [[{ type: "beforeAfter", before: { text: "b" } }], /\(beforeAfter\) needs "after"/],
+    [[{ type: "beforeAfter", before: "b", after: { text: "a" } }], /\(beforeAfter\)\.before must be an object/],
+    [[{ type: "metric", items: [{ label: "l", value: "v", tone: "great" }] }], /\(metric\)\.items\[0\]\.tone must be one of good\|mixed\|poor\|neutral/],
+    [[{ type: "metric", items: [{ label: "l" }] }], /\(metric\)\.items\[0\] needs "value"/],
+    [[{ type: "steps", items: [{ text: "no title" }] }], /\(steps\)\.items\[0\] needs "title"/],
+    [[{ type: "scenario", text: "t", tone: "risk" }], /\(scenario\)\.tone must be one of good\|mixed\|poor\|neutral/],
+    [[{ type: "patterns", items: [{ name: "n", text: "t", verdict: "maybe" }] }], /\(patterns\)\.items\[0\]\.verdict must be one of use\|consider\|avoid/],
+    [[{ type: "patterns", items: [{ name: "n", text: "t", verdict: "use", href: "/local" }] }], /\(patterns\)\.items\[0\]\.href must be an http\(s\) URL/],
+  ];
+  for (const [blocks, re] of cases) rejected(session, withBlocks(blocks), re);
+});
+
+test("patch: figure blocks go through validateFigure without type/fold; compare panels name real options", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const panel = (option) => ({ option, title: `Panel ${option}`, nodes: [{ id: "a", label: "A" }] });
+  applied(session, withBlocks([{ type: "figure", kind: "compare", fold: true, panels: [panel("A"), panel("B")] }]));
+  applied(session, withBlocks([{ type: "figure", kind: "sequence", actors: [{ id: "u", label: "U" }, { id: "s", label: "S" }], steps: [{ from: "u", to: "s", label: "go" }] }]));
+  rejected(session, withBlocks([{ type: "figure", kind: "compare", panels: [panel("A"), panel("Z")] }]), /q1\.blocks\[0\] \(figure\)\.panels\[1\]\.option "Z" is not an option of this question \(options: A, B\)/);
+  rejected(session, withBlocks([{ type: "figure", kind: "flow", nodes: [{ id: "a", label: "A" }], edges: [{ from: "a", to: "b" }] }]), /\(figure\): edges\[0\]\.to: unknown node id "b"/);
+  rejected(session, withBlocks([{ type: "figure", kind: "pie" }]), /\(figure\): figure\.kind: must be one of flow\|compare\|sequence\|file/);
+  rejected(session, withBlocks([{ type: "figure", kind: "flow", nodes: [{ id: "a", label: "A" }], extra: 1 }]), /\(figure\): figure: unknown field "extra"/);
+});
+
+test("patch: a file figure must match the name rule, exist in the session's figures/ folder and be ≤ 200 KB", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const fig = (file) => withBlocks([{ type: "figure", file, caption: "c" }]);
+  const refuse = (body, re) => { const r = patch(session, body); assert.notEqual(r.code, 0, JSON.stringify(body)); assert.match(r.err, re); };
+  refuse(fig("figures/../state.json"), /file: must match/);
+  refuse(fig("figures/Q3.svg"), /file: must match/);
+  refuse(fig("figures/q3.svg"), /\(figure\)\.file figures\/q3\.svg does not exist in the session folder/);
+  mkdirSync(join(session, "figures"));
+  writeFileSync(join(session, "figures", "q3.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  applied(session, fig("figures/q3.svg"));
+  writeFileSync(join(session, "figures", "big.svg"), "x".repeat(200 * 1024 + 1));
+  refuse(fig("figures/big.svg"), /\(figure\)\.file figures\/big\.svg is 201 KB; at most 200 KB/);
+  symlinkSync(join(session, "state.json"), join(session, "figures", "link.svg"));
+  refuse(fig("figures/link.svg"), /must be a regular file inside the session's figures\/ folder/);
+  // A later patch that does not touch q1 is not failed by a file removed in the meantime.
+  // Nor is a patch that names q1 without giving blocks (finding 7): only the blocks a patch gives are checked.
+  rmSync(join(session, "figures", "q3.svg"));
+  applied(session, { note: "unrelated" });
+  applied(session, { questions: [{ id: "q1", title: "touched" }] });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [{ type: "callout", tone: "tip", text: "more" }] }] });
+  refuse({ questions: [{ id: "q1", blocksAppend: [{ type: "figure", file: "figures/q3.svg" }] }] }, /\.blocks\[2\] \(figure\)\.file figures\/q3\.svg does not exist/);
+  refuse({ questions: [{ id: "q1", blocks: stateOf(session).questions[0].blocks }] }, /\.blocks\[0\] \(figure\)\.file figures\/q3\.svg does not exist/);
+  // A file figure on a thread message is checked when the message is appended, never after.
+  refuse({ questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [{ type: "figure", file: "figures/q3.svg" }] }] }] }, /thread\[0\]\.blocks\[0\] \(figure\)\.file figures\/q3\.svg does not exist/);
+});
+
+test("patch: agent thread messages carry up to 4 blocks; user messages carry none", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const callout = { type: "callout", tone: "tip", text: "t" };
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "see", blocks: [callout, { type: "code", text: "x" }] }] }] });
+  assert.equal(stateOf(session).questions[0].thread[0].blocks.length, 2);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [callout, callout, callout, callout, callout] }] }] }, /q1\.thread\[1\]\.blocks has 5 blocks; at most 4/);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "user", text: "x", blocks: [callout] }] }] }, /q1\.thread\[1\]\.blocks: only agent messages carry blocks/);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [{ type: "video" }] }] }] }, /q1\.thread\[1\]\.blocks\[0\]\.type "video" is not a block type/);
+});
+
+test("patch: option detail is a string of at most 2000 chars; tldr ≤ 200 and breaks ≤ 240", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  applied(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", detail: "- one\n- two" }, { k: "B", text: "Beta" }] }] });
+  assert.equal(stateOf(session).questions[0].options[0].detail, "- one\n- two");
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", detail: "x".repeat(2001) }] }] }, /q1\.options\[0\]\.detail must be a string of at most 2000 chars/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", detail: ["x"] }] }] }, /q1\.options\[0\]\.detail/);
+  rejected(session, { questions: [{ id: "q1", tldr: "x".repeat(201) }] }, /q1\.tldr is 201 chars; at most 200/);
+  rejected(session, { questions: [{ id: "q1", breaks: "x".repeat(241) }] }, /q1\.breaks is 241 chars; at most 240/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", breaks: "x".repeat(241) }] }] }, /q1\.options\[0\]\.breaks must be a string of at most 240/);
+});
+
+// ---- rich grill: recHistory, refs, /ref, /figure, figure export (docs/rich-grill-design.md) ----
+test("patch: changing the recommended key(s) or rec.text needs rec.changed; the server keeps the old rec in recHistory", () => {
+  const session = seeded({ questions: [qn("q1", 1, { options: threeOpts }), qn("q2", 1, { multi: true, options: threeOpts, rec: { options: ["A", "B"], why: "both" } }), qn("q3", 1, { options: [], rec: { text: "Use UTC", why: "simple" } })] });
+  // A same-key rewrite of the why creates no history and may omit changed; a given changed stays on rec.
+  applied(session, { questions: [{ id: "q1", rec: { option: "A", why: "Alpha is simpler, still." } }] });
+  applied(session, { questions: [{ id: "q1", rec: { option: "A", why: "Reworded.", changed: "Only the wording." } }] });
+  let q1 = stateOf(session).questions[0];
+  assert.ok(!("recHistory" in q1), "no history for a same-key rewrite");
+  assert.equal(q1.rec.changed, "Only the wording.");
+  // A key change without (or with a blank) changed is rejected with one line.
+  rejected(session, { questions: [{ id: "q1", rec: { option: "B", why: "Beta." } }] }, /q1\.rec changes the recommendation \(A → B\), so it needs rec\.changed/);
+  rejected(session, { questions: [{ id: "q1", rec: { option: "B", why: "Beta.", changed: "   " } }] }, /needs rec\.changed/);
+  rejected(session, { questions: [{ id: "q1", rec: { option: "B", why: "Beta.", changed: 3 } }] }, /needs rec\.changed/);
+  const t1 = Date.now();
+  applied(session, { questions: [{ id: "q1", rec: { option: "B", why: "Beta scales.", changed: "Q2 picked Postgres." } }] });
+  q1 = stateOf(session).questions[0];
+  assert.deepEqual(q1.rec, { option: "B", why: "Beta scales.", changed: "Q2 picked Postgres." });
+  assert.equal(q1.recHistory.length, 1);
+  const [h] = q1.recHistory;
+  assert.deepEqual({ ...h, at: "x" }, { option: "A", why: "Reworded.", at: "x", replacedBecause: "Q2 picked Postgres." });
+  stampedBetween(h.at, t1, Date.now(), "recHistory[0].at");
+  // A multi rec compares as a set; the text of a text rec is its key.
+  applied(session, { questions: [{ id: "q2", rec: { options: ["B", "A"], why: "same set" } }] });
+  assert.ok(!("recHistory" in stateOf(session).questions[1]));
+  rejected(session, { questions: [{ id: "q2", rec: { options: ["A", "C"], why: "w" } }] }, /q2\.rec changes the recommendation \(B \+ A → A \+ C\)/);
+  applied(session, { questions: [{ id: "q2", rec: { options: ["A", "C"], why: "w", changed: "C is cheaper." } }] });
+  assert.deepEqual(stateOf(session).questions[1].recHistory.map((x) => x.options), [["B", "A"]], "the replaced rec as it was");
+  rejected(session, { questions: [{ id: "q3", rec: { text: "Use local time", why: "w" } }] }, /q3\.rec changes the recommendation \("Use UTC" → "Use local time"\)/);
+  applied(session, { questions: [{ id: "q3", rec: { text: "Use local time", why: "w", changed: "Users are all in one zone." } }] });
+  assert.equal(stateOf(session).questions[2].recHistory[0].text, "Use UTC");
+  // The agent never writes recHistory, not even to clear it, and not on a new question.
+  rejected(session, { questions: [{ id: "q1", recHistory: [] }] }, /q1\.recHistory is kept by the server/);
+  rejected(session, { questions: [{ id: "q1", recHistory: null }] }, /q1\.recHistory is kept by the server/);
+  rejected(session, { questions: [{ id: "q9", round: 1, title: "New", rec: { option: "A", why: "w" }, recHistory: [] }] }, /q9\.recHistory is kept by the server/);
+  rejected(session, { questions: [{ id: "q1", rec: { option: "B", why: "w", changed: "x".repeat(301) } }] }, /q1\.rec\.changed must be a string of at most 300 chars/);
+  // Capped at 10, newest last.
+  for (let i = 0; i < 12; i++) applied(session, { questions: [{ id: "q1", rec: { option: i % 2 ? "B" : "C", why: `w${i}`, changed: `c${i}` } }] });
+  const hist = stateOf(session).questions[0].recHistory;
+  assert.equal(hist.length, 10);
+  assert.equal(hist[9].replacedBecause, "c11");
+  assert.equal(hist[9].why, "w10");
+  assert.equal(hist[0].replacedBecause, "c2");
+});
+
+test("patch: refs on a question (≤ 12) and on agent thread messages (≤ 6): code and web kinds", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const code = { kind: "code", path: "src/queue.ts", line: 42, end: 60, note: "the retry loop" };
+  const web = { kind: "web", href: "https://example.com/fair-queues", title: "Fair queues", note: "prior art" };
+  applied(session, { questions: [{ id: "q1", refs: [code, web, { kind: "code", path: "README.md", line: 1 }, { kind: "web", href: "http://example.org" }] }] });
+  assert.equal(stateOf(session).questions[0].refs.length, 4);
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "see", refs: [code, web] }] }] });
+  const at = (refs) => ({ questions: [{ id: "q1", refs }] });
+  const cases = [
+    [at(Array(13).fill(code)), /q1\.refs has 13 refs; at most 12/],
+    [at(code), /q1\.refs must be an array of refs/],
+    [at([{ kind: "file", path: "a" }]), /q1\.refs\[0\]\.kind must be code\|web/],
+    [at([{ ...code, lines: 3 }]), /q1\.refs\[0\] \(code\): unknown field "lines"/],
+    [at([{ ...web, path: "x" }]), /q1\.refs\[0\] \(web\): unknown field "path"/],
+    [at([{ kind: "code", path: "/etc/passwd", line: 1 }]), /q1\.refs\[0\]\.path must be a file path relative to the project root/],
+    [at([{ kind: "code", path: "../up.txt", line: 1 }]), /\.path must be a file path relative/],
+    [at([{ kind: "code", path: "a/./b", line: 1 }]), /\.path must be a file path relative/],
+    [at([{ kind: "code", path: "src/a.ts", line: 0 }]), /q1\.refs\[0\]\.line must be a whole number ≥ 1/],
+    [at([{ kind: "code", path: "src/a.ts", line: 1.5 }]), /\.line must be a whole number/],
+    [at([{ kind: "code", path: "src/a.ts", line: 10, end: 9 }]), /q1\.refs\[0\]\.end must be a whole number from line \(10\) to line \+ 200/],
+    [at([{ kind: "code", path: "src/a.ts", line: 10, end: 211 }]), /\.end must be a whole number from line/],
+    [at([{ kind: "web", href: "javascript:alert(1)" }]), /q1\.refs\[0\]\.href must be an http\(s\) URL/],
+    [at([{ kind: "web", href: "ftp://x.org/a" }]), /\.href must be an http\(s\) URL/],
+    [at([{ ...web, title: "" }]), /q1\.refs\[0\]\.title must be a non-empty string/],
+    [at([{ ...code, note: "x".repeat(301) }]), /\.note must be a non-empty string of at most 300/],
+    [{ questions: [{ id: "q1", thread: [{ who: "agent", text: "x", refs: Array(7).fill(web) }] }] }, /q1\.thread\[1\]\.refs has 7 refs; at most 6/],
+    [{ questions: [{ id: "q1", thread: [{ who: "user", text: "x", refs: [web] }] }] }, /q1\.thread\[1\]\.refs: only agent messages carry refs/],
+  ];
+  for (const [body, re] of cases) rejected(session, body, re);
+});
+
+// A project folder with every kind of file /ref must refuse, and a session whose project is it.
+function refProject() {
+  const project = realpathSync(tmp("grill-ref-proj-"));
+  const outside = realpathSync(tmp("grill-ref-out-"));
+  mkdirSync(join(project, "src"));
+  writeFileSync(join(project, "src", "long.ts"), Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n") + "\n");
+  writeFileSync(join(project, "src", "crlf.txt"), "one\r\ntwo\r\nthree\r\n");
+  writeFileSync(join(project, ".env"), "SECRET=1\n");
+  writeFileSync(join(project, ".env.local"), "SECRET=2\n");
+  writeFileSync(join(project, "server.pem"), "pem\n");
+  writeFileSync(join(project, "tls.key"), "key\n");
+  writeFileSync(join(project, "id_rsa"), "rsa\n");
+  writeFileSync(join(project, "id_rsa.pub"), "rsa pub\n");
+  mkdirSync(join(project, ".git")); writeFileSync(join(project, ".git", "config"), "[core]\n");
+  mkdirSync(join(project, "node_modules", "x"), { recursive: true }); writeFileSync(join(project, "node_modules", "x", "index.js"), "x\n");
+  writeFileSync(join(project, "logo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1, 2, 3]));
+  writeFileSync(join(project, "big.txt"), "a\n".repeat(600 * 1024));
+  writeFileSync(join(outside, "secret.txt"), "outside\n");
+  symlinkSync(join(outside, "secret.txt"), join(project, "src", "escape.txt"));
+  symlinkSync(outside, join(project, "outdir"));
+  symlinkSync(join(project, ".env"), join(project, "src", "notes.txt"));
+  symlinkSync(join(project, "src", "long.ts"), join(project, "src", "alias.ts"));
+  // Finding 2: case and trailing-dot variants, more secret names, a symlinked folder into .git, a hard link.
+  for (const f of [".ENV", "Server.PEM", "prod.env", "a.p12", "b.pfx", "c.jks", "d.keystore", ".npmrc", ".netrc", ".git-credentials", ".pypirc",
+    "credentials.json", "terraform.tfstate", "terraform.tfstate.backup", "secrets.yaml", "id_ed25519"]) writeFileSync(join(project, f), "s\n");
+  mkdirSync(join(project, ".ssh")); writeFileSync(join(project, ".ssh", "config"), "s\n");
+  mkdirSync(join(project, ".aws")); writeFileSync(join(project, ".aws", "config"), "s\n");
+  mkdirSync(join(project, ".gnupg")); writeFileSync(join(project, ".gnupg", "pubring.kbx"), "s\n");
+  mkdirSync(join(project, "Secrets")); writeFileSync(join(project, "Secrets", "db.txt"), "s\n");
+  symlinkSync(join(project, ".git"), join(project, "src", "gitlink"));
+  writeFileSync(join(outside, "hard-secret.txt"), "hard\n");
+  linkSync(join(outside, "hard-secret.txt"), join(project, "src", "hard.txt"));
+  writeFileSync(join(project, "src", "unlisted.ts"), "not cited\n");
+  const { session } = newSession(project, "Refs");
+  // /ref serves only paths the state cites (finding 1): cite every path the tests ask for, once as
+  // a code ref and the rest as [[path:line]] chips in different text fields.
+  const cited = REF_CASES.map(([qs]) => new URLSearchParams(qs).get("path")).filter((x) => x && !x.includes("..") && !x.startsWith("/") && x !== "src/unlisted.ts");
+  const chips = (list) => list.map((x) => `[[${x}:1]]`).join(" ");
+  const half = Math.ceil(cited.length / 2);
+  applied(session, { questions: [{ id: "q1", round: 1, title: "Refs", body: chips(cited.slice(0, half)), rec: { option: "A", why: "w" },
+    refs: [{ kind: "code", path: "src/long.ts", line: 1 }], options: [{ k: "A", text: "a", detail: chips(cited.slice(half, half + 5)) }],
+    blocks: [{ type: "callout", tone: "info", text: chips(cited.slice(half + 5, half + 10)) }],
+    thread: [{ who: "agent", text: chips(cited.slice(half + 10)), refs: [{ kind: "code", path: "src/crlf.txt", line: 1 }] }] }] });
+  return { project, session };
+}
+// Every refusal GET /ref must make: query, status, error. A path is taken from the query itself.
+const REF_CASES = [
+  ["path=src/long.ts&line=1", 200, null], ["path=src/crlf.txt&line=1", 200, null], ["path=src/alias.ts&line=1", 200, null],
+  ["path=src/missing.ts&line=1", 404, /^not found/],
+  ["path=src&line=1", 404, /not a file/],
+  ["path=src/long.ts&line=301", 416, /line 301 is past the end of the file \(300 lines\)/],
+  ["path=src/long.ts", 400, /line must be/],
+  ["path=src/long.ts&line=0", 400, /line must be/],
+  ["path=src/long.ts&line=5&end=4", 400, /end must be/],
+  ["path=src/long.ts&line=5&end=206", 400, /end must be/],
+  ["path=../etc/passwd&line=1", 400, /path must be/],
+  ["path=%2Fetc%2Fpasswd&line=1", 400, /path must be/],
+  ["path=src/escape.txt&line=1", 403, /^outside the project$/],
+  ["path=outdir/secret.txt&line=1", 403, /^outside the project$/],
+  ["path=src/unlisted.ts&line=1", 403, /^not referenced$/],
+  ["path=.env&line=1", 403, /^denied/],
+  ["path=.env.local&line=1", 403, /^denied/],
+  ["path=src/notes.txt&line=1", 403, /^denied/],
+  ["path=server.pem&line=1", 403, /^denied/],
+  ["path=tls.key&line=1", 403, /^denied/],
+  ["path=id_rsa&line=1", 403, /^denied/],
+  ["path=id_rsa.pub&line=1", 403, /^denied/],
+  ["path=.git/config&line=1", 403, /^denied/],
+  ["path=node_modules/x/index.js&line=1", 403, /^denied/],
+  ...[".ENV", ".env.", "Server.PEM", "server.pem.", "prod.env", "a.p12", "b.pfx", "c.jks", "d.keystore", ".npmrc", ".netrc", ".git-credentials", ".pypirc",
+    "credentials.json", "terraform.tfstate", "terraform.tfstate.backup", "secrets.yaml", "id_ed25519", ".ssh/config", ".aws/config", ".gnupg/pubring.kbx",
+    "Secrets/db.txt", ".GIT/config", ".git./config", "NODE_MODULES/x/index.js", "src/gitlink/config"].map((f) => [`path=${f}&line=1`, 403, /^denied/]),
+  ["path=src/hard.txt&line=1", 403, /^denied: a hard-linked file/],
+  ["path=logo.png&line=1", 415, /^binary file$/],
+  ["path=big.txt&line=1", 413, /too large \(over 1 MB\)/],
+];
+
+test("GET /ref: a snippet of a project file, with default context, ranges, the 80-line cap and every security rule", async (t) => {
+  const { project, session } = refProject();
+  assert.equal(stateOf(session).project, project);
+  const s = await startServe(session); t.after(s.stop);
+  const ref = async (qs) => { const r = await fetch(s.ready.url + "ref?" + qs); return { status: r.status, type: r.headers.get("content-type"), body: await r.json() }; };
+
+  let r = await ref("path=src/long.ts&line=42");
+  assert.equal(r.status, 200); assert.equal(r.type, "application/json");
+  assert.deepEqual({ ...r.body, lines: r.body.lines.length }, { path: "src/long.ts", start: 36, end: 48, line: 42, last: 42, total: 300, lines: 13 }, "± 6 lines around line");
+  assert.equal(r.body.lines[6], "line 42");
+  r = await ref("path=src/long.ts&line=2");
+  assert.equal(r.body.start, 1, "context clips at the top"); assert.equal(r.body.end, 8);
+  r = await ref("path=src/long.ts&line=299");
+  assert.equal(r.body.end, 300, "context clips at the bottom; the trailing newline is not a line");
+  r = await ref("path=src/long.ts&line=40&end=52");
+  assert.deepEqual([r.body.start, r.body.end, r.body.line, r.body.last], [37, 55, 40, 52], "a range keeps a little context");
+  r = await ref("path=src/long.ts&line=10&end=200");
+  assert.deepEqual([r.body.start, r.body.end, r.body.lines.length], [10, 89, 80], "at most 80 lines");
+  r = await ref("path=src/crlf.txt&line=2");
+  assert.deepEqual(r.body.lines, ["one", "two", "three"], "CRLF lines");
+  r = await ref("path=src/alias.ts&line=3");
+  assert.equal(r.status, 200, "a symlink that stays inside the project is fine");
+
+  const refused = REF_CASES.filter(([, status]) => status !== 200);
+  for (const [q] of REF_CASES.filter(([, status]) => status === 200)) assert.equal((await ref(q)).status, 200, q);
+  const refusedOld = [
+    ["path=src/missing.ts&line=1", 404, /^not found/],
+    ["path=src&line=1", 404, /not a file/],
+    ["path=src/long.ts&line=301", 416, /line 301 is past the end of the file \(300 lines\)/],
+    ["path=src/long.ts", 400, /line must be/],
+    ["path=src/long.ts&line=0", 400, /line must be/],
+    ["path=src/long.ts&line=5&end=4", 400, /end must be/],
+    ["path=src/long.ts&line=5&end=206", 400, /end must be/],
+    ["path=../etc/passwd&line=1", 400, /path must be/],
+    ["path=%2Fetc%2Fpasswd&line=1", 400, /path must be/],
+    ["path=src/escape.txt&line=1", 403, /^outside the project$/],
+    ["path=outdir/secret.txt&line=1", 403, /^outside the project$/],
+    ["path=.env&line=1", 403, /^denied/],
+    ["path=.env.local&line=1", 403, /^denied/],
+    ["path=src/notes.txt&line=1", 403, /^denied/],
+    ["path=server.pem&line=1", 403, /^denied/],
+    ["path=tls.key&line=1", 403, /^denied/],
+    ["path=id_rsa&line=1", 403, /^denied/],
+    ["path=id_rsa.pub&line=1", 403, /^denied/],
+    ["path=.git/config&line=1", 403, /^denied/],
+    ["path=node_modules/x/index.js&line=1", 403, /^denied/],
+    ["path=logo.png&line=1", 415, /^binary file$/],
+    ["path=big.txt&line=1", 413, /too large \(over 1 MB\)/],
+  ];
+  assert.ok(refusedOld.every(([q]) => refused.some(([r]) => r === q)), "every earlier refusal is still in REF_CASES");
+  for (const [q, status, re] of refused) {
+    const x = await ref(q);
+    assert.equal(x.status, status, `${q}: ${JSON.stringify(x.body)}`);
+    assert.match(x.body.error, re, q);
+    assert.ok(!("lines" in x.body), `${q}: no content`);
+  }
+  // The project root comes from state.json: a session without one serves nothing.
+  const st = stateOf(session); delete st.project; writeFileSync(join(session, "state.json"), JSON.stringify(st));
+  assert.equal((await ref("path=src/long.ts&line=1")).status, 404);
+});
+
+test("GET /figure: a session figures/<name>.svg as an image with a locked-down CSP; everything else refused", async (t) => {
+  const { session } = newSession(tmp("grill-fig-"));
+  mkdirSync(join(session, "figures"));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script></svg>';
+  writeFileSync(join(session, "figures", "q3-flow.svg"), svg);
+  writeFileSync(join(session, "figures", "big.svg"), "x".repeat(200 * 1024 + 1));
+  symlinkSync(join(session, "state.json"), join(session, "figures", "link.svg"));
+  mkdirSync(join(session, "figures", "dir.svg"));
+  const s = await startServe(session); t.after(s.stop);
+  const get = (f) => fetch(s.ready.url + "figure?f=" + encodeURIComponent(f));
+  const r = await get("figures/q3-flow.svg");
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("content-type"), "image/svg+xml");
+  assert.equal(r.headers.get("content-security-policy"), "default-src 'none'; style-src 'unsafe-inline'");
+  assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(r.headers.get("cache-control"), "no-store");
+  assert.equal(await r.text(), svg);
+  for (const [f, status] of [["figures/missing.svg", 404], ["figures/big.svg", 413], ["figures/link.svg", 403], ["figures/dir.svg", 403],
+    ["figures/../state.json", 400], ["state.json", 400], ["figures/Q3.svg", 400], ["figures/a.svg.html", 400], ["figures/sub/a.svg", 400], ["q3-flow.svg", 400]]) {
+    const x = await get(f);
+    assert.equal(x.status, status, f);
+    assert.equal(x.headers.get("content-type"), "application/json", f);
+  }
+  assert.equal((await fetch(s.ready.url + "figure")).status, 400, "no f");
+});
+
+test("serve --lan: /ref and /figure sit behind the LAN token like every other path", async (t) => {
+  const lanIps = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === "IPv4" && !a.internal);
+  if (!lanIps.length) { t.skip("no LAN IPv4 interface on this machine"); return; }
+  const { session } = refProject();
+  mkdirSync(join(session, "figures")); writeFileSync(join(session, "figures", "a.svg"), "<svg/>");
+  const s = await startServe(session, ["--lan"]); t.after(s.stop);
+  const token = new URL(s.ready.lanUrl).searchParams.get("t");
+  const lanBase = s.ready.lanUrl.replace(/\/\?t=.*$/, "/");
+  for (const p of ["ref?path=src/long.ts&line=1", "figure?f=figures%2Fa.svg"]) {
+    assert.equal((await fetch(lanBase + p)).status, 403, `${p} without the token`);
+    assert.equal((await fetch(lanBase + p + "&t=wrong")).status, 403, `${p} with a wrong token`);
+    assert.equal((await fetch(lanBase + p + "&t=" + token)).status, 200, `${p} with the token`);
+  }
+});
+
+test("figure: exports a question's Nth figure block as a light-theme SVG, copies a file figure, and says what is missing", () => {
+  const flow = { type: "figure", kind: "flow", caption: "Path", fold: false, nodes: [{ id: "a", label: "Upload" }, { id: "b", label: "Index", col: 1, tone: "accent" }], edges: [{ from: "a", to: "b" }] };
+  const seq = { type: "figure", kind: "sequence", actors: [{ id: "u", label: "User" }, { id: "s", label: "Server" }], steps: [{ from: "u", to: "s", label: "ask" }] };
+  const session = seeded({ questions: [qn("q1", 1, { blocks: [{ type: "callout", tone: "info", text: "x" }, flow, seq, { type: "figure", file: "figures/q1-states.svg" }] }), qn("q2", 1)] });
+  mkdirSync(join(session, "figures")); writeFileSync(join(session, "figures", "q1-states.svg"), "<svg id='file'/>");
+  const outDir = tmp("grill-fig-out-");
+  const fig = (args) => spawnSync(process.execPath, [SERVER, "figure", "--session", session, ...args], { env, encoding: "utf8" });
+  let r = fig(["--q", "q1", "--out", join(outDir, "nested", "first.svg")]);
+  assert.equal(r.status, 0, r.stderr);
+  const line = JSON.parse(r.stdout);
+  assert.deepEqual({ ...line, bytes: 0 }, { ok: true, out: join(outDir, "nested", "first.svg"), q: "q1", index: 1, kind: "flow", bytes: 0 });
+  const svg = readFileSync(join(outDir, "nested", "first.svg"), "utf8");
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.ok(!svg.includes("var(--"), "light palette: fixed colours, no CSS variables");
+  assert.match(svg, /Upload/);
+  r = fig(["--q", "q1", "--index", "2", "--out", join(outDir, "seq.svg")]);
+  assert.equal(r.status, 0, r.stderr); assert.equal(JSON.parse(r.stdout).kind, "sequence");
+  assert.match(readFileSync(join(outDir, "seq.svg"), "utf8"), /Server/);
+  r = fig(["--q", "q1", "--index", "3", "--out", join(outDir, "file.svg")]);
+  assert.equal(r.status, 0, r.stderr); assert.equal(readFileSync(join(outDir, "file.svg"), "utf8"), "<svg id='file'/>", "a file figure is copied");
+  const refuse = (args, re) => { const x = fig(args); assert.equal(x.status, 2, args.join(" ")); assert.equal(x.stdout, ""); assert.match(x.stderr, re); };
+  refuse(["--q", "q9", "--out", join(outDir, "x.svg")], /^grill: no question "q9" in state\.json \(ids: q1, q2\)\n$/);
+  refuse(["--q", "q2", "--out", join(outDir, "x.svg")], /^grill: question q2 has no figure block\n$/);
+  refuse(["--q", "q1", "--index", "4", "--out", join(outDir, "x.svg")], /--index must be 1–3: question q1 has 3 figure blocks/);
+  refuse(["--q", "q1", "--index", "0", "--out", join(outDir, "x.svg")], /--index must be 1–3/);
+  refuse(["--q", "q1"], /--out <path\.svg> is required/);
+  refuse(["--out", join(outDir, "x.svg")], /--q <question id> is required/);
+  rmSync(join(session, "figures", "q1-states.svg"));
+  refuse(["--q", "q1", "--index", "3", "--out", join(outDir, "gone.svg")], /figure 3 of q1: no figure figures\/q1-states\.svg/);
+  const usage = spawnSync(process.execPath, [SERVER, "nope"], { env, encoding: "utf8" }).stderr;
+  assert.match(usage, /figure/, "the usage line names figure");
+});
+
+// ---- review fixes (security/correctness review of feat/rich-grill) ----
+test("patch: project, created (and key, id) are set by new and never changed by a patch", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const st = stateOf(session);
+  for (const body of [{ project: "/" }, { project: null }, { project: 1 }, { created: "2020-01-01T00:00:00.000Z" }, { created: null }, { key: "x" }, { id: "y" }]) {
+    const k = Object.keys(body)[0];
+    rejected(session, body, new RegExp(`${k} is set by \`new\` and cannot be changed by a patch`));
+  }
+  applied(session, { project: st.project, created: st.created, note: "same values pass" });
+  assert.equal(stateOf(session).project, st.project);
+});
+
+test("GET /ref: a tampered project root or an uncited path serves nothing", async (t) => {
+  const { project, session } = refProject();
+  const s = await startServe(session); t.after(s.stop);
+  const ref = async (q) => { const r = await fetch(s.ready.url + "ref?" + q); return { status: r.status, body: await r.json() }; };
+  // The attack from the review: point project at / and read /etc/passwd. patch refuses the first step.
+  rejected(session, { project: "/" }, /project is set by `new`/);
+  assert.deepEqual(await ref("path=etc/passwd&line=1"), { status: 403, body: { error: "not referenced" } });
+  // Even citing it does not help: project still names the real root, where etc/passwd does not exist.
+  applied(session, { questions: [{ id: "q1", refsAppend: [{ kind: "code", path: "etc/passwd", line: 1 }] }] });
+  assert.equal((await ref("path=etc/passwd&line=1")).status, 404);
+  // A path is allowed from the moment the state cites it, and no longer once it does not.
+  assert.equal((await ref("path=src/unlisted.ts&line=1")).status, 403);
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "see [[src/unlisted.ts:1]]" }] }] });
+  assert.equal((await ref("path=src/unlisted.ts&line=1")).status, 200);
+  assert.equal(stateOf(session).project, project);
+});
+
+test("patch: a compare figure in an old thread message never locks the option letters; a new one must name them", () => {
+  const panel = (option) => ({ option, title: `Panel ${option}`, nodes: [{ id: "a", label: "A" }] });
+  const cmp = (a, b) => ({ type: "figure", kind: "compare", panels: [panel(a), panel(b)] });
+  const session = seeded({ questions: [qn("q1", 1)] });
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "two shapes", blocks: [cmp("A", "B")] }] }] });
+  // Renaming the options used to fail forever: the thread is append-only.
+  applied(session, { questions: [{ id: "q1", options: [{ k: "C", text: "Gamma" }, { k: "D", text: "Delta" }], rec: { option: "C", why: "w", changed: "New framing." } }] });
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "user", text: "ok" }] }] });
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [cmp("A", "C")] }] }] }, /q1\.thread\[2\]\.blocks\[0\] \(figure\)\.panels\[0\]\.option "A" is not an option of this question \(options: C, D\)/);
+  applied(session, { questions: [{ id: "q1", thread: [{ who: "agent", text: "x", blocks: [cmp("C", "D")] }] }] });
+  // On the question itself blocks stay checked against the current letters.
+  rejected(session, withBlocks([cmp("A", "B")]), /q1\.blocks\[0\] \(figure\)\.panels\[0\]\.option "A"/);
+});
+
+test("patch: blocksAppend and refsAppend append (validated, same limits), are never stored, and do not combine with blocks/refs", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const c = (text) => ({ type: "callout", tone: "info", text });
+  const code = (line) => ({ kind: "code", path: "src/a.ts", line });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [c("one")], refsAppend: [code(1)] }] });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [c("two"), c("three")], refsAppend: [code(2)] }] });
+  let q = stateOf(session).questions[0];
+  assert.deepEqual(q.blocks.map((b) => b.text), ["one", "two", "three"]);
+  assert.deepEqual(q.refs.map((r) => r.line), [1, 2]);
+  assert.ok(!("blocksAppend" in q) && !("refsAppend" in q), "the append keys are never stored");
+  applied(session, { questions: [{ id: "q9", round: 1, title: "New", rec: { text: "t", why: "w" }, blocksAppend: [c("first")] }] });
+  assert.deepEqual(stateOf(session).questions[1].blocks.map((b) => b.text), ["first"], "a new question starts from nothing");
+  rejected(session, { questions: [{ id: "q1", blocks: [c("x")], blocksAppend: [c("y")] }] }, /q1: give blocks \(replace\) or blocksAppend \(append\), not both/);
+  rejected(session, { questions: [{ id: "q1", refs: [code(1)], refsAppend: [code(2)] }] }, /q1: give refs \(replace\) or refsAppend \(append\), not both/);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: c("x") }] }, /q1\.blocksAppend must be an array/);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: Array(10).fill(c("x")) }] }, /q1\.blocks has 13 blocks; at most 12/);
+  rejected(session, { questions: [{ id: "q1", refsAppend: Array(11).fill(code(3)) }] }, /q1\.refs has 13 refs; at most 12/);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: [{ type: "video" }] }] }, /q1\.blocks\[3\]\.type "video" is not a block type/);
+  q = stateOf(session).questions[0];
+  assert.equal(q.blocks.length, 3);
+});
+
+test("patch: a rec move must not reuse the previous rec.changed", () => {
+  const session = seeded({ questions: [qn("q1", 1, { options: threeOpts })] });
+  applied(session, { questions: [{ id: "q1", rec: { option: "B", why: "w", changed: "Q2 picked Postgres." } }] });
+  rejected(session, { questions: [{ id: "q1", rec: { option: "C", why: "w", changed: " Q2 picked Postgres. " } }] }, /q1\.rec\.changed repeats the reason of the previous change; say why the recommendation moves now \(B → C\)/);
+  applied(session, { questions: [{ id: "q1", rec: { option: "B", why: "reworded", changed: "Q2 picked Postgres." } }] });
+  applied(session, { questions: [{ id: "q1", rec: { option: "C", why: "w", changed: "Cost matters more." } }] });
+});
+
+test("summary: one header line and one compact line per question, never the full state", () => {
+  const long = "x".repeat(300);
+  const session = seeded({ pack: "software-product", agent: { status: "waiting", since: T0, handled: 4 }, visual: { kind: "diagram", version: 3, stale: true },
+    questions: [
+      qn("q1", 1, { status: "answered", answer: { kind: "option", option: "B" }, impact: "high", level: "careful", levelReason: "r", tldr: long, body: "SECRET BODY" }),
+      qn("q2", 1, { status: "answered", answer: { kind: "accept" } }),
+      qn("q3", 2, { multi: true, rec: { options: ["A", "B"], why: "w" }, answer: { kind: "text", text: "Neither: use a queue\nand retry" }, status: "answered" }),
+      qn("q4", 2, { options: [], rec: { text: "Use UTC everywhere", why: "w" } }),
+      qn("q5", 2, { status: "deferred" }),
+    ] });
+  const out = run(["summary", "--session", session]).split("\n");
+  assert.equal(out.length, 6);
+  assert.equal(out[0], "topic: Patch topic · pack: software-product · handled: 4 · visual: v3 stale · 5 questions: 1 open, 3 answered, 1 deferred, 0 reopened");
+  assert.equal(out[1], `q1 r1 answered high careful · Title q1 · ans=B · rec=A · tldr=${"x".repeat(119)}…`);
+  assert.equal(out[2], "q2 r1 answered - - · Title q2 · ans=A · rec=A · tldr=-");
+  assert.equal(out[3], 'q3 r2 answered - - · Title q3 · ans="Neither: use a queue and retry" · rec=A+B · tldr=-');
+  assert.equal(out[4], 'q4 r2 open - - · Title q4 · ans=- · rec="Use UTC everywhere" · tldr=-');
+  assert.equal(out[5], "q5 r2 deferred - - · Title q5 · ans=- · rec=A · tldr=-");
+  assert.ok(!out.join("\n").includes("SECRET BODY") && !out.join("\n").includes("Alpha is simpler"), "no bodies, whys or options");
+  const none = seeded({ questions: [] });
+  assert.equal(run(["summary", "--session", none]), "topic: Patch topic · pack: - · handled: 0 · visual: - · 0 questions: 0 open, 0 answered, 0 deferred, 0 reopened");
+  assert.match(spawnSync(process.execPath, [SERVER, "nope"], { env, encoding: "utf8" }).stderr, /summary/, "the usage line names summary");
+  assert.match(readFileSync(SERVER, "utf8").split("import ")[0], /summary +--session DIR/, "the help header documents summary");
+});
+
+test("GET /: a CSP allowing only the page's one inline script by hash, and no framing; /visual may be framed by the page", async (t) => {
+  const { session } = newSession(tmp("grill-csp-"));
+  writeFileSync(join(session, "visual.html"), "<p>v</p>");
+  const s = await startServe(session); t.after(s.stop);
+  const r = await fetch(s.ready.url);
+  const html = await r.text();
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  const { createHash } = await import("node:crypto");
+  const hash = createHash("sha256").update(scripts[0][1], "utf8").digest("base64");
+  assert.equal(r.headers.get("content-security-policy"),
+    `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+  assert.equal(r.headers.get("x-frame-options"), "DENY");
+  assert.doesNotMatch(html, /\son[a-z]+="/, "no inline event handlers (the CSP would block them)");
+  const v = await fetch(s.ready.url + "visual");
+  assert.equal(v.headers.get("content-security-policy"), "sandbox allow-scripts; frame-ancestors 'self'");
+  assert.equal(v.headers.get("x-frame-options"), null);
+});
+
+test("GET /state: an ETag, If-None-Match answers 304 with no body until the state changes", async (t) => {
+  const { session } = newSession(tmp("grill-etag-"));
+  const s = await startServe(session); t.after(s.stop);
+  const a = await fetch(s.ready.url + "state");
+  const tag = a.headers.get("etag");
+  assert.equal(a.status, 200); assert.match(tag, /^"[\w-]+"$/);
+  const body = await a.text();
+  const b = await fetch(s.ready.url + "state", { headers: { "if-none-match": tag } });
+  assert.equal(b.status, 304); assert.equal(await b.text(), ""); assert.equal(b.headers.get("etag"), tag);
+  assert.equal((await fetch(s.ready.url + "state", { headers: { "if-none-match": '"other"' } })).status, 200);
+  applied(session, { note: "changed" });
+  const c = await fetch(s.ready.url + "state", { headers: { "if-none-match": tag } });
+  assert.equal(c.status, 200);
+  assert.notEqual(c.headers.get("etag"), tag);
+  assert.notEqual(await c.text(), body);
+  // A file caught mid-write keeps the last good state and its tag.
+  writeFileSync(join(session, "state.json"), "{ half");
+  const d = await fetch(s.ready.url + "state", { headers: { "if-none-match": c.headers.get("etag") } });
+  assert.equal(d.status, 304);
+});
+
+// ---- the self-contained card (docs/grill-3000-design.md, implementation brief items 1–5, 9) ----
+test("patch: option pros / cons / price, question context and unknowns, grill-wide context; all optional, shape and limits checked", () => {
+  const session = seeded({ questions: [qn("q1", 1), qn("q2", 1, { level: "yours", levelReason: "taste" })] });
+  const opts = (extra) => [{ k: "A", text: "Alpha", ...extra }, { k: "B", text: "Beta" }];
+  applied(session, {
+    context: { product: "A grill page.", stack: "Node, **no deps** [[src/a.ts:1]].", limits: "No build step." },
+    questions: [
+      { id: "q1", options: opts({ pros: ["Strong [[src/a.ts:2]]", "Second"], cons: ["Breaks first"], price: "One more line." }),
+        context: { now: "Today.", limits: "Tight.", affects: "Everyone.", decided: "Q0 fixes the width." },
+        unknowns: [{ text: "Fits 1280?", how: "Screenshot it.", userOnly: false }, { text: "Enough for you?", userOnly: true }] },
+      // Your call: no ratings, but for, against and price are fine.
+      { id: "q2", options: opts({ pros: ["Pretty"], cons: ["Taste"], price: "None." }) },
+    ] });
+  const st = stateOf(session);
+  assert.deepEqual(st.context, { product: "A grill page.", stack: "Node, **no deps** [[src/a.ts:1]].", limits: "No build step." });
+  assert.deepEqual(st.questions[0].options[0].pros, ["Strong [[src/a.ts:2]]", "Second"]);
+  assert.equal(st.questions[0].options[0].price, "One more line.");
+  assert.equal(st.questions[0].context.decided, "Q0 fixes the width.");
+  assert.equal(st.questions[0].unknowns[1].userOnly, true);
+  applied(session, { questions: [{ id: "q1", context: { affects: "Only you." } }] });
+  assert.deepEqual(stateOf(session).questions[0].context, { affects: "Only you." }, "context is replaced whole; every part optional");
+
+  const long = (n) => "x".repeat(n);
+  const o = (extra) => ({ questions: [{ id: "q1", options: opts(extra) }] });
+  rejected(session, o({ pros: "one" }), /q1\.options\[0\]\.pros must be an array of 1–6 non-empty strings of at most 240 chars/);
+  rejected(session, o({ cons: [] }), /q1\.options\[0\]\.cons must be an array of 1–6/);
+  rejected(session, o({ pros: Array(7).fill("p") }), /pros must be an array of 1–6/);
+  rejected(session, o({ cons: [long(241)] }), /cons must be an array/);
+  rejected(session, o({ pros: [" "] }), /pros must be an array/);
+  rejected(session, o({ pros: [3] }), /pros must be an array/);
+  applied(session, o({ pros: Array(6).fill(long(240)), cons: [long(240)], price: long(200) }));
+  rejected(session, o({ price: long(201) }), /q1\.options\[0\]\.price must be a non-empty string of at most 200 chars/);
+  rejected(session, o({ price: "" }), /price must be a non-empty string/);
+  rejected(session, o({ price: ["x"] }), /price must be a non-empty string/);
+
+  const q = (extra) => ({ questions: [{ id: "q1", ...extra }] });
+  rejected(session, q({ context: {} }), /q1\.context is empty; give at least one of now, limits, affects, decided/);
+  rejected(session, q({ context: { now: "x", why: "y" } }), /q1\.context: unknown field "why" \(allowed: now, limits, affects, decided\)/);
+  rejected(session, q({ context: { now: long(241) } }), /q1\.context\.now must be a non-empty string of at most 240 chars/);
+  rejected(session, q({ context: { decided: "" } }), /q1\.context\.decided must be a non-empty string/);
+  rejected(session, q({ context: "today" }), /q1\.context must be an object with any of now, limits, affects, decided/);
+  rejected(session, q({ context: ["x"] }), /q1\.context must be an object/);
+  applied(session, q({ context: { now: long(240), limits: long(240), affects: long(240), decided: long(240) } }));
+
+  rejected(session, q({ unknowns: [] }), /q1\.unknowns must be an array of 1–8 items/);
+  rejected(session, q({ unknowns: Array(9).fill({ text: "t" }) }), /q1\.unknowns must be an array of 1–8/);
+  rejected(session, q({ unknowns: ["t"] }), /q1\.unknowns\[0\] must be an object/);
+  rejected(session, q({ unknowns: [{ how: "h" }] }), /q1\.unknowns\[0\]\.text must be a non-empty string of at most 240 chars/);
+  rejected(session, q({ unknowns: [{ text: long(241) }] }), /unknowns\[0\]\.text must be/);
+  rejected(session, q({ unknowns: [{ text: "t", how: "" }] }), /q1\.unknowns\[0\]\.how must be a non-empty string/);
+  rejected(session, q({ unknowns: [{ text: "t", userOnly: "yes" }] }), /q1\.unknowns\[0\]\.userOnly must be true or false/);
+  rejected(session, q({ unknowns: [{ text: "t", check: true }] }), /q1\.unknowns\[0\]: unknown field "check" \(allowed: text, how, userOnly\)/);
+  applied(session, q({ unknowns: Array(8).fill({ text: long(240), how: long(240) }) }));
+
+  rejected(session, { context: {} }, /unchanged\): context is empty; give at least one of product, stack, limits/);
+  rejected(session, { context: { product: "p", now: "n" } }, /context: unknown field "now" \(allowed: product, stack, limits\)/);
+  rejected(session, { context: { stack: long(601) } }, /context\.stack must be a non-empty string of at most 600 chars/);
+  rejected(session, { context: "p" }, /context must be an object with any of product, stack, limits/);
+  applied(session, { context: { product: long(600) } });
+
+  applied(session, { context: null, questions: [{ id: "q1", context: null, unknowns: null, options: opts({}) }] });
+  const cleared = stateOf(session);
+  assert.ok(!("context" in cleared) && !("context" in cleared.questions[0]) && !("unknowns" in cleared.questions[0]) && !("pros" in cleared.questions[0].options[0]));
+});
+
+test("patch: rejected [{ text, why }] on a question: ≤ 6, both non-empty inline ≤ 240, no other keys; null drops it", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const q = (rejected) => ({ questions: [{ id: "q1", rejected }] });
+  const long = (n) => "x".repeat(n);
+  applied(session, q([{ text: "Per-tenant toggle [[src/a.ts:3]]", why: "Moves the liability to every tenant." }]));
+  assert.deepEqual(stateOf(session).questions[0].rejected, [{ text: "Per-tenant toggle [[src/a.ts:3]]", why: "Moves the liability to every tenant." }]);
+  applied(session, q(Array(6).fill({ text: long(240), why: long(240) })));
+  rejected(session, q([]), /q1\.rejected must be an array of 1–6 items \{"text","why"\}/);
+  rejected(session, q(Array(7).fill({ text: "t", why: "w" })), /q1\.rejected must be an array of 1–6/);
+  rejected(session, q({ text: "t", why: "w" }), /q1\.rejected must be an array/);
+  rejected(session, q(["t"]), /q1\.rejected\[0\] must be an object \{"text","why"\}/);
+  rejected(session, q([{ text: "t" }]), /q1\.rejected\[0\]\.why must be a non-empty string of at most 240 chars: why it was dropped/);
+  rejected(session, q([{ why: "w" }]), /q1\.rejected\[0\]\.text must be a non-empty string of at most 240 chars/);
+  rejected(session, q([{ text: " ", why: "w" }]), /rejected\[0\]\.text must be a non-empty string/);
+  rejected(session, q([{ text: "t", why: long(241) }]), /rejected\[0\]\.why must be a non-empty string of at most 240/);
+  rejected(session, q([{ text: long(241), why: "w" }]), /rejected\[0\]\.text must be/);
+  rejected(session, q([{ text: 3, why: "w" }]), /rejected\[0\]\.text must be/);
+  rejected(session, q([{ text: "t", why: "w", k: "D" }]), /q1\.rejected\[0\]: unknown field "k" \(allowed: text, why\)/);
+  applied(session, q(null));
+  assert.ok(!("rejected" in stateOf(session).questions[0]), "null drops rejected");
+});
+
+test("GET /ref: chips in pros, cons, price, context, unknowns, rejected and the grill-wide context are referenced", async (t) => {
+  const project = realpathSync(tmp("grill-cardref-"));
+  mkdirSync(join(project, "src"));
+  const files = ["pro", "con", "price", "ctx", "decided", "unk", "how", "grill", "rejt", "rejw"];
+  for (const f of [...files, "uncited"]) writeFileSync(join(project, "src", `${f}.ts`), "one\ntwo\n");
+  const { session } = newSession(project, "Card refs");
+  const c = (f) => `see [[src/${f}.ts:1]]`;
+  applied(session, { context: { stack: c("grill") }, questions: [{ id: "q1", round: 1, title: "T", rec: { option: "A", why: "w" },
+    options: [{ k: "A", text: "a", pros: [c("pro")], cons: [c("con")], price: c("price") }],
+    context: { now: c("ctx"), decided: c("decided") }, unknowns: [{ text: c("unk") }, { text: "t", how: c("how") }], rejected: [{ text: c("rejt"), why: c("rejw") }] }] });
+  const s = await startServe(session); t.after(s.stop);
+  for (const f of files) assert.equal((await fetch(s.ready.url + `ref?path=src/${f}.ts&line=1`)).status, 200, f);
+  assert.equal((await fetch(s.ready.url + "ref?path=src/uncited.ts&line=1")).status, 403);
+});
+
+test("GET /ref: figure node refs (in question blocks and agent message blocks) are cited paths", async (t) => {
+  const { project, session } = refProject();
+  writeFileSync(join(project, "src", "node.ts"), "a\nb\nc\n");
+  writeFileSync(join(project, "src", "msgnode.ts"), "x\ny\n");
+  const s = await startServe(session); t.after(s.stop);
+  const ref = async (q) => (await fetch(s.ready.url + "ref?" + q)).status;
+  assert.equal(await ref("path=src/node.ts&line=1"), 403);
+  assert.equal(await ref("path=src/msgnode.ts&line=1"), 403);
+  const fig = (id, r) => ({ type: "figure", kind: "flow", nodes: [{ id, label: "N", ref: r }] });
+  applied(session, { questions: [{ id: "q1", blocksAppend: [fig("n", "src/node.ts:2-3")],
+    thread: [{ who: "agent", text: "drawn", blocks: [fig("m", "src/msgnode.ts:1")] }] }] });
+  assert.equal(await ref("path=src/node.ts&line=2&end=3"), 200);
+  assert.equal(await ref("path=src/msgnode.ts&line=1"), 200);
+  rejected(session, { questions: [{ id: "q1", blocksAppend: [fig("z", "../etc/passwd:1")] }] }, /nodes\[0\]\.ref: must be "path:line"/);
+});
+
+test("patch: explore is a devil's advocate {against, scenario, holds}; legacy rows stay valid", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const ex = (explore) => ({ questions: [{ id: "q1", explore }] });
+  applied(session, ex({ against: "Five parts **multiply** tokens.", scenario: "A 20-question grill where Q14's limit is missed.", holds: true }));
+  const e = stateOf(session).questions[0].explore;
+  assert.equal(e.holds, true); assert.ok(typeof e.at === "string" && e.at, "server stamps explore.at");
+  applied(session, ex({ at: T0, against: "a", scenario: "s", holds: false, rows: [{ option: "A", pros: ["p"], cons: ["c"] }] }));
+  applied(session, ex({ at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"] }] }));
+  rejected(session, ex({ against: "a", scenario: "s" }), /q1\.explore\.holds must be true or false/);
+  rejected(session, ex({ against: "a", scenario: "s", holds: "yes" }), /q1\.explore\.holds/);
+  rejected(session, ex({ scenario: "s", holds: true }), /q1\.explore\.against must be a non-empty string of at most 1200/);
+  rejected(session, ex({ against: "a", scenario: " ", holds: true }), /q1\.explore\.scenario/);
+  rejected(session, ex({ against: "a".repeat(1201), scenario: "s", holds: true }), /q1\.explore\.against .*1200/);
+  rejected(session, ex({ against: "a", scenario: "s", holds: true, verdict: "x" }), /q1\.explore: unknown field "verdict"/);
+  rejected(session, ex({ at: T0 }), /q1\.explore must be \{"at","against","scenario","holds"\}/);
+  rejected(session, ex({ against: "a", scenario: "s", holds: true, rows: "x" }), /q1\.explore\.rows must be an array/);
+});
+
+test("GET /ref: a ref or kind+path the page never renders cites nothing (unrendered q.ref, option/rec/user-message refs, explore, terms)", async (t) => {
+  const project = realpathSync(tmp("grill-unref-"));
+  const files = ["qref", "qcode", "optref", "reccode", "userref", "usernode", "explore", "nodeless", "seq", "codeblock", "term", "levelreason", "title", "shown"];
+  for (const f of files) writeFileSync(join(project, `${f}.txt`), "one\ntwo\n");
+  const { session } = newSession(project, "Unrendered refs");
+  // The PoC from the review: patch refuses the unrendered key outright …
+  applied(session, { questions: [qn("q1", 1)] });
+  rejected(session, { questions: [{ id: "q1", ref: "qref.txt:1" }] }, /q1: unknown field "ref" \(allowed: id, round, .*\)/);
+  // … and a hand-written state.json that carries such refs still serves none of them.
+  const st = stateOf(session);
+  Object.assign(st.questions[0], {
+    ref: "qref.txt:1", id: "q1", extra: { kind: "code", path: "qcode.txt", line: 1 }, levelReason: "[[levelreason.txt:1]]", title: "[[title.txt:1]]",
+    rec: { option: "A", why: "w", src: { kind: "code", path: "reccode.txt", line: 1 } },
+    options: [{ k: "A", text: "a", ref: "optref.txt:1", id: "x" }],
+    explore: { at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"], src: { kind: "code", path: "explore.txt", line: 1 } }] },
+    blocks: [{ type: "figure", kind: "sequence", actors: [{ id: "a", label: "A", ref: "seq.txt:1" }, { id: "b", label: "B" }], steps: [{ from: "a", to: "b", label: "x" }] },
+      { type: "code", text: "see [[codeblock.txt:1]]" }, { type: "callout", tone: "info", text: "x", node: { id: "n", ref: "nodeless.txt:1" } }],
+    thread: [{ who: "user", text: "hi", refs: [{ kind: "code", path: "userref.txt", line: 1 }], blocks: [{ type: "figure", kind: "flow", nodes: [{ id: "n", label: "N", ref: "usernode.txt:1" }] }] },
+      { who: "agent", text: "see [[shown.txt:1]]" }],
+  });
+  st.terms = [{ term: "T", def: "[[term.txt:1]]", src: { kind: "code", path: "term.txt", line: 1 } }];
+  writeFileSync(join(session, "state.json"), JSON.stringify(st));
+  const s = await startServe(session); t.after(s.stop);
+  for (const f of files) {
+    const r = await fetch(s.ready.url + `ref?path=${f}.txt&line=1`);
+    assert.equal(r.status, f === "shown" ? 200 : 403, f);
+  }
+});
+
+test("patch: unknown keys on a question, an option or a rec are rejected, naming the allowed keys; an old state.json still validates", () => {
+  // An old session: none of the card, path or block fields, and a legacy explore.
+  const old = { ...qn("q1", 1), explore: { at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"] }] }, answer: { kind: "accept" }, status: "answered" };
+  const session = seeded({ questions: [old, qn("q2", 1, { multi: true, rec: { options: ["A", "B"], why: "both" } })] });
+  applied(session, { note: "still patchable" });
+  rejected(session, { questions: [{ id: "q1", sources: [] }] }, /q1: unknown field "sources" \(allowed: id, round, deps, title, body, tldr, impact, breaks, level, levelReason, context, options, unknowns, rejected, multi, rec, recHistory, blocks, refs, status, durable, updated, answer, explore, thread\)/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "a", pro: ["x"] }] }] }, /q1\.options\[0\]: unknown field "pro" \(allowed: k, text, ratings, breaks, detail, pros, cons, price\)/);
+  rejected(session, { questions: [{ id: "q1", rec: { option: "A", why: "w", reason: "x" } }] }, /q1\.rec: unknown field "reason" \(allowed: option, options, text, why, changed\)/);
+  rejected(session, { questions: [{ id: "q9", round: 1, title: "New", rec: { option: "A", why: "w" }, lede: "x" }] }, /q9: unknown field "lede"/);
+  // Every documented field passes together.
+  applied(session, { questions: [{ id: "q3", round: 2, deps: ["q1"], title: "T", body: "b", tldr: "t", impact: "high", breaks: "b", level: "check", levelReason: "r",
+    context: { now: "n" }, options: [{ k: "A", text: "a", ratings: { ux: "good" }, breaks: "b", detail: "d", pros: ["p"], cons: ["c"], price: "p" }, { k: "B", text: "b" }],
+    unknowns: [{ text: "u", how: "h", userOnly: false }], rejected: [{ text: "r", why: "w" }], multi: false, rec: { option: "A", why: "w" },
+    blocks: [{ type: "callout", tone: "info", text: "x" }], refs: [{ kind: "web", href: "https://example.com" }], status: "open", durable: true, updated: false,
+    explore: { against: "a", scenario: "s", holds: true }, thread: [{ who: "agent", text: "x" }] }] });
+  applied(session, { questions: [{ id: "q3", rec: { option: "B", why: "w2", changed: "because" } }] });
+  assert.equal(stateOf(session).questions[2].recHistory.length, 1);
+});
+
+test("patch: a legacy explore (rows) with extra keys is accepted and never blocks later patches", () => {
+  const session = seeded({ questions: [qn("q1", 1, { explore: { at: T0, rows: [{ option: "A", pros: ["p"], cons: ["c"] }], summary: "old page field", by: "agent" } })] });
+  applied(session, { questions: [{ id: "q1", tldr: "a later patch on the same question" }] });
+  applied(session, { questions: [qn("q2", 1)] });
+  applied(session, { questions: [{ id: "q1", explore: { at: T0, rows: [{ option: "B", pros: [], cons: ["c"] }], verdict: "kept" } }] });
+  assert.equal(stateOf(session).questions[0].explore.verdict, "kept");
+  // Without rows, an explore is a devil's advocate and stays strict.
+  rejected(session, { questions: [{ id: "q1", explore: { against: "a", scenario: "s", holds: true, verdict: "x" } }] }, /q1\.explore: unknown field "verdict"/);
 });

@@ -22,5 +22,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node test/page.e2e.mjs
       - run: node test/ask.e2e.mjs
+      - run: node test/map.e2e.mjs
+      - run: node test/blocks.e2e.mjs
+      - run: node test/refs.e2e.mjs
+      - run: node test/card.e2e.mjs
+      - run: node test/focus.e2e.mjs
+      - run: node test/path.e2e.mjs
       - run: node test/manual-visual.e2e.mjs
       - run: node test/listener.e2e.mjs

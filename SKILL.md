@@ -180,7 +180,10 @@ described there, then return to listening.
    - `thread` → append to the question's `thread` the user's message
      `{who:"user", text, at}` (the send's `at`), then your reply `{who:"agent", text}`.
      Answer the question asked, with your reasoning; a thread message never answers the
-     question itself.
+     question itself. The page sends a discussion message the moment **Add to discussion**
+     is clicked (or ⌘↩ in its box), usually as the only action(s) in its send; while you are
+     busy it queues them in the browser and sends them together once you are free. A send
+     made only of `thread` actions is a **quick reply**: see the note after step 7.
    - `defer` → `status: "deferred"`. `reopen` → `status: "reopened"`, `answer: null`.
    - `explore` → set the question's `explore`: `{ rows: [{ option, pros: [...], cons: [...] }] }`,
      one row per option in order, two to four pros and two to four cons each, specific to this
@@ -224,6 +227,15 @@ described there, then return to listening.
 7. Print exactly one terminal line, e.g.
    `grill: handled send #3 (Q2 → B, Q4 thread); round 4 has 2 questions; visual v3 out of date`,
    and return to listening.
+
+**Quick reply (a send of only `thread` actions).** The user is mid-conversation in the side
+panel and waits for your answer, so answer fast: skip the `working` patch, and do only the
+lookups the reply really needs. Then send ONE patch with the thread messages (user message +
+your reply per action) and `"agent": { "status": "waiting", "handled": <seq> }`. Skip step 4:
+**no new round** (nothing was decided), and leave every other question, `note`, and the
+visual as they are. The one exception is step 3: if the discussion changes your
+recommendation for that question, set its new `rec` and `updated: true` in the same patch and
+say so in the reply. Terminal line: `grill: replied on Q4 (send #7)`.
 
 ## Interview method (frontier per round)
 

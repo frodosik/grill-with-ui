@@ -76,9 +76,13 @@ In any project:
 The agent opens the page in your browser and prints its URL too, in case no browser
 could be opened (a headless or remote machine). Answer by clicking an option (the recommended one is
 outlined) or writing free text. A card marked "Pick one or more" takes any number of
-options, and each click toggles one. Start a discussion in the right-hand panel; use **Defer** and **Reopen** on a card when
+options, and each click toggles one. Start a discussion in the right-hand panel: **Add to
+discussion** (⌘↩ in its box) sends the message to the agent at once, on its own, and the
+agent's reply appears in the thread without waiting for the rest of your answers; while the
+agent is busy the message is queued in the browser and goes out by itself once it is free.
+Use **Defer** and **Reopen** on a card when
 you want to. Staged actions and typed drafts survive a reload. **Send N to Agent** (⌘↩)
-ships staged actions together with text left in any question's discussion or the visual
+ships staged actions together with text left (typed but not added) in any question's discussion or the visual
 feedback box, including questions you navigated away from. These notes count toward the
 Send total and can enable Send on their own; sending clears their boxes. A free-text answer
 is sent only once staged (**Stage text**, or ⌘↩ in its box): until then it stays in its box,

@@ -154,8 +154,7 @@ try {
     && (await page.locator(".opt.staged").evaluate((el) => getComputedStyle(el).opacity)) === "1"
     && Number(await page.locator(".opt:not(.staged)").first().evaluate((el) => getComputedStyle(el).opacity)) < 0.6
     && Number(await page.locator(".why").evaluate((el) => getComputedStyle(el).opacity)) < 0.6);
-  await page.locator("#thread-in").fill("Would Alpha be simpler?");
-  await page.locator("#stage-thread").click();
+  await page.locator("#thread-in").fill("Would Alpha be simpler?"); // typed, not added: a Send carries it
   check("staged count 2", (await page.locator("#send").textContent()) === "Send 2 to Agent");
   cr = await readable(["#send", "color"], ["#send", "backgroundColor"], 4.5);
   check("theme: Send to Agent is readable in both themes", await page.locator("#send").isEnabled() && cr.ok, cr.extra);
@@ -167,11 +166,6 @@ try {
   await page.locator("#clear-staged").click();
   check("clear removes the staged text", await page.locator(".staged-line").count() === 0 && (await page.locator("#send").textContent()) === "Send 2 to Agent");
   await page.locator(".item", { hasText: "Q3" }).click();
-  await page.locator("#thread-in").fill("Keyboard staged thread");
-  await page.locator("#thread-in").press("Meta+Enter");
-  check("cmd+enter stages a discussion message", await page.locator("aside .msg.staged").count() === 2 && (await page.locator("#send").textContent()) === "Send 3 to Agent");
-  await page.locator("aside .msg.staged [data-rm]").last().click();
-  check("staged thread removed again", await page.locator("aside .msg.staged").count() === 1 && (await page.locator("#send").textContent()) === "Send 2 to Agent");
   await page.locator("#explore").click();
   const exploreEv = JSON.parse(await srv.nth(2));
   check("explore sends immediately as its own event", exploreEv.seq === 1 && JSON.stringify(exploreEv.actions) === JSON.stringify([{ q: "q3", type: "explore" }]), JSON.stringify(exploreEv.actions));
@@ -186,7 +180,7 @@ try {
   await page.locator(".item").first().waitFor();
   check("staging survives reload (option, thread) and the exploring state too", (await page.locator("#send").textContent()) === "Send 2 to Agent" && (await page.locator("#explore").textContent()).includes("Exploring…") && await page.locator("#explore .spin").count() === 1);
   check("staged option still highlighted after reload", await page.locator(".opt.staged").count() === 1);
-  check("staged thread message still shown after reload", await page.locator(".msg.staged").count() === 1);
+  check("typed discussion note still in its box after reload", (await page.locator("#thread-in").inputValue()) === "Would Alpha be simpler?");
   check("draft text survives reload", (await page.locator("#free").inputValue()) === "draft text that should survive reload");
   check("send stays disabled while a send is pending (nothing handled yet)", await page.locator("#send").isDisabled() && (await page.locator("#send").textContent()) === "Send 2 to Agent");
   let s0 = fixture(); s0.agent = { status: "waiting", since: new Date().toISOString(), handled: 1 };
@@ -348,11 +342,10 @@ try {
   await page.locator(".item", { hasText: "Q3" }).click(); await page.locator("#clear-staged").click(); // drop the option staged on q3 while send #2 was pending
   await page.locator(".item", { hasText: "Q4" }).click();
   await page.locator("#thread-in").fill("Meanwhile, a question"); await page.locator("#stage-thread").click();
-  check("send is enabled while the draw runs", await page.locator("#send").isEnabled() && (await page.locator("#send").textContent()) === "Send 1 to Agent");
-  await page.locator("#send").click();
   const midEv = JSON.parse(await srv.nth(5));
-  check("a send goes out during the draw", midEv.seq === 4 && midEv.actions.length === 1 && midEv.actions[0].type === "thread" && midEv.actions[0].text === "Meanwhile, a question", JSON.stringify(midEv.actions));
+  check("Add to discussion goes out at once during the draw, alone", midEv.seq === 4 && midEv.actions.length === 1 && midEv.actions[0].type === "thread" && midEv.actions[0].q === "q4" && midEv.actions[0].text === "Meanwhile, a question", JSON.stringify(midEv.actions));
   await page.waitForFunction(() => document.getElementById("staged-list").textContent.includes("Sent #4"));
+  check("the asked message shows as sending, box cleared, nothing staged", await page.locator("aside .msg.pending").count() === 1 && (await page.locator("#thread-in").inputValue()) === "" && (await page.locator("#send").textContent()) === "Send to Agent");
   check("visualize button stays Visualizing… while the mid-draw send is pending", await page.locator("#visualize").isDisabled() && (await page.locator("#visualize").textContent()).includes("Visualizing…"));
   // the agent handles the mid-draw send while the draw is still running
   s.agent = { status: "waiting", since: new Date().toISOString(), handled: 4 };
@@ -417,7 +410,7 @@ try {
   await page.waitForFunction(() => document.getElementById("finish").classList.contains("ready"), null, { timeout: 5000 });
   check("finish flashes when nothing is open", await page.locator("#finish.ready").count() === 1);
   await page.locator(".item", { hasText: "Q3" }).click();
-  await page.locator("#thread-in").fill("final note"); await page.locator("#stage-thread").click();
+  await page.locator("#thread-in").fill("final note"); // typed, not added: Finish carries it
   await page.locator("#finish").click();
   check("inline confirm shown", await page.locator("#finish-yes").count() === 1);
   check("confirm keeps the green but stops blinking", await page.locator("#finish-yes.ready").count() === 1

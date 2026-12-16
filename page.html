@@ -356,7 +356,7 @@ let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
 let local = fresh();
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true }; }
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, asks: [] }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -417,6 +417,7 @@ async function poll() {
     const was = unheard();
     listener = await fetch(withToken("/listener"), { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
     if (text !== raw) { raw = text; S = JSON.parse(text); onState(); } else if (unheard() !== was) render(); else tick();
+    flushAsks();
   } catch {
     if (!gone && Date.now() - lastOk > GONE_AFTER_MS) { gone = true; render(); } else tick();
   }
@@ -454,7 +455,8 @@ function stageKeys(q, keys) {
   const sorted = keys.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
   stageAnswer(q.id, { kind: sameKeys(sorted, recKeys(q)) ? "accept" : "option", options: sorted });
 }
-function stageThread(id, text) { const s = st(id); (s.thread = s.thread || []).push(text); if (local.drafts[id]) delete local.drafts[id].thread; commit(); }
+// A discussion message is never staged by hand any more (see ask); s.thread only holds notes
+// typed but not added that a failed Send carried, so they stay visible and removable.
 function stageDefer(id) { const s = st(id); s.defer = true; delete s.answer; delete s.reopen; commit(); }
 function stageReopen(id) { const s = st(id); s.reopen = true; delete s.answer; delete s.defer; commit(); }
 function clearStaged(id) { const s = local.staged[id]; if (s) { delete s.answer; delete s.defer; delete s.reopen; prune(id); } commit(); }
@@ -526,6 +528,8 @@ function sendState(needStaged = true) {
   }
   return { disabled: false, why: "" };
 }
+// One POST at a time between Send, Finish and the queued-ask flush, so a queued message never goes out twice.
+let flushing = false;
 async function post(actions) {
   let r, j = {};
   try { r = await fetch(withToken("/send"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actions }) }); j = await r.json().catch(() => ({})); } catch { r = null; }
@@ -533,19 +537,46 @@ async function post(actions) {
   return j.ok ? j : null;
 }
 async function send() {
-  const { disabled } = sendState(); if (disabled) return;
+  const { disabled } = sendState(); if (disabled || flushing) return;
   carryTyped();
-  const actions = buildActions();
-  const j = await post(actions);
-  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; confirmFinish = false; commit(); }
+  const asked = local.asks.slice();
+  const actions = buildActions().concat(askActions(asked));
+  flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
+  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; dropAsks(asked); confirmFinish = false; commit(); }
+}
+// Add to discussion is not staged: a discussion message goes to the agent at once, alone, so
+// its reply lands in the thread without waiting for the rest of the round. While the agent is
+// busy (working, or an earlier send not yet picked up) the message waits in local.asks and goes
+// out by itself on the first poll that finds the agent free; a Send in the meantime takes it along.
+const askActions = (list) => list.map((a) => ({ q: a.q, type: "thread", text: a.text }));
+const dropAsks = (list) => { local.asks = local.asks.filter((a) => !list.includes(a)); };
+const queuedAsks = (id) => local.asks.filter((a) => a.q === id);
+function ask(id, text) {
+  if (local.drafts[id]) delete local.drafts[id].thread;
+  local.asks.push({ q: id, text });
+  commit();
+  flushAsks();
+}
+async function flushAsks() {
+  if (flushing || !local.asks.length || locked() || sendState(false).disabled) return;
+  flushing = true;
+  try {
+    const list = local.asks.filter((a) => byId(a.q));
+    if (list.length !== local.asks.length) { local.asks = list; save(); }
+    if (!list.length) return;
+    const actions = askActions(list);
+    const j = await post(actions);
+    if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); dropAsks(list); commit(); }
+  } finally { flushing = false; }
 }
 // Finish is not staged: confirming ships everything staged plus the finish action in one event, right away.
 async function finishNow() {
-  if (sendState(false).disabled || isFinishing()) return;
+  if (sendState(false).disabled || isFinishing() || flushing) return;
   carryTyped();
-  const actions = buildActions().concat([visual() ? { type: "finish", subagent: useSubagent() } : { type: "finish" }]);
-  const j = await post(actions);
-  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; confirmFinish = false; commit(); }
+  const asked = local.asks.slice();
+  const actions = buildActions().concat(askActions(asked), [visual() ? { type: "finish", subagent: useSubagent() } : { type: "finish" }]);
+  flushing = true; let j; try { j = await post(actions); } finally { flushing = false; }
+  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; dropAsks(asked); confirmFinish = false; commit(); }
 }
 // Visualize is not staged either: the first click (and Regenerate) is a generate request, like Explore deeper.
 async function visualize() {
@@ -683,7 +714,7 @@ function renderNav() {
       if (lv) el.title = LEVEL_NAMES[lv] + (q.levelReason ? " · " + q.levelReason : "");
       const word = lv === "careful" || lv === "yours" ? `<span class="sword lvc-${lv}${q.status === "answered" ? " done" : ""}">${LEVEL_NAMES[lv]}</span>` : "";
       const mark = s ? `<span class="mark staged">staged</span>`
-        : pendingActions(q.id).some((a) => a.type !== "explore") ? `<span class="mark pending"><span class="spin"></span>sent</span>`
+        : pendingActions(q.id).some((a) => a.type !== "explore") || queuedAsks(q.id).length ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
       el.innerHTML = `<span class="id">${esc(q.id).toUpperCase()}</span><span class="t">${esc(q.title)}</span>${mark}${word}`;
       el.onclick = () => { selected = q.id; render(); };
@@ -766,6 +797,7 @@ function renderAside() {
   const thread = Array.isArray(q.thread) ? q.thread : [];
   const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${md(m.text)}</div></div>`).join("")
     + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${md(a.text)}</div></div>`).join("")
+    + queuedAsks(q.id).map((a) => `<div class="msg user pending queued"><div class="who"><span class="spin"></span>you · queued · goes out when the agent is free</div><div class="text">${md(a.text)}</div></div>`).join("")
     + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
   const rec = q.rec || {};
   let explore = "";
@@ -778,11 +810,11 @@ function renderAside() {
   if (isExploring(q.id)) explore += `<div class="explore-wait"><span class="spin"></span> Exploring: the agent is writing a pros and cons table for this question.</div>`;
   aside.innerHTML = `
     <div class="head"><h3>Discussion</h3><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
-    <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here on the next send.</div>`)}</div>
-    ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button></div>`}`;
+    <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here right away.</div>`)}</div>
+    ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Send to the agent now; it replies here (⌘↩)">Add to discussion</button></div>`}`;
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   if (lk) return;
-  $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) stageThread(q.id, t); };
+  $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) ask(q.id, t); };
   $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
 }
 function renderFeedback(aside) {
@@ -812,8 +844,9 @@ function renderFooter() {
   if (local.vfeedback.length) parts.push(`visual +${local.vfeedback.length} msg`);
   for (const { id } of typedNotes()) parts.push(`${id === "__visual" ? "visual" : esc(id).toUpperCase()} +1 msg typed`);
   const lp = lastPending();
-  const sent = !lp ? "" : unheard() ? `<span class="sent">Sent #${lp.seq} · queued until an agent listens</span>`
-    : `<span class="sent"><span class="spin"></span>Sent #${lp.seq} · waiting for the agent</span>`;
+  const queued = local.asks.length ? `<span class="sent"><span class="spin"></span>${local.asks.length} discussion message${local.asks.length === 1 ? "" : "s"} queued · ${local.asks.length === 1 ? "goes" : "go"} out when the agent is free</span>` : "";
+  const sent = [!lp ? "" : unheard() ? `<span class="sent">Sent #${lp.seq} · queued until an agent listens</span>`
+    : `<span class="sent"><span class="spin"></span>Sent #${lp.seq} · waiting for the agent</span>`, queued].filter(Boolean).join(" · ");
   const loose = typedAnswers().map((id) => esc(id).toUpperCase());
   const note = loose.length ? ` <span class="warn" id="unstaged-note">${loose.length > 1 ? "Typed answers on " + loose.join(", ") + " are" : "Typed answer on " + loose[0] + " is"} not staged and will not be sent; press Stage text to include ${loose.length > 1 ? "them" : "it"}.</span>` : "";
   list.innerHTML = locked() ? "This grill is finished." : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note;
@@ -869,7 +902,7 @@ document.addEventListener("keydown", (e) => {
     const act = document.activeElement;
     const t = act && typeof act.value === "string" ? act.value.trim() : "";
     if (t) {
-      if (act.id === "thread-in") { const q = byId(selected); if (q) { e.preventDefault(); stageThread(q.id, t); return; } }
+      if (act.id === "thread-in") { const q = byId(selected); if (q) { e.preventDefault(); ask(q.id, t); return; } }
       if (act.id === "free") { const q = byId(selected); if (q) { e.preventDefault(); (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); return; } }
       if (act.id === "feedback-in") { e.preventDefault(); stageFeedback(t); return; }
     }

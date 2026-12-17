@@ -22,8 +22,8 @@ terminal. For what a page Finish includes, see [README: Use](../README.md#use).
      arguments and figure-node `ref`s.
 
    Each decision opens with its `tldr` and gives `impact` and `breaks` where they inform, plus
-   `context`, the options' `pros`/`cons`/`price`, and open `unknowns` where they inform; a
-   rejected option's `breaks` says why it lost. Importance levels stay out of the doc. Export
+   `context`, the options' `pros`/`cons`/`price`/`fit`/`undo`, `terms`, and open `unknowns` where they inform; the
+   `rejected` entries' `why` says why each lost. Importance levels stay out of the doc. Export
    each figure block of an answered question next to the doc and link it in that decision:
    `node $SKILL/server.mjs figure --session <session> --q <id> --index <n> --out docs/<slug>-<id>-<n>.svg`
    (light theme; `--index` counts that question's figure blocks from 1; thread figures are not

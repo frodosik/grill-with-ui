@@ -100,29 +100,31 @@ A card is self-contained: the screen is all you need to decide. It reads top-dow
 importance: an **impact** pill (blocker, high, medium, low) and a **Breaks first** line, the
 title with a one-sentence conclusion, a **Context** block (now, limits, affects, and **Already
 decided**, computed from the answers it depends on, plus the folded **Grill context** the agent
-wrote once for the whole grill), the options (each with the strongest **For**, **Against** and
-**Price**, the rest under **More arguments**, plus its own Breaks first line), the
-recommendation's why, and **What changed** when the agent moved it (older moves fold under
-History). Risk callouts and figures follow; **Unknowns** list what the agent could not close and
+wrote once for the whole grill), the options (each with the strongest **For**, **Against**, **Price**, **Best if** and
+**Change later**, the rest under **More arguments**), the
+recommendation's why, and **What changed** when the agent moved it (the latest move only; the
+full history is in the Path tab). A folded **Terms** line under the conclusion explains any
+jargon the card uses. A card never repeats a fact: the agent writes each one in one field. Risk callouts and figures follow; **Unknowns** list what the agent could not close and
 how to find out; the body and the rest of the agent's content blocks (lists, tables, code,
 quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**.
 Sources are inline chips: web links, and code chips that open the cited lines in a snippet
 popover (`[[path:line]]` in any text; secrets, `.git` and `node_modules` are never shown); the
 card has no separate Sources list. Cards with a conclusion, any of these fields, or any sources (`refs` or
-inline chips, old cards included) also show a one-line path summary (sources, options
-considered, unknowns) with an **open path →** link.
+inline chips, old cards included) also show a one-line path summary (sources, rejected early,
+recommendation changes, later questions that build on this one; nothing when all are zero) with an
+**open path →** link.
 
 **Path to decision** is a tab next to **Discussion** in the side panel (also in the Focus
 slide-over, whose top strip has its own **Path to decision** button; the tab choice is
-remembered per session). The page builds it from the question's own fields, top-down:
-Context (with Already decided and the grill context), Options considered (every option's
-for, against and price, the recommended one marked; rejected options count too), Rejected
-early (`rejected`), Why the recommendation won (the why and the latest What changed), Devil's
-advocate, Unknowns, and Sources (`refs` first, then every distinct inline chip; "No sources
-cited" when empty). Empty sections are omitted except Sources. The summary line counts one
-source per file or web address, while the tab lists each distinct chip location, so the two
-numbers can differ.
-**Check** on an unknown (in the card and in the Path tab) asks the agent at once to
+remembered per session). It holds only what the card does not
+show, each section only when it has data: **How the recommendation changed** (every step, newest
+first), **Rejected early** (`rejected`), **Leads to** (later questions that build on this one,
+with their status) and **Sources** (`refs` first, then every distinct inline chip). With none of
+these it says the card holds everything. Context, options, the recommendation's why, Devil's
+advocate and Unknowns are not repeated there (Devil's advocate's result is in Discussion). The
+summary line counts one source per file or web address, while the tab lists each distinct chip
+location, so the two numbers can differ.
+**Check** on an unknown (in the card) asks the agent at once to
 investigate it, like Devil's advocate: one check per unknown at a time ("Checking…" until the
 agent handles it), and it shares the one-request-at-a-time guard with Devil's advocate. The
 **Direction** toggle opens a box for where to dig (up to 2000 chars, sent trimmed with the
@@ -132,7 +134,7 @@ text, so a reorder of the unknowns while it is pending keeps "Checking…" on th
 gone after Finish. A check does not mark the question "sent" in the list.
 How much opens by default follows the question's level: *Decide carefully* and blockers open
 everything, *Check* shows the first screen, *Skim* shows one line of for and against and keeps
-price and unknowns folded; folds you open or close are remembered for the session. Rounds
+Price, Change later and unknowns folded; folds you open or close are remembered for the session. Rounds
 sort by impact first. Figure nodes that name a code location carry a small ‹› mark and open
 the same popover when clicked (or Enter); exported SVGs leave the marks out.
 **Focus** in the header (or the **F** key, unless you are typing) widens the card to the full

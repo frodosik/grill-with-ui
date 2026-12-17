@@ -12,7 +12,7 @@ full, validated question to copy from; [`schema.md`](schema.md) lists every stat
 
 **What the user sees on screen is all they know about the product.** Every question lets them
 decide from the card alone, never from memory, vibes, or guesses, and without wading through
-text: the page shows a **first-screen budget** (per option: `pros[0]`, `cons[0]`, `price`;
+text: the page shows a **first-screen budget** (per option: `pros[0]`, `cons[0]`, `price`, `fit`, `undo`;
 context in ≤ 3 lines) and folds the rest under **More arguments**. Write for that screen.
 A patch **replaces** `context` (grill-wide and question) and `unknowns` whole, as it does
 `options`: resend every part you keep. `pros`, `cons`, `unknowns` need ≥ 1 item when given
@@ -23,10 +23,13 @@ and every string is non-empty; drop a field with `null`, never `[]` or `""`.
 | top-level `context` `{ product, stack, limits }` | what the product is, its stack, standing constraints | **Once**, in the round 1 patch (each ≤ 600). The page shows it collapsed on every card; a question never repeats it |
 | question `context` `{ now, limits, affects, decided }` | what this question adds: how it works today, constraints specific to it, who or what it touches | each part optional, inline ≤ 240 |
 | `context.decided` | one line on how the answered `deps` constrain this question | the page prints "Already decided: Q1 → A" from `deps` (on cards with a `tldr` or any card field above); do not restate the answer, say the consequence ("one shared index, so scores are comparable") |
-| option `pros` / `cons` | concrete arguments, ≤ 6 each, ≤ 240 chars, **strongest first** | `cons[0]` = what breaks first with this option = that option's `breaks`, same fact |
-| option `price` | what you give up by choosing it (money, time, flexibility, risk), one line ≤ 200 | an answer to "what do I pay", not "cons in general" |
+| option `pros` / `cons` | concrete arguments, ≤ 6 each, ≤ 240 chars, **strongest first** | `cons[0]` = what breaks first with this option; do not also write it as the option's `breaks` |
+| option `price` | what you give up by choosing it (money, time, flexibility, risk), one line ≤ 200 | an answer to "what do I pay", not "cons in general"; never restates a con |
+| option `fit` | "Best if": the situation in which this option wins, against the user's facts, ≤ 200 | not a pro in other words |
+| option `undo` | "Change later": what reversing costs (a flag, a migration, a rewrite), ≤ 200 | |
+| question `terms` `[{ term, means }]` | plain-language meaning of each acronym, library or codename the card uses, 1–8 | `term` ≤ 40, `means` ≤ 200; the page folds them under the tldr. Define only what a newcomer would not know |
 | question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest (§ 12) |
-| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | 1–6 items, `text` and `why` non-empty, ≤ 240 each, no other keys; `null` removes. Shown in the Path tab under Rejected early, and counted in Options considered |
+| question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | 1–6 items, `text` and `why` non-empty, ≤ 240 each, no other keys; `null` removes. Shown in the Path tab under Rejected early |
 
 **Omit what you have nothing real for.** Any `context` part, `price`, `unknowns`, `rejected`
 may be absent; never fill one to fill it.
@@ -44,13 +47,40 @@ decisive objection at position 3 means the user decides without it.
   the tenant's inbox [[src/handoff/queue.ts:12]]."
 - Good price: "One more tuning loop on real logs before launch."
 
-**The path is built, not written.** The page assembles the path summary line (counts of
-sources, options, unknowns; on cards with a `tldr`, any card field, or any source) and the Path to decision
-tab from these fields, `refs`, `rec.why`, `explore` and `recHistory`: write no separate log.
+**The card decides, the path audits.** The card holds everything needed to decide: a person
+who just joined, with no memory of earlier rounds, must be able to choose from it alone. The
+**Path to decision** tab shows only what the card does not: the full recommendation history
+(`recHistory`), `rejected`, the later questions that build on this one, and sources (`refs` and
+chips). It never repeats context, options, `rec.why`, the devil's advocate or unknowns, so write
+no separate log. The path summary line counts those four; the Discussion tab holds the thread
+and the devil's advocate result.
+
+### Field roles
+
+Each fact goes in one field. Write the card so no two fields say the same thing.
+
+| Field | Says | Must not |
+|---|---|---|
+| `tldr` | The decision and the recommended pick, one sentence | Argue; that is `rec.why` |
+| `context.now` | The problem as it stands, in plain words | Assume the reader saw earlier rounds |
+| `context.limits` | Hard requirements for this decision | List preferences that exclude nothing |
+| `context.affects` | Who or what the decision touches | |
+| `breaks` (question) | What goes wrong first if decided wrong, as a scene | Restate one option's con |
+| `option.text` | What the option is, plain | Sell it |
+| `pros` / `cons` | Distinct consequences, strongest first | Repeat `price`, `fit` or `undo` |
+| `price` | What you give up by picking it | Restate a con |
+| `fit` | When this option wins | Repeat a pro |
+| `undo` | Cost of reversing later | |
+| `option.breaks` | Only for an option without `pros` / `cons` (older cards, the matrix). With cons, write the failure as `cons[0]` | Sit next to cons |
+| `rec.why` | Why this pick for this user: which limits decide it, why the runner-up loses | Repeat the pros already shown |
+| `terms` | Jargon a newcomer would not know | Define plain words |
+
+Newcomer rule: every card field reads on its own. No unexplained acronyms (put them in
+`terms`), no "point 2 of the Gemini doc" without saying what point 2 is.
 
 **Depth follows level.** `careful`, or a `blocker` with no `check`/`skim` level, starts expanded
 (Details and More arguments open); `check` shows the first screen; `skim` shows one-line
-pros/cons, moves `price` under More arguments and `unknowns` into Details. Readers' fold
+pros/cons and `fit`, moves `price` and `undo` under More arguments and `unknowns` into Details. Readers' fold
 choices persist per session. You still write complete data; on `skim` keep one `pro` and one
 `con` per option. A `yours` question may carry `pros`/`cons`/`price` too; use them only when
 they help the user's taste call, otherwise context only.
@@ -61,8 +91,9 @@ The page lays a card out top-down by importance; write it the same way:
 
 1. `impact` pill + `breaks` line: what is at stake.
 2. `title` + `tldr`: the question and its **conclusion** in one sentence.
-3. `options` with rating chips (and option `breaks`).
-4. `rec.why`, then `rec.changed` when the rec moved.
+   `terms` fold right under the tldr.
+3. `options` with rating chips, For, Against, Price, **Best if** (`fit`), **Change later** (`undo`).
+4. `rec.why`, then `rec.changed` when the rec moved (the latest change only; older ones are in the Path tab).
 5. Unfolded blocks: risk/warn callouts and figures by default, or any block with `"fold": false`.
 6. **Details** fold (closed): `body` and every other block, including `"fold": true` ones.
 
@@ -96,8 +127,8 @@ the **user's attention** (SKILL.md). A clear-call blocker is `impact: "blocker"`
 
 `breaks` = what fails first if decided wrong: who notices, what they see, when. One sentence,
 no hedging. Bad: "Could cause security issues." Good: "Tenant A's visitor gets a cited answer
-from tenant B's PDF." Option `breaks` is the same for one option: give it on every option of
-a `blocker`/`high` question, on lower ones when an option has a non-obvious failure.
+from tenant B's PDF." Option `breaks` is only for an option without `pros`/`cons`; otherwise the failure is that
+option's `cons[0]`, written once.
 
 **Ordering a round.** Before writing it, list the open decisions whose prerequisites are
 settled and ask "which, decided wrong, breaks first and worst?". Ask those first, up to three
@@ -110,8 +141,8 @@ impact to move a question up: the user learns to ignore the pill.
   **More**), thread message `text`, table cells, block text fields, `explore.against` and
   `explore.scenario` (≤ 1 200).
 - **Inline only** (bold, italic, `code`, links, chips): `tldr`, `breaks`, option `text` and
-  `breaks`, `rec.text`, `rec.changed`, term `def`, block titles, captions, labels, hints,
-  table headers, `pros`, `cons`, `price`, every `context` part (top-level and question),
+  `breaks`, `rec.text`, `rec.changed`, term `def`, question term `means`, block titles, captions, labels, hints,
+  table headers, `pros`, `cons`, `price`, `fit`, `undo`, every `context` part (top-level and question),
   `unknowns` `text`/`how`, `rejected` `text`/`why`.
 - **Plain text:** `title`, metric `value`, figure labels. Raw HTML never renders.
 
@@ -280,13 +311,14 @@ model runs) are stated as unknown with where to check, never guessed.
 ## 10. Checklist before you patch a round
 
 - Round 1 only: top-level `context` written once.
-- Each option has `pros`/`cons` strongest first, `cons[0]` agreeing with its `breaks`, and a
-  `price`; arguments are concrete to this product, chips inside them, no generic words.
+- Each option has `pros`/`cons` strongest first, a `price`, and where it helps a `fit` and
+  `undo`; no field repeats another (Field roles); arguments are concrete to this product,
+  chips inside them, no generic words. Jargon is in `terms`.
 - Question `context` holds only what is specific and real (parts omitted otherwise);
   `decided` states a consequence, not the answer; each `unknown` has a `how` or `userOnly`.
 - Frontier sorted by impact; every question has `impact`, `breaks`, and a conclusion `tldr`
   (except `yours`).
-- Every option of a `blocker`/`high` question has `breaks`; ratings agree with `rec.why`.
+- Ratings agree with `rec.why`; `tldr` does not restate `rec.why`.
 - ≤ 12 blocks, each would change a mind; figures only for structural differences, never on
   `skim`/`yours`; concrete-code figure nodes carry `ref` (`"path:line"` / `"path:a-b"`).
 - Every number, pattern and claim has a source; every snippet to open is referenced.

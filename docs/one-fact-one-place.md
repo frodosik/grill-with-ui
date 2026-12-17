@@ -59,7 +59,8 @@ Card:
   (term, then its `def` as inline markdown). Folded by default. The entries are computed: the
   glossary entries whose `term` occurs in this card's own text (title, tldr, context.*, breaks,
   options[].text / pros / cons / price / fit / undo, rec.why, unknowns[].text), case-insensitive, on
-  whole words (Unicode-aware, so Cyrillic works), markdown and chips stripped. No fold when none
+  whole words (an English plural -s / -es counts; Unicode-aware, so Cyrillic works), markdown and
+  chips stripped. No fold when none
   match.
 - Option first screen: For, Against, Price, **Best if** (`fit`), **Change later** (`undo`).
   Skim density keeps For, Against and Best if; Price and Change later go under More arguments.

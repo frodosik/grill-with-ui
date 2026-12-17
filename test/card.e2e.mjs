@@ -53,7 +53,7 @@ patch({ agent: { status: "waiting", handled: 0 },
   // The grill glossary: a card's Terms fold shows the entries its own text uses.
   terms: [{ term: "Explore deeper", def: "The old action that put **pros and cons** in the side panel." }, { term: "ADR", def: "Architecture decision record." },
     { term: "first screen", def: "What the card shows before you scroll or open a fold." }, { term: "Details", def: "The card's fold for the body." },
-    { term: "токен", def: "Единица текста для модели." }, { term: "карт", def: "Не слово, а начало слова." }],
+    { term: "токен", def: "Единица текста для модели." }, { term: "карт", def: "Не слово, а начало слова." }, { term: "pack file", def: "One file holding many objects." }],
   context: { product: "grill-with-ui: a local page for grilling a design with an agent.", stack: "Zero-dependency Node; static `page.html` [[src/stack.md:3]].", limits: "No build step; the agent writes JSON only." },
   questions: [
     { id: "q1", round: 1, title: "Page shape", body: "b", status: "answered", answer: { kind: "accept" }, options: [{ k: "A", text: "Three columns + **focus mode** for wide figures and tables everywhere on the page" }, { k: "B", text: "Brief" }], rec: { option: "A", why: "w" } },
@@ -63,7 +63,7 @@ patch({ agent: { status: "waiting", handled: 0 },
     { ...rich, id: "q5", level: "careful", levelReason: "high stakes, close call", impact: "high", title: "Careful copy" },
     { ...rich, id: "q6", level: "skim", levelReason: "low stakes", impact: "low", title: "Skim copy" },
     { ...rich, id: "q7", level: undefined, levelReason: undefined, impact: "blocker", title: "Blocker copy" },
-    { id: "q9", round: 2, title: "Один токен на карточку?", body: "b", options: [{ k: "A", text: "Да" }, { k: "B", text: "Нет" }], rec: { option: "A", why: "w" } },
+    { id: "q9", round: 2, title: "Один токен на карточку?", body: "b", options: [{ k: "A", text: "Да" }, { k: "B", text: "Нет: two pack files" }], rec: { option: "A", why: "w" } },
     { id: "q8", round: 2, deps: ["q1"], title: "Old card", body: "Plain body with [[src/page.ts:5]].", options: [{ k: "A", text: "Alpha", detail: "Old detail." }, { k: "B", text: "Beta" }],
       rec: { option: "A", why: "Simple." }, refs: [{ kind: "code", path: "src/page.ts", line: 5 }] },
   ] });
@@ -215,9 +215,10 @@ try {
   ok(JSON.stringify(await page.locator('.opt[data-opt="A"] .oargs:not(.more) .oa-l').allTextContents()) === '["For","Against","Best if"]' && await count('.opt[data-opt="A"] .omore .oa-undo') === 1, "skim: For, Against, Best if; Change later under More arguments");
   ok(await count(".card > .unk") === 0 && await count("details.details .unk") === 1 && !(await isOpen("details.details")), "skim: unknowns wait in the folded Details");
 
-  // Terms match whole words, case-insensitive, in any script: "токен" yes, "карт" (inside "карточку") no.
+  // Terms match whole words, case-insensitive, in any script: "токен" yes, "карт" (inside "карточку") no;
+  // an English plural counts ("pack files").
   await open("q9");
-  ok((await text(".card .terms summary")) === "Terms · токен", "Cyrillic whole-word match: " + await text(".card .terms summary"));
+  ok((await text(".card .terms summary")) === "Terms · токен, pack file", "Cyrillic whole-word match, English plural: " + await text(".card .terms summary"));
 
   // Screenshots: a rich card, light and dark, per density; a tall viewport so the card is whole.
   await page.setViewportSize({ width: 1440, height: 2600 });

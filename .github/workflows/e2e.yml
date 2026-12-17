@@ -28,5 +28,6 @@ jobs:
       - run: node test/card.e2e.mjs
       - run: node test/focus.e2e.mjs
       - run: node test/path.e2e.mjs
+      - run: node test/answer.e2e.mjs
       - run: node test/manual-visual.e2e.mjs
       - run: node test/listener.e2e.mjs

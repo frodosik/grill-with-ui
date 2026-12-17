@@ -259,6 +259,38 @@
   .staged-line { margin-top: 10px; font-size: 14px; color: var(--stage); } .staged-line a { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
   .pending-line { margin-top: 10px; font-size: 14px; color: var(--stage); display: flex; align-items: center; gap: 8px; }
   .answer-row { display: flex; gap: 8px; margin-top: 20px; align-items: flex-start; }
+  /* The free-text answer: grows with its text (min three lines, max half the window, then scrolls). */
+  textarea.grow { min-height: 86px; resize: none; line-height: 1.5; }
+  .ans-acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  button.quiet { font-size: 12.5px; padding: 5px 10px; background: none; color: var(--ink-2); } button.quiet:hover { color: var(--ink); }
+  .staged-line.st-text .st-q { margin-top: 3px; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; max-width: 680px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  .ans-h { display: flex; align-items: baseline; gap: 10px; }
+  .ans-edit { font-size: 12px; padding: 1px 9px; border-radius: 6px; color: var(--ink-2); background: none; }
+  .ans-edit:disabled { background: none; border-color: var(--rule); color: var(--ink-3); }
+  .ans-box.clamp .ans { max-height: 13.5em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+  .ans-more { margin-top: 4px; font-size: 12px; padding: 2px 9px; border-radius: 6px; background: none; color: var(--ink-2); }
+  /* The large editor: an overlay on the same draft, Write | Preview (side by side when wide). */
+  #editor { position: fixed; inset: 0; z-index: 15; background: rgba(0, 0, 0, .38); display: flex; align-items: center; justify-content: center; }
+  #editor[hidden] { display: none; }
+  .ed-box { width: 80vw; height: 80vh; max-width: 1400px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.28); overflow: hidden; }
+  .ed-h { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  .ed-h #ed-title { font-family: var(--serif); font-size: 17px; font-weight: 500; }
+  .ed-tabs { display: flex; gap: 4px; } .ed-tabs button { font-size: 12.5px; padding: 4px 12px; background: none; color: var(--ink-3); } .ed-tabs button.on { color: var(--ink); border-color: var(--ink-3); }
+  .ed-hint { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+  .ed-body { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .ed-body textarea { height: 100%; min-height: 0; border: 0; border-radius: 0; resize: none; padding: 16px 20px; font-size: 15px; line-height: 1.55; background: var(--bg); }
+  .ed-prev { overflow-y: auto; padding: 16px 24px; font-size: 15px; line-height: 1.55; color: var(--ink); display: none; }
+  .ed-prev .ans > :first-child { margin-top: 0; }
+  #editor.show-prev .ed-body textarea { display: none; } #editor.show-prev .ed-prev { display: block; }
+  .ed-empty { color: var(--ink-3); }
+  .ed-f { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--rule); } .ed-note { flex: 1; font-size: 12.5px; color: var(--ink-3); }
+  @media (min-width: 1100px) {
+    .ed-tabs { display: none; }
+    .ed-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .ed-prev, #editor.show-prev .ed-prev { display: block; border-left: 1px solid var(--rule); }
+    #editor.show-prev .ed-body textarea { display: block; }
+  }
+  @media (max-width: 760px) { .ed-box { width: 96vw; height: 90vh; } .ed-hint { display: none; } }
   .links { margin-top: 12px; font-size: 13px; display: flex; gap: 14px; } .links a { color: var(--ink-3); text-decoration: none; } .links a:hover { color: var(--accent); }
   textarea { width: 100%; min-height: 60px; font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); resize: vertical; color: var(--ink); }
   textarea:focus { outline: none; border-color: var(--ink-3); }
@@ -665,6 +697,15 @@
   <span id="finish-area"></span>
   <button class="primary" id="send" type="button" disabled>Send to Agent</button>
 </footer>
+<div id="editor" hidden role="dialog" aria-modal="true" aria-labelledby="ed-title">
+  <div class="ed-box">
+    <div class="ed-h"><b id="ed-title">Your answer</b>
+      <div class="ed-tabs" role="tablist" aria-label="Editor"><button type="button" role="tab" data-ed="write" class="on" aria-selected="true">Write</button><button type="button" role="tab" data-ed="preview" aria-selected="false">Preview</button></div>
+      <span class="ed-hint">⌘↩ stage · Esc close</span><button type="button" id="ed-close" title="Close (Esc); the draft stays">Close</button></div>
+    <div class="ed-body"><textarea id="free-big" maxlength="8000" placeholder="Your answer, in markdown…" aria-label="Your answer"></textarea><div class="ed-prev mdx" id="ed-prev" aria-label="Preview" aria-live="polite"></div></div>
+    <div class="ed-f"><span class="ed-note">The preview is how the card will show your answer.</span><button type="button" id="ed-stage" class="primary">Stage text</button></div>
+  </div>
+</div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -1865,6 +1906,8 @@ function densityOf(q) {
 }
 // Short words for a decided question: markdown marks and chips dropped, clipped.
 const plainWords = (t, n) => clip(String(t ?? "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\*\*|[*`]/g, "").replace(/\s+/g, " ").trim(), n);
+// A markdown text as one plain line: heading, list and quote marks dropped, lines joined by " · ".
+const plainLines = (t, n) => plainWords(String(t ?? "").split("\n").map((l) => l.replace(/^\s{0,3}(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,3}[.)]\s+|>\s?)/, "").trim()).filter(Boolean).join(" · "), n);
 function pickWords(d) {
   const a = d.answer || {};
   if (a.kind === "text") return `“${esc(plainWords(a.text, 60))}”`;
@@ -2013,6 +2056,78 @@ function openPath(qid) {
   commit();
   const a = $("aside"); if (a && a.scrollIntoView && !focusOn()) a.scrollIntoView({ block: "nearest" });
 }
+// ---- the free-text answer: auto-growing box, Edit, and the large editor with a preview ----
+// A compose box grows with its text from its CSS min-height up to a share of the window, then scrolls.
+function autoGrow(el, share = 0.5) {
+  if (!el || !el.getClientRects().length) return; // not laid out (a hidden view): measured on the next render
+  const max = Math.round(innerHeight * share);
+  el.style.height = "auto";
+  const want = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+  el.style.height = Math.min(want, max) + "px";
+  el.style.overflowY = want > max ? "auto" : "hidden";
+}
+const focusEnd = (el) => { if (!el) return; el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch {} };
+// Edit: the answer's text into the editor (the draft), focused, caret at the end. A staged answer
+// stays staged until the text is staged again, which replaces it; a recorded one changes only when
+// the new text is staged and sent.
+function editAnswer(qid, text) {
+  if (locked() || typeof text !== "string") return;
+  (local.drafts[qid] = local.drafts[qid] || {}).free = text;
+  commit();
+  if (edQ === qid) { $("free-big").value = text; edPreview(); }
+  focusEnd($("free"));
+}
+// The large editor: an overlay outside main (a re-render leaves it alone) on the same draft as
+// #free. Write | Preview tabs, side by side on a wide screen; the preview is the card's own render.
+let edQ = null, edTabNow = "write";
+const ED_WIDE = window.matchMedia("(min-width: 1100px)");
+function edPreview() {
+  const t = $("free-big").value;
+  $("ed-prev").innerHTML = t.trim() ? mdBox("div", "ans", t) : `<p class="ed-empty">Nothing to preview yet.</p>`;
+}
+function edTab(tab) {
+  edTabNow = tab === "preview" ? "preview" : "write";
+  $("editor").classList.toggle("show-prev", edTabNow === "preview");
+  $("editor").querySelectorAll("[data-ed]").forEach((b) => { const on = b.dataset.ed === edTabNow; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); });
+  if (edTabNow === "write" || ED_WIDE.matches) focusEnd($("free-big"));
+}
+function openEditor(qid) {
+  const q = byId(qid);
+  if (!q || locked()) return;
+  edQ = qid;
+  $("ed-title").textContent = `Your answer · ${String(q.id).toUpperCase()}`;
+  $("free-big").value = (local.drafts[qid] || {}).free || "";
+  $("editor").hidden = false; document.body.classList.add("editing");
+  edPreview(); edTab("write");
+}
+function closeEditor() {
+  if (edQ === null) return;
+  const qid = edQ; edQ = null;
+  $("editor").hidden = true; document.body.classList.remove("editing");
+  if (selected === qid && $("free")) { $("free").value = (local.drafts[qid] || {}).free || ""; autoGrow($("free")); focusEnd($("free")); }
+}
+function edStage() {
+  const qid = edQ, t = $("free-big").value.trim();
+  if (qid === null || !t || !byId(qid)) return;
+  (local.drafts[qid] = local.drafts[qid] || {}).free = "";
+  closeEditor();
+  stageAnswer(qid, { kind: "text", text: t });
+}
+$("free-big").oninput = (e) => {
+  if (edQ === null) return;
+  (local.drafts[edQ] = local.drafts[edQ] || {}).free = e.target.value; save();
+  edPreview();
+  if (selected === edQ && $("free")) { $("free").value = e.target.value; autoGrow($("free")); }
+  renderFooter();
+};
+$("editor").querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => edTab(b.dataset.ed)));
+$("ed-close").onclick = closeEditor;
+$("ed-stage").onclick = edStage;
+$("editor").onclick = (e) => { if (e.target === $("editor")) closeEditor(); };
+$("editor").addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !($("ref-pop") && !$("ref-pop").hidden)) { e.preventDefault(); e.stopPropagation(); closeEditor(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); e.stopPropagation(); edStage(); }
+});
 function renderMain() {
   const main = $("main"); const q = byId(selected);
   if (!q) { main.innerHTML = `<p class="empty">${S && qs().length ? "Pick a question on the left." : "No questions yet."}</p>`; return; }
@@ -2062,10 +2177,15 @@ function renderMain() {
     return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${inline(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${inline(breaksOf(o))}</td>` : ""}${anyPrice ? `<td class="br">${inline(o.price)}</td>` : ""}</tr>`;
   }).join("")}</tbody></table>`;
   const viewToggle = canMatrix ? `<div class="optview" role="group" aria-label="Options view"><button type="button" data-ov="list" class="${matrix ? "" : "on"}">List</button><button type="button" data-ov="matrix" class="${matrix ? "on" : ""}">Matrix</button></div>` : "";
+  // A text answer renders as the card will keep it (markdown), clamped when long with Show all; the
+  // recorded one has Edit (it loads the text into the editor; staging it again sends a new answer),
+  // disabled while another answer is on its way; a pending one has none.
+  const ansBox = (text, key) => `<div class="ans-box${foldOpen(key, false) ? "" : " clamp"}" data-ans="${esc(key)}">${mdBox("div", "ans", text)}<button type="button" class="ans-more" hidden>${foldOpen(key, false) ? "Show less" : "Show all"}</button></div>`;
+  const editBtn = lk ? "" : `<button type="button" class="ans-edit" id="edit-answer"${pendAnswer ? ` disabled title="Your new answer is on its way to the agent"` : ` title="Load this answer into the editor to change it"`}>Edit</button>`;
   const opts = listItems + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
-    ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${mdBox("div", "ans", q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
+    ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="ans-h"><div class="tag">Your answer</div>${editBtn}</div>${ansBox(q.answer.text, `${q.id}:ans`)}</span><span class="check">${CHECK}</span></li>` : "")
     + (pendAnswer && pendAnswer.kind === "text" && pendAnswer.text
-    ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="tag">Your answer · sending</div>${mdBox("div", "ans", pendAnswer.text)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
+    ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="ans-h"><div class="tag">Your answer · sending</div></div>${ansBox(pendAnswer.text, `${q.id}:pans`)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
   const why = recKeys(q).length && yours ? mdBox("p", "why lean", rec.why, `<b>Leaning ${esc(keyLabel(rec))}.</b> `) + `<p class="note-taste">This one is yours: the axes do not separate these options, so there are no ratings.</p>`
     : recKeys(q).length ? mdBox("p", "why", rec.why, `<b>Why ${esc(keyLabel(rec))}.</b> `)
     : rec.text ? (rec.why ? mdBox("p", "why", rec.why, `<b>Suggested.</b> ${inline(rec.text)} — `) : `<p class="why"><b>Suggested.</b> ${inline(rec.text)}</p>`) : rec.why ? mdBox("p", "why", rec.why) : "";
@@ -2077,14 +2197,16 @@ function renderMain() {
   let stagedLine = "";
   if (s.defer) stagedLine = "Staged: defer this question";
   else if (s.reopen) stagedLine = "Staged: reopen this question";
-  else if (s.answer) stagedLine = s.answer.kind === "accept" ? `Staged: accept ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length > 1 ? `Staged: options ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length ? `Staged: option ${esc(keyLabel(s.answer))}` : `Staged text: “${esc(s.answer.text)}”`;
-  if (stagedLine) stagedLine = `<div class="staged-line">${stagedLine}<a href="#" id="clear-staged">clear</a></div>`;
+  else if (s.answer) stagedLine = s.answer.kind === "accept" ? `Staged: accept ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length > 1 ? `Staged: options ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length ? `Staged: option ${esc(keyLabel(s.answer))}` : "Staged text";
+  // A staged text shows clipped (three lines at most, markdown marks dropped) with Edit, which loads it into the editor.
+  const stagedText = s.answer && s.answer.kind === "text" && !s.defer && !s.reopen;
+  if (stagedLine) stagedLine = `<div class="staged-line${stagedText ? " st-text" : ""}">${stagedLine}${stagedText && !lk ? `<a href="#" id="edit-staged">edit</a>` : ""}<a href="#" id="clear-staged">clear</a>${stagedText ? `<div class="st-q">“${esc(plainLines(s.answer.text, 600))}”</div>` : ""}</div>`;
   const pendBits = pend.filter((a) => a.type === "defer" || a.type === "reopen").map((a) => a.type);
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
   const controls = lk ? "" : `
       <div class="answer-row">
-        <textarea id="free" maxlength="8000" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
-        <button id="stage-text" type="button" title="Stage text (⌘↩)">Stage text</button>
+        <textarea id="free" class="grow" maxlength="8000" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
+        <div class="ans-acts"><button id="stage-text" type="button" title="Stage text (⌘↩)">Stage text</button><button id="expand" type="button" class="quiet" title="A large editor with a preview of how the answer will show">Expand</button></div>
       </div>
       <div class="links">${isMulti(q) && recKeys(q).length > 1 ? `<a href="#" id="accept-rec">Accept the recommended ${esc(keyLabel(rec))}</a>` : ""}${isOpen(q) ? `<a href="#" id="defer">Defer this question</a>` : `<a href="#" id="reopen">Reopen this question</a>`}</div>`;
   const exploring = isExploring(q.id);
@@ -2126,6 +2248,16 @@ function renderMain() {
     more.onclick = () => { setFold(more.dataset.ctx, clamped, more.dataset.def === "1"); render(); };
   });
   main.querySelectorAll("[data-ov]").forEach((b) => (b.onclick = () => { local.optView = b.dataset.ov; commit(); }));
+  // A long text answer: Show all appears only when the clamped box would overflow (measured clamped).
+  main.querySelectorAll(".ans-box").forEach((b) => {
+    const more = b.querySelector(".ans-more"), box = b.querySelector(".ans"), clamped = b.classList.contains("clamp");
+    if (!more || !box) return;
+    if (!clamped) b.classList.add("clamp");
+    const over = box.scrollHeight > box.clientHeight + 1;
+    if (!clamped) b.classList.remove("clamp");
+    more.hidden = !over;
+    more.onclick = (e) => { e.stopPropagation(); setFold(b.dataset.ans, clamped, false); render(); };
+  });
   if (lk) return;
   wireChecks(main, q);
   main.querySelectorAll(".opt:not(.text-answer), .mrow").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .odetail, .ref-chip")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
@@ -2133,7 +2265,11 @@ function renderMain() {
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
   const dg = $("diagram"); if (dg) dg.onclick = () => diagram(q.id);
   $("stage-text").onclick = () => { const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
-  $("free").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).free = e.target.value; save(); renderFooter(); };
+  $("free").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).free = e.target.value; save(); autoGrow(e.target); renderFooter(); };
+  autoGrow($("free"));
+  $("expand").onclick = () => openEditor(q.id);
+  const es = $("edit-staged"); if (es) es.onclick = (e) => { e.preventDefault(); editAnswer(q.id, (s.answer || {}).text); };
+  const ea = $("edit-answer"); if (ea) ea.onclick = (e) => { e.stopPropagation(); editAnswer(q.id, (q.answer || {}).text); };
   const cl = $("clear-staged"); if (cl) cl.onclick = (e) => { e.preventDefault(); clearStaged(q.id); };
   const df = $("defer"); if (df) df.onclick = (e) => { e.preventDefault(); stageDefer(q.id); };
   const ro = $("reopen"); if (ro) ro.onclick = (e) => { e.preventDefault(); stageReopen(q.id); };
@@ -2265,7 +2401,8 @@ function renderAside() {
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) ask(q.id, t); };
-  $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
+  $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); autoGrow(e.target, 0.35); renderFooter(); };
+  autoGrow($("thread-in"), 0.35);
 }
 // ---- Path to decision (Q3 → D, Q4 → D; docs/one-fact-one-place.md): how we got here and where it
 // leads, built by the page from the question's data alone, nothing the card or the Discussion tab

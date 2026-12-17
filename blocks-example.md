@@ -54,7 +54,6 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
         "risk": "poor",
         "cost": "good"
       },
-      "breaks": "The disclaimer does not stop the invented rule from being quoted back to the tenant.",
       "pros": [
         "No change to the answer path and zero extra handoffs."
       ],
@@ -62,7 +61,9 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
         "The first unsure answer still reaches the visitor [[src/answer/route.ts:42-60]].",
         "A disclaimer does not make an invented rule non-binding."
       ],
-      "price": "The company stays liable for whatever the bot invents."
+      "price": "The company stays liable for whatever the bot invents.",
+      "fit": "Wrong answers cost nothing, for example an internal demo bot.",
+      "undo": "Cheap: removing the disclaimer is a copy change."
     },
     {
       "k": "B",
@@ -73,7 +74,6 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
         "risk": "good",
         "cost": "mixed"
       },
-      "breaks": "A threshold set too high hands off answerable questions and floods the inbox.",
       "pros": [
         "An uncovered question never produces generated text, which is what the landing page promises.",
         "The model is also told it may say *I don't know*, so a gated answer stays honest."
@@ -83,6 +83,8 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
         "The threshold needs tuning against real logs."
       ],
       "price": "One tuning loop on real logs before launch, and more chats reaching a person.",
+      "fit": "A wrong answer is legally the tenant's, and a person is available to take handoffs.",
+      "undo": "Moderate: the gate is one function, but tenants will have come to rely on it.",
       "detail": "Retrieval scores decide before the model writes; the gate sits between retrieval and generation."
     },
     {
@@ -94,14 +96,15 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
         "risk": "mixed",
         "cost": "good"
       },
-      "breaks": "Visitors get raw passages that answer a neighbouring question and leave without a handoff.",
       "pros": [
         "Never invents anything: only the tenant's own words are shown."
       ],
       "cons": [
-        "Visitors get raw passages that answer a neighbouring question and leave without a handoff."
+        "Raw passages can answer a neighbouring question, and the visitor reads them and leaves."
       ],
-      "price": "A visitor with an uncovered question is stranded instead of reaching a person."
+      "price": "A visitor with an uncovered question is stranded instead of reaching a person.",
+      "fit": "No one is available to staff a handoff inbox.",
+      "undo": "Cheap: swap the passages for the gate's handoff message."
     }
   ],
   "rec": {
@@ -291,6 +294,11 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
 }
 ```
 
+Jargon goes in the top-level glossary, in the same patch: `"terms": [{ "term": "Grounding
+threshold", "def": "The minimum retrieval score a passage needs before the bot may answer from it." },
+{ "term": "Handoff", "def": "The bot stops and passes the conversation to a person in the tenant's inbox." }]`.
+The card shows the entries whose term appears in its text as a folded **Terms** line.
+
 The top-level `context` is written once in the round 1 patch, not per question; for this
 product it would be: `{ "product": "A support bot that answers visitors from each tenant's
 knowledge base and hands off to a human inbox", "stack": "Node/TypeScript, one shared vector
@@ -299,7 +307,8 @@ priced per conversation" }`.
 
 Why it is shaped this way (`blocks.md` § 1): the question `context` adds only what is specific
 (`now`, `affects`) and `decided` states a consequence of Q1, not its answer. Every option has
-its strongest `pro` and `con` first, `cons[0]` of B equals its `breaks`, and a `price`; chips sit
+its strongest `pro` and `con` first, a `price`, `fit` ("Best if") and `undo` ("Change later"), and
+no `breaks` (the failure is `cons[0]`); no field repeats another (`blocks.md` Field roles). Chips sit
 inside the arguments they support. `unknowns` carry check steps, one `userOnly`; `rejected`
 records an option dropped before it became a card. The `ref` on the gate node opens its code.
 Option C is a short skim-style entry: one `pro`, one `con`. The risk callout and the figure

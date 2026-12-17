@@ -1,7 +1,8 @@
-// grill-3000 I2b: the aside's Path to decision tab (built by the page from the question's data:
-// context, options considered, rejected early, why the rec won, devil's advocate, unknowns, sources),
-// openPath from the card's path summary (normal and focus mode), and the Check action on unknowns
-// (immediate send with an optional direction hint, pending until handled, one POST at a time).
+// The aside's Path to decision tab (docs/one-fact-one-place.md: built by the page from the
+// question's data, nothing the card or the Discussion tab shows: how the recommendation changed,
+// rejected early, leads to, sources), openPath from the card's path summary (normal and focus mode),
+// and the Check action on the card's unknowns (immediate send with an optional direction hint,
+// pending until handled, one POST at a time).
 // Real serve, state written through the patch CLI. Writes screenshots in both themes.
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/path.e2e.mjs [outdir]
 import assert from "node:assert/strict";
@@ -56,6 +57,11 @@ patch({ agent: { status: "waiting", handled: 0 }, context: { product: "A support
     { id: "q3", round: 2, title: "Old card without card fields", body: "Plain.", options: [{ k: "A", text: "x" }, { k: "B", text: "y" }], rec: { option: "A", why: "Simple." } },
     { id: "q4", round: 2, title: "Old card with refs", body: "Plain, but researched.", options: [{ k: "A", text: "x" }, { k: "B", text: "y" }], rec: { option: "A", why: "Simple." },
       refs: [{ kind: "code", path: "src/queue.ts", line: 3 }, { kind: "web", href: "https://example.com/old", title: "Old source" }] },
+    // Later questions that build on q2: decided, deferred, open.
+    { id: "q5", round: 3, deps: ["q2"], title: "Who gets the handoff?", options: [{ k: "A", text: "The tenant's inbox" }, { k: "B", text: "A shared support queue" }], rec: { option: "A", why: "w" },
+      status: "answered", answer: { kind: "option", option: "B" } },
+    { id: "q6", round: 3, deps: ["q2", "q1"], title: "Handoff SLA", options: [{ k: "A", text: "x" }], rec: { option: "A", why: "w" }, status: "deferred" },
+    { id: "q7", round: 3, deps: ["q2"], title: "Threshold per tenant?", options: [{ k: "A", text: "x" }], rec: { option: "A", why: "w" } },
   ] });
 // The rec moves from A to B: recHistory gets the replaced A and "What changed".
 patch({ questions: [{ id: "q2", rec: { option: "B", why: "B is the only option where an uncovered question **never** produces generated text.", changed: "Measured: disclaimers do not limit liability." } }] });
@@ -90,28 +96,23 @@ try {
   ok((await tabOn()) === "Discussion" && (await text("aside .tab.on .n")) === "2" && await count("#thread-in") === 1, "Discussion is the default tab, with its count");
   ok(await count(".card .srcfold") === 0 && await count(".card .sources") === 0, "no sources on the card: they live in the Path tab");
 
-  // Path summary counts rejected options as considered.
-  ok((await text(".pathsum")) === "5 sources · 5 options considered · 3 unknowns · open path →", "path summary: " + await text(".pathsum"));
+  // The path summary counts only what the Path tab adds.
+  ok((await text(".pathsum")) === "5 sources · 2 rejected early · 1 recommendation change · 3 questions build on this · open path →", "path summary: " + await text(".pathsum"));
+  ok((await text(".card .rec-changed")).replace(/^What changed\s*/, "").startsWith("Was A → now B · because Measured") && await count(".card .rec-hist") === 0, "the card keeps the latest What changed, no History fold");
+  ok(await count("aside .devil") === 1 && (await text("aside .devil .verdict")) === "Recommendation holds", "the devil's advocate result stays on the Discussion tab");
 
   await page.locator('aside .tab[data-tab="path"]').click();
   ok((await tabOn()) === "Path to decision" && (await page.locator('aside .tab[data-tab="path"]').getAttribute("aria-selected")) === "true" && await count("#thread-in") === 0, "Path tab shows; no compose box");
-  // Order and completeness.
+  // Order and completeness: four sections, nothing the card or the Discussion tab shows.
   const heads = (await page.locator("aside .path .ph").allTextContents()).map((s) => s.replace(/·.*$/, "").trim());
-  ok(heads.join("|") === "Context|Options considered|Rejected early|Why the recommendation won|Devil's advocate|Unknowns and how to find out|Sources", "sections top-down: " + heads.join("|"));
-  ok((await text(".ps-ctx .pc-now")).startsWith("Now. The bot always answers") && (await text(".ps-ctx .pc-limits")) === "Limits. No second model call per answer." && (await text(".ps-ctx .pc-affects")).startsWith("Affects."), "context: now, limits, affects");
-  ok((await text(".ps-ctx .pc-decided")) === "Already decided. Q1 → A: One shared index — One shared index, so scores are comparable across tenants.", "already decided: computed + the agent's line: " + await text(".ps-ctx .pc-decided"));
-  ok(await count(".ps-ctx details.gctx") === 1 && !(await page.locator(".ps-ctx details.gctx").evaluate((d) => d.open)), "the grill context, folded");
-  ok((await text(".ps-opts .ph")).includes("3 on the card, 2 rejected early"), "options heading counts rejected");
-  ok(await count(".ps-opts .po") === 3 && (await page.locator(".ps-opts .po .k").allTextContents()).join("") === "ABC", "every option, in order");
-  ok(await count(".ps-opts .po.rec") === 1 && (await page.locator(".ps-opts .po.rec").getAttribute("data-opt")) === "B" && (await text(".ps-opts .po.rec .tg")) === "Recommended", "the recommended option is marked");
-  const poB = '.ps-opts .po[data-opt="B"]';
-  ok(await count(`${poB} .oa-pro li`) === 2 && await count(`${poB} .oa-con li`) === 2 && (await text(`${poB} .oa-con li`)).startsWith("A threshold too high") && (await text(`${poB} .oa-price .oa-v`)) === "One tuning loop before launch.", "all pros and cons (strongest first) and the price");
-  ok((await text('.ps-opts .po[data-opt="A"] .oa-con li')).startsWith("The first unsure answer"), "option A's cons in order");
+  ok(heads.join("|") === "How the recommendation changed|Rejected early|Leads to|Sources", "sections top-down: " + heads.join("|"));
+  ok(await count("aside .path :is(.ps-ctx, .ps-opts, .ps-won, .ps-devil, .ps-unk, .po, .devil, .unk, .gctx, .why-b)") === 0, "no context, options, why, devil's advocate, unknowns or grill context in the Path tab");
+  ok(!(await text("aside .path")).includes("No second model call") && !(await text("aside .path")).includes("One tuning loop"), "no card text repeated");
+  const steps = await page.locator(".ps-hist li").allTextContents();
+  ok(steps.length === 1 && /^Was A → now B · because Measured: disclaimers do not limit liability\. · \d{1,2}:\d\d/.test(steps[0].replace(/\s+/g, " ").trim()), "how the recommendation changed: from → to · because · time: " + steps[0]);
   ok((await page.locator(".ps-rej li").allTextContents()).length === 2 && (await text(".ps-rej li .rej-why")).startsWith("Defers the liability") && await count(".ps-rej .ref-chip") === 1, "rejected early, with why and its chip");
-  ok((await text(".ps-won .why-b")).startsWith("B. B is the only option") && await count(".ps-won .why-b strong") >= 1, "why the recommendation won: rec.why, markdown");
-  ok((await text(".ps-won .rec-changed")).replace(/^What changed\s*/, "").startsWith("Was A → now B · because Measured") && await count(".ps-won .rec-hist") === 0, "the latest What changed, no history fold");
-  ok((await text(".ps-devil .verdict")) === "Recommendation holds" && (await text(".ps-devil")).includes("threshold"), "devil's advocate result");
-  ok(await count(".ps-unk li") === 3 && await count(".ps-unk .u-check") === 2 && (await text('.ps-unk li[data-unk="1"] .unk-you')) === "Only you can check this", "unknowns with Check, the user-only label instead of a button");
+  const leads = (await page.locator(".ps-leads li").allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
+  ok(JSON.stringify(leads) === JSON.stringify(["Q5 Who gets the handoff? → B: A shared support queue", "Q6 Handoff SLA deferred", "Q7 Threshold per tenant? not decided yet"]), "leads to: each later question with its status: " + JSON.stringify(leads));
   const srcLabels = await page.locator(".ps-src .src-chip").evaluateAll((els) => els.map((e) => e.classList.contains("web") ? "web" : e.textContent));
   ok(JSON.stringify(srcLabels) === JSON.stringify(["src/gate.ts:10-30", "web", "src/route.ts:42-60", "src/queue.ts:12", "src/tenant.ts:5"]), "sources: refs, then each distinct inline chip once: " + JSON.stringify(srcLabels));
   await page.locator('.ps-src .src-chip[data-path="src/queue.ts"]').click();
@@ -129,12 +130,12 @@ try {
   await page.reload(); await page.locator(".card h2").waitFor();
   ok((await tabOn()) === "Path to decision", "the tab persists after a reload");
   await open("q3");
-  ok((await tabOn()) === "Path to decision" && (await text(".ps-src .p-empty")).startsWith("No sources cited") && await count(".ps-rej") === 0 && await count(".ps-unk") === 0 && await count(".ps-devil") === 0, "an old card: sections without data are left out");
-  ok(await count(".card .pathsum") === 0, "an old card without refs or chips has no path summary (unchanged)");
+  ok((await tabOn()) === "Path to decision" && await count("aside .path .ps") === 0 && (await text("aside .path .p-empty")).startsWith("The card holds everything for this question"), "nothing to add: one line saying the card holds everything");
+  ok(await count(".card .pathsum") === 0, "and no path summary on the card");
   // An old card with refs: its sources stay discoverable through the path summary.
   await page.locator('aside .tab[data-tab="talk"]').click();
   await open("q4");
-  ok((await text(".card .pathsum")) === "2 sources · 2 options considered · open path →", "old card with refs: a path summary: " + await text(".card .pathsum"));
+  ok((await text(".card .pathsum")) === "2 sources · open path →", "old card with refs: a path summary: " + await text(".card .pathsum"));
   await page.locator(".card .pathsum a").click();
   ok((await tabOn()) === "Path to decision" && (await page.locator(".ps-src .src-chip").evaluateAll((els) => els.map((e) => e.classList.contains("web") ? "web" : e.textContent))).join("|") === "src/queue.ts:3|web", "and open path shows its sources");
   await page.locator('.ps-src .src-chip[data-path="src/queue.ts"]').click();
@@ -150,6 +151,11 @@ try {
   await open("q2");
   await page.locator(".pathsum a").click();
   ok((await tabOn()) === "Path to decision" && (await text("aside .head .sub")).startsWith("Q2"), "open path → switches the aside to the Path tab");
+  await page.locator('.ps-leads a[data-go="q5"]').click();
+  await until(async () => (await text(".crumb")).startsWith("Q5"), "lead link");
+  ok((await tabOn()) === "Path to decision" && (await text("aside .head .sub")).startsWith("Q5"), "a Leads to link opens that question");
+  ok(await count(".card .pathsum") === 0 && (await text("aside .path .p-empty")).startsWith("The card holds everything"), "Q5 adds nothing beyond its card: no summary, the one-line Path tab");
+  await open("q2");
 
   // Focus mode: open path opens the slide-over on the Path tab.
   await page.locator('aside .tab[data-tab="talk"]').click();
@@ -187,7 +193,7 @@ try {
   await page.locator('.card .unk li[data-unk="0"] .u-check').click();
   await until(() => events().length === 1, "check event");
   ok(JSON.stringify(events()[0].actions) === JSON.stringify([{ q: "q2", type: "check", item: 0, text: q2.unknowns[0].text }]), "Check sends at once: { q, type: check, item, text } and no hint: " + JSON.stringify(events()[0].actions));
-  ok((await text('.card .unk li[data-unk="0"] .u-sent')).startsWith("Checking…") && (await text('.ps-unk li[data-unk="0"] .u-sent')).startsWith("Checking…"), "pending: Checking… on the card and in the Path tab");
+  ok((await text('.card .unk li[data-unk="0"] .u-sent')).startsWith("Checking…"), "pending: Checking… on the card");
   ok(await page.locator('.card .unk li[data-unk="2"] .u-check').isDisabled() && await page.locator("#explore").isDisabled(), "while it waits, the other immediate actions are gated");
   ok(await count('.item[data-q="q2"] .mark.pending') === 0, "a check does not mark the question as sent in the list");
 
@@ -199,7 +205,7 @@ try {
   // Its text gone (rewritten): the pending check shows on nothing.
   patch({ questions: [{ id: "q2", unknowns: [u2, u1, { ...u0, text: "Rewritten: share of low-score chunks." }] }] });
   await until(async () => (await text('.card .unk li[data-unk="2"] .unk-t')).startsWith("Rewritten"), "rewritten unknown");
-  ok(await count(".card .u-sent") === 0 && await count(".ps-unk .u-sent") === 0, "the checked unknown's text no longer exists: no Checking… anywhere");
+  ok(await count(".card .u-sent") === 0, "the checked unknown's text no longer exists: no Checking… anywhere");
   patch({ questions: [{ id: "q2", unknowns: q2.unknowns }] });
   await until(async () => (await count('.card .unk li[data-unk="0"] .u-sent')) === 1, "restored unknowns");
 
@@ -208,14 +214,13 @@ try {
   await until(async () => (await count('.card .unk li[data-unk="0"] .u-check')) === 1, "handled clears the pending check");
   ok(await page.locator('.card .unk li[data-unk="0"] .u-check').isEnabled() && await count(".u-sent") === 0, "after handled: Check is back");
 
-  // Check with a direction, from the Path tab; the draft persists across a reload.
-  const hintBox = '.ps-unk li[data-unk="2"] details.u-hint';
+  // Check with a direction; the draft persists across a reload.
+  const hintBox = '.card .unk li[data-unk="2"] details.u-hint';
   await page.locator(`${hintBox} summary`).click();
   ok((await text(`${hintBox} summary`)) === "Direction" && await page.locator(`${hintBox} textarea`).isVisible(), "the Direction toggle expands the hint box");
   await page.locator(`${hintBox} textarea`).fill("  look at the p95 in the staging traces  ");
-  ok((await page.locator('.card .unk li[data-unk="2"] textarea').inputValue()).includes("p95"), "the card's hint box follows the same draft");
   await page.waitForTimeout(150);
-  await page.reload(); await page.locator(".card h2").waitFor();
+  await page.reload(); await page.locator(".card h2").waitFor(); await open("q2");
   ok((await page.locator(`${hintBox} textarea`).inputValue()) === "  look at the p95 in the staging traces  " && await page.locator(`${hintBox}`).evaluate((d) => d.open), "a hint draft persists (in local.drafts) and its box opens");
   ok(!(await page.locator("#send").isEnabled()) && (await text("#staged-list")).startsWith("Nothing staged"), "a hint is not a staged item");
   ok((await text("#unsent-hints")) === "Typed direction on Q2 is not sent; press Check.", "but the footer warns it is not sent: " + await text("#unsent-hints"));
@@ -224,7 +229,7 @@ try {
   for (const t of ["light", "dark"]) { await theme(t); await page.screenshot({ path: join(shots, `hint-${t}.png`) }); }
   await theme("light");
   // Double click: one POST only (the flushing guard), then pending blocks another.
-  await page.locator('.ps-unk li[data-unk="2"] .u-check').evaluate((b) => { b.click(); b.click(); });
+  await page.locator('.card .unk li[data-unk="2"] .u-check').evaluate((b) => { b.click(); b.click(); });
   await until(() => events().length === 2, "check with hint");
   await page.waitForTimeout(600);
   ok(events().length === 2, "a double click sends one event");
@@ -234,7 +239,7 @@ try {
   for (const t of ["light", "dark"]) { await theme(t); await page.screenshot({ path: join(shots, `checking-${t}.png`) }); }
   await theme("light");
   handled(2);
-  await until(async () => (await count('.ps-unk li[data-unk="2"] .u-check')) === 1, "handled 2");
+  await until(async () => (await count('.card .unk li[data-unk="2"] .u-check')) === 1, "handled 2");
   ok(!(await page.locator(hintBox).evaluate((d) => d.open)) && (await page.locator(`${hintBox} textarea`).inputValue()) === "", "after handled: an empty, closed direction box");
   ok(await count("#unsent-hints") === 0, "a sent direction leaves no footer warning");
 

@@ -21,6 +21,7 @@
 //                                                   --all also prints the LAN URL when the server exposes one
 //   patch    --session DIR [--file P]               apply a JSON patch (stdin, or the file P) to state.json: merge,
 //                                                   validate, write atomically, print one short summary line
+//                                                   (with "warnings" when a touched question says one thing twice)
 //   figure   --session DIR --q ID [--index N] --out P.svg
 //                                                   write the question's Nth figure block (1-based, default the
 //                                                   first) to P.svg as a standalone light-theme SVG; a file
@@ -550,7 +551,7 @@ function chipTexts(q) {
   asList(q.recHistory).filter(isObj).forEach((h) => add(h.replacedBecause));
   if (isObj(q.context)) Object.values(q.context).forEach(add);
   asList(q.options).filter(isObj).forEach((o) => {
-    for (const k of ["text", "price", "breaks", "detail"]) add(o[k]);
+    for (const k of ["text", "price", "fit", "undo", "breaks", "detail"]) add(o[k]);
     asList(o.pros).forEach(add); asList(o.cons).forEach(add);
   });
   asList(q.unknowns).filter(isObj).forEach((u) => { add(u.text); add(u.how); });
@@ -941,7 +942,7 @@ const BLOCK_TYPES = Object.keys(BLOCK_FIELDS);
 // first) and price; per question context { now, limits, affects, decided } and unknowns; the
 // grill-wide context { product, stack, limits } at the top level. All optional; unknown keys are
 // rejected so a typo fails loudly instead of rendering nothing.
-const CARD_LIMITS = { args: 6, arg: 240, price: 200, ctx: 240, grillCtx: 600, unknowns: 8, unknown: 240, rejected: 6, rejectedText: 240 };
+const CARD_LIMITS = { args: 6, arg: 240, price: 200, fit: 200, undo: 200, ctx: 240, grillCtx: 600, unknowns: 8, unknown: 240, rejected: 6, rejectedText: 240 };
 const QUESTION_CONTEXT_KEYS = ["now", "limits", "affects", "decided"];
 const GRILL_CONTEXT_KEYS = ["product", "stack", "limits"];
 const UNKNOWN_KEYS = ["text", "how", "userOnly"];
@@ -952,7 +953,7 @@ const REJECTED_KEYS = ["text", "why"];
 // into blocks / refs before the state is stored, so they never reach this check.
 const QUESTION_KEYS = ["id", "round", "deps", "title", "body", "tldr", "impact", "breaks", "level", "levelReason", "context", "options",
   "unknowns", "rejected", "multi", "rec", "recHistory", "blocks", "refs", "status", "durable", "updated", "answer", "explore", "thread"];
-const OPTION_KEYS = ["k", "text", "ratings", "breaks", "detail", "pros", "cons", "price"];
+const OPTION_KEYS = ["k", "text", "ratings", "breaks", "detail", "pros", "cons", "price", "fit", "undo"];
 const REC_KEYS = ["option", "options", "text", "why", "changed"];
 const knownKeys = (o, keys, where) => {
   for (const k of Object.keys(o)) if (!keys.includes(k)) bad(`${where}: unknown field "${k}" (allowed: ${keys.join(", ")}); drop it with null`);
@@ -1215,6 +1216,8 @@ function validateState(s, ctx = {}) {
       for (const k of ["pros", "cons"]) check(o, k, (v) => Array.isArray(v) && v.length >= 1 && v.length <= CARD_LIMITS.args && v.every((x) => str(x) && x.trim() !== "" && x.length <= CARD_LIMITS.arg),
         `${w}.options[${i}].${k} must be an array of 1–${CARD_LIMITS.args} non-empty strings of at most ${CARD_LIMITS.arg} chars each, strongest first`);
       check(o, "price", (v) => str(v) && v.trim() !== "" && v.length <= CARD_LIMITS.price, `${w}.options[${i}].price must be a non-empty string of at most ${CARD_LIMITS.price} chars: what you give up by picking it`);
+      check(o, "fit", (v) => str(v) && v.trim() !== "" && v.length <= CARD_LIMITS.fit, `${w}.options[${i}].fit must be a non-empty string of at most ${CARD_LIMITS.fit} chars: the situation in which this option is the right pick (Best if …)`);
+      check(o, "undo", (v) => str(v) && v.trim() !== "" && v.length <= CARD_LIMITS.undo, `${w}.options[${i}].undo must be a non-empty string of at most ${CARD_LIMITS.undo} chars: what it costs to change your mind later`);
       if (!("ratings" in o)) return;
       const where = `${w}.options[${i}].ratings`;
       // Your call means the axes do not separate the options, so ratings there would be noise.
@@ -1290,6 +1293,33 @@ function validateAxesChange(previous, next) {
   if (axes(previous) !== axes(next)) bad("axes cannot change while ratings remain; choose axes before rating options");
 }
 
+// One fact, one place (docs/one-fact-one-place.md): exact duplicates inside one question (after
+// trimming, collapsing spaces and lower-casing) render the same words twice on the card. Reported
+// as warnings on the patch's output line; never a rejection. Only the questions the patch touched.
+const sameText = (v) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").toLowerCase() : "");
+function duplicateWarnings(state, ids) {
+  const out = [];
+  for (const q of asList(state && state.questions)) {
+    if (!isObj(q) || !ids.has(q.id)) continue;
+    const opts = asList(q.options).filter(isObj);
+    opts.forEach((o) => {
+      const args = [...asList(o.pros).map((x) => ["pros", sameText(x)]), ...asList(o.cons).map((x) => ["cons", sameText(x)])].filter(([, x]) => x);
+      for (const k of ["breaks", "price", "fit", "undo"]) {
+        const v = sameText(o[k]); if (!v) continue;
+        const hit = args.find(([, x]) => x === v);
+        if (hit) out.push(`${q.id}.options ${o.k}: ${k} repeats one of its ${hit[0]}; say it once`);
+      }
+    });
+    if (sameText(q.tldr) && isObj(q.rec) && sameText(q.tldr) === sameText(q.rec.why)) out.push(`${q.id}: tldr repeats rec.why; the tldr names the pick, rec.why argues it`);
+    const br = sameText(q.breaks);
+    if (br) {
+      const hit = opts.find((o) => sameText(o.breaks) === br || asList(o.cons).some((x) => sameText(x) === br));
+      if (hit) out.push(`${q.id}: breaks repeats option ${hit.k}'s ${sameText(hit.breaks) === br ? "breaks" : "con"}; the question's breaks is the scene of a wrong decision`);
+    }
+  }
+  return out;
+}
+
 function cmdPatch(o) {
   const session = mustSession(o);
   const file = path.join(session, "state.json");
@@ -1320,7 +1350,10 @@ function cmdPatch(o) {
   try { bytes = writeJson(file, next); } catch (e) { die(`could not write state.json: ${e.code || oneLine(e.message)}`, 1); }
   // One short line, never the state itself: keeping the state out of the agent's context is the point.
   const qs = next.questions;
-  print({ ok: true, questions: qs.length, open: qs.filter(isOpen).length, handled: Number(next.agent && next.agent.handled) || 0, bytes });
+  // warnings only when there are some, so the line stays as it was for a clean patch.
+  const touched = new Set(asList(isObj(p) ? p.questions : null).filter(isObj).map((q) => q.id));
+  const warnings = duplicateWarnings(next, touched);
+  print({ ok: true, questions: qs.length, open: qs.filter(isOpen).length, handled: Number(next.agent && next.agent.handled) || 0, bytes, ...(warnings.length ? { warnings } : {}) });
 }
 
 // ---- figure (export one figure block, e.g. for the design doc at Finish) ----

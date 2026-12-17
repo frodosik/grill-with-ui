@@ -64,7 +64,7 @@ The first item a decision touches sets its `impact`: 1–3 usually `blocker`, 4�
 | **Unit economics** | pricing, channels, any spend decision | `metric` (margin per unit, CAC payback) with assumptions in `hint` |
 | **Value metric and tiers** | pricing structure, packaging | `table` (tier × limits), `beforeAfter` (a customer's bill before/after) |
 | **RICE / ICE** | ranking many initiatives of similar kind | `table` with reach, impact, confidence, effort; never for one-off strategic bets |
-| **Pre-mortem** | any `blocker`/`high` decision before it is locked | `list` "it failed a year later because…", feeding option `breaks` |
+| **Pre-mortem** | any `blocker`/`high` decision before it is locked | `list` "it failed a year later because…", feeding each option's `cons[0]` |
 | **Four big risks** (value, usability, feasibility, viability) | deciding whether to build or sell something new | `patterns` / `list`, one line per risk |
 | **The Mom Test** | the decision rests on what customers "said" | `callout` tip on how the evidence was gathered |
 

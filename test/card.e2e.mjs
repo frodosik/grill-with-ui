@@ -38,10 +38,11 @@ const rich = {
   options: [
     { k: "A", text: "**Context block** at the top of the card", ratings: { ux: "good", correct: "good", risk: "good", cost: "mixed" },
       pros: ["You see why a generally good option does not fit here.", "One place for limits [[src/page.ts:30]]."], cons: ["The card grows by three lines before the options."], price: "+3 lines and ~100 tokens per card.",
-      detail: "A longer note on the context block." },
+      fit: "You grill **alone** and come back to a card days later.", undo: "Drop the block from the template; old cards keep rendering.",
+      breaks: "A long limits row pushes the options below the fold.", detail: "A longer note on the context block." },
     { k: "B", text: "**For and against** under each option", ratings: { ux: "good", correct: "good", risk: "good", cost: "mixed" },
       pros: ["The recommendation stops looking like the only sane pick."], cons: ["Five options × three lines is half a screen.", "The strongest con may hide."], price: "+3 lines per option." },
-    { k: "C", text: "Leave it to the prose", ratings: { ux: "poor", correct: "mixed", risk: "poor", cost: "good" } },
+    { k: "C", text: "Leave it to the prose", ratings: { ux: "poor", correct: "mixed", risk: "poor", cost: "good" }, breaks: "The limit hides in paragraph three." },
   ],
   rec: { option: "A", why: "A closes the gap the user hit first: limits the agent knew but did not show." },
   unknowns: [{ text: "Does the first screen fit 1280 × 800?", how: "Open this card in normal and focus mode and screenshot it [[src/page.ts:40]]." },
@@ -49,6 +50,10 @@ const rich = {
   refs: [{ kind: "code", path: "src/page.ts", line: 12 }, { kind: "web", href: "https://adr.github.io/", title: "ADRs" }],
 };
 patch({ agent: { status: "waiting", handled: 0 },
+  // The grill glossary: a card's Terms fold shows the entries its own text uses.
+  terms: [{ term: "Explore deeper", def: "The old action that put **pros and cons** in the side panel." }, { term: "ADR", def: "Architecture decision record." },
+    { term: "first screen", def: "What the card shows before you scroll or open a fold." }, { term: "Details", def: "The card's fold for the body." },
+    { term: "токен", def: "Единица текста для модели." }, { term: "карт", def: "Не слово, а начало слова." }, { term: "pack file", def: "One file holding many objects." }],
   context: { product: "grill-with-ui: a local page for grilling a design with an agent.", stack: "Zero-dependency Node; static `page.html` [[src/stack.md:3]].", limits: "No build step; the agent writes JSON only." },
   questions: [
     { id: "q1", round: 1, title: "Page shape", body: "b", status: "answered", answer: { kind: "accept" }, options: [{ k: "A", text: "Three columns + **focus mode** for wide figures and tables everywhere on the page" }, { k: "B", text: "Brief" }], rec: { option: "A", why: "w" } },
@@ -58,6 +63,7 @@ patch({ agent: { status: "waiting", handled: 0 },
     { ...rich, id: "q5", level: "careful", levelReason: "high stakes, close call", impact: "high", title: "Careful copy" },
     { ...rich, id: "q6", level: "skim", levelReason: "low stakes", impact: "low", title: "Skim copy" },
     { ...rich, id: "q7", level: undefined, levelReason: undefined, impact: "blocker", title: "Blocker copy" },
+    { id: "q9", round: 2, title: "Один токен на карточку?", body: "b", options: [{ k: "A", text: "Да" }, { k: "B", text: "Нет: two pack files" }], rec: { option: "A", why: "w" } },
     { id: "q8", round: 2, deps: ["q1"], title: "Old card", body: "Plain body with [[src/page.ts:5]].", options: [{ k: "A", text: "Alpha", detail: "Old detail." }, { k: "B", text: "Beta" }],
       rec: { option: "A", why: "Simple." }, refs: [{ kind: "code", path: "src/page.ts", line: 5 }] },
   ] });
@@ -87,8 +93,16 @@ try {
   await open("q3");
 
   // 2. Context block right under the breaks line, before the title: now · limits · affects.
-  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".breaks"), i(".ctx"), i("h2"), i(".tldr"), i(".opts"), i(".why"), i(".pathsum"), i(".unk"), i(".details")]; });
-  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: breaks, context, title, tldr, options, why, path, unknowns, Details " + order);
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".breaks"), i(".ctx"), i("h2"), i(".tldr"), i(".terms"), i(".opts"), i(".why"), i(".pathsum"), i(".unk"), i(".details")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: breaks, context, title, tldr, terms, options, why, path, unknowns, Details " + order);
+
+  // Terms: the glossary entries this card's own text uses (not the body, not a ref title), folded under the tldr.
+  ok((await text(".card .terms summary")) === "Terms · Explore deeper, first screen" && !(await isOpen(".card .terms")), "terms fold: computed entries, folded: " + await text(".card .terms summary"));
+  await page.locator(".card .terms summary").click(); await settle();
+  ok(JSON.stringify(await page.locator(".card .terms dt").allTextContents()) === '["Explore deeper","first screen"]' && (await page.locator(".card .terms dd strong").first().textContent()) === "pros and cons", "a definition list, the def as inline markdown");
+  await page.reload(); await open("q3");
+  ok(await isOpen(".card .terms"), "an opened Terms fold survives a reload");
+  await page.locator(".card .terms summary").click(); await settle();
   ok(await count(".card .srcfold") === 0 && await count(".card .sources") === 0, "no Sources on the card: they moved to the Path tab");
   ok(JSON.stringify(await page.locator(".ctx .ctx-l").allTextContents()) === JSON.stringify(["Now", "Limits", "Affects", "Already decided", "Product", "Stack", "Limits"]), "context rows, then decided, then the grill context rows");
   ok((await text(".ctx-now .ctx-v")).startsWith("Pros and cons appear only after Explore deeper"), "now row");
@@ -125,14 +139,20 @@ try {
   // Old card: no computed lines, no args, its detail keeps the More fold; its refs show through the path summary.
   await open("q8");
   ok(await count(".ctx .ctx-rows") === 0 && await count(".ctx-decided") === 0 && await count(".oargs") === 0 && await count(".unk") === 0, "an old card has no context rows, decided line, args or unknowns");
-  ok(/^\d+ sources? · \d+ options? considered · open path →$/.test(await text(".pathsum")), "an old card with refs keeps its sources discoverable: a path summary: " + await text(".pathsum"));
+  ok((await text(".pathsum")) === "1 source · open path →", "an old card with refs keeps its sources discoverable: a path summary: " + await text(".pathsum"));
+  ok(await count(".card .terms") === 0, "no glossary term in its text: no Terms fold");
   ok(await count(".card > p.body") === 1 && await count("details.details") === 0 && (await text(".odetail summary")) === "More", "old card: body in place, no Details, the option keeps More");
   ok(await count(".card .sources") === 0 && await count(".card .srcfold") === 0, "old card: no Sources on the card either");
 
   // 1. pros / cons / price: first screen shows the first of each; the rest and detail under More arguments.
   await open("q3");
   const a = page.locator('.opt[data-opt="A"]');
-  ok(JSON.stringify(await a.locator(".oargs:not(.more) .oa-l").allTextContents()) === '["For","Against","Price"]', "option A: For, Against, Price");
+  ok(JSON.stringify(await a.locator(".oargs:not(.more) .oa-l").allTextContents()) === '["For","Against","Price","Best if","Change later"]', "option A: For, Against, Price, Best if, Change later");
+  ok((await a.locator(".oa-fit .oa-v").innerHTML()).includes("<strong>alone</strong>") && (await a.locator(".oa-undo .oa-v").textContent()).startsWith("Drop the block"), "Best if (fit, markdown) and Change later (undo)");
+  const labelX = await page.locator(".card .oargs:not(.more) .oa-v").evaluateAll((vs) => vs.map((v) => Math.round(v.getBoundingClientRect().left)));
+  ok(new Set(labelX).size === 1, "every option's values line up in one column: " + labelX);
+  ok(await page.locator('.opt[data-opt="A"] .oa-undo .oa-l').evaluate((l) => l.getBoundingClientRect().right <= l.nextElementSibling.getBoundingClientRect().left), "Change later fits its label column");
+  ok(await a.locator(".obreaks").count() === 0 && await count('.opt[data-opt="C"] .obreaks') === 1, "an option's breaks shows only without cons (A has cons, C has none)");
   ok((await a.locator(".oa-pro .oa-v").first().textContent()) === "You see why a generally good option does not fit here." && (await a.locator(".oa-price .oa-v").first().textContent()) === "+3 lines and ~100 tokens per card.", "the first pro and the price");
   ok(!(await isOpen('.opt[data-opt="A"] .omore')) && (await a.locator(".omore summary").textContent()) === "More arguments", "check: More arguments folded");
   ok(await a.locator(".omore .oa-pro li").count() === 1 && (await a.locator(".omore .odetail-b").textContent()).includes("A longer note"), "More arguments: the remaining pros and the detail");
@@ -156,7 +176,7 @@ try {
   ok((await text('.unk li[data-unk="1"] .unk-you')) === "Only you can check this" && await count('.unk li[data-unk="1"] .u-check') === 0 && await count('.unk li[data-unk="0"] .u-check') === 1, "item 1: only you can check, no Check button; item 0 has one");
 
   // 8. Path summary: sources (refs + chips, one per file/URL), options, unknowns; open path → the Path tab.
-  ok((await text(".pathsum")) === "2 sources · 3 options considered · 2 unknowns · open path →", "path summary: " + await text(".pathsum"));
+  ok((await text(".pathsum")) === "2 sources · open path →", "path summary counts only what the Path tab adds: " + await text(".pathsum"));
   await page.locator("#map-toggle").click(); await page.locator("#map svg").waitFor();
   await page.evaluate(() => openPath("q3"));
   await until(async () => (await text("aside .tab.on")) === "Path to decision", "openPath shows the Path tab");
@@ -168,9 +188,11 @@ try {
   ok((await text("aside .tab.on")) === "Path to decision", "the open path link works");
   await page.locator('aside .tab[data-tab="talk"]').click();
 
-  // Matrix carries a Price column.
+  // Matrix carries a Price column; Breaks first falls back to the first con.
   await page.locator('[data-ov="matrix"]').click();
-  ok((await page.locator("table.matrix th").allTextContents()).at(-1) === "Price", "matrix: Price column");
+  ok((await page.locator("table.matrix th").allTextContents()).slice(-2).join("|") === "Breaks first|Price", "matrix: Breaks first and Price columns");
+  const brk = (k) => page.locator(`table.matrix tr[data-opt="${k}"] td.br`).first().textContent();
+  ok((await brk("A")) === "A long limits row pushes the options below the fold." && (await brk("B")) === "Five options × three lines is half a screen." && (await brk("C")) === "The limit hides in paragraph three.", "matrix Breaks first: breaks, else the first con");
   await page.locator('[data-ov="list"]').click();
 
   // 14. Density by level.
@@ -190,7 +212,13 @@ try {
   ok(await page.locator(".ctx .ctx-rows").evaluate((r) => r.getBoundingClientRect().height < 26), "skim: the context block is one line tall");
   ok(await page.locator('.opt[data-opt="A"] .oargs:not(.more) .oa-pro .oa-v').evaluate((v) => getComputedStyle(v).whiteSpace === "nowrap" && v.getBoundingClientRect().height < 24), "skim: one-line pros");
   ok(await count('.opt[data-opt="A"] .oargs:not(.more) .oa-price') === 0 && await count('.opt[data-opt="A"] .omore .oa-price') === 1, "skim: the price waits under More arguments");
+  ok(JSON.stringify(await page.locator('.opt[data-opt="A"] .oargs:not(.more) .oa-l').allTextContents()) === '["For","Against","Best if"]' && await count('.opt[data-opt="A"] .omore .oa-undo') === 1, "skim: For, Against, Best if; Change later under More arguments");
   ok(await count(".card > .unk") === 0 && await count("details.details .unk") === 1 && !(await isOpen("details.details")), "skim: unknowns wait in the folded Details");
+
+  // Terms match whole words, case-insensitive, in any script: "токен" yes, "карт" (inside "карточку") no;
+  // an English plural counts ("pack files").
+  await open("q9");
+  ok((await text(".card .terms summary")) === "Terms · токен, pack file", "Cyrillic whole-word match, English plural: " + await text(".card .terms summary"));
 
   // Screenshots: a rich card, light and dark, per density; a tall viewport so the card is whole.
   await page.setViewportSize({ width: 1440, height: 2600 });

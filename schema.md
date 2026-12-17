@@ -30,9 +30,11 @@ Reference for every field. You write `state.json` only through `patch` (merge ru
     "level": "skim|check|careful|yours", "levelReason": "high stakes, close call",
     "context": { "now": "…", "limits": "…", "affects": "…", "decided": "…" },  // each optional, inline ≤ 240; replaced whole by a patch, not merged
     "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … },
-                  "breaks": "…", "detail": "…",                 // option breaks ≤ 240, detail ≤ 2000
-                  "pros": ["…"], "cons": ["…"],                 // inline, strongest first, 1–6 items, ≤ 240 chars, non-empty; cons[0] agrees with breaks; allowed on `yours`
-                  "price": "…" }],                              // inline ≤ 200, non-empty: what choosing it gives up; allowed on `yours`
+                  "breaks": "…", "detail": "…",                 // option breaks ≤ 240, detail ≤ 2000; breaks only for an option without pros/cons (with cons, the failure is cons[0])
+                  "pros": ["…"], "cons": ["…"],                 // inline, strongest first, 1–6 items, ≤ 240 chars, non-empty; allowed on `yours`
+                  "price": "…",                                 // inline ≤ 200, non-empty: what choosing it gives up; allowed on `yours`
+                  "fit": "…",                                   // inline ≤ 200: "Best if", when this option wins
+                  "undo": "…" }],                               // inline ≤ 200: "Change later", cost of reversing
     "unknowns": [{ "text": "…", "how": "…", "userOnly": false }],   // 1–8; how = concrete check step; userOnly: only the user can check; replaced whole
     "rejected": [{ "text": "…", "why": "…" }],                  // ≤ 6; options dropped before they became cards (Path tab; items non-empty ≤ 240, no other keys; `null` removes)
     "multi": false,
@@ -67,7 +69,7 @@ error lists the allowed keys; a key already in state.json is dropped with `null`
   patch.
 - `context` (both levels), `unknowns` and each option's `pros`/`cons`: a patch replaces them
   whole; an empty object, empty list or blank string is rejected (use `null` to drop).
-- Inline limits (`context` parts, `pros`, `cons`, `price`, `unknowns`, `rejected`) apply to
+- Inline limits (`context` parts, `pros`, `cons`, `price`, `fit`, `undo`, `unknowns`, `rejected`) apply to
   plain inline text: no block markdown. Figure nodes take an optional `ref`
   (`"path:line"` or `"path:a-b"`) that opens a code snippet (the page only; export drops it).
 - Blocks and refs are checked field by field: an unknown block type or field, a table row whose
@@ -75,6 +77,9 @@ error lists the allowed keys; a key already in state.json is dropped with `null`
   `<session>/figures/` rejects the patch.
 - A moved rec without `rec.changed`, a patch naming `recHistory`, or `blocks` together with
   `blocksAppend` rejects the patch.
+
+- Field roles (which field says what, so none repeats another): [`blocks.md` § 1](blocks.md#field-roles).
+  `patch` does not reject overlaps; it prints non-fatal `warnings` (see SKILL.md).
 
 ## Send lines
 

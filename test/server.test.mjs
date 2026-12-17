@@ -2047,12 +2047,12 @@ test("patch: unknown keys on a question, an option or a rec are rejected, naming
   const session = seeded({ questions: [old, qn("q2", 1, { multi: true, rec: { options: ["A", "B"], why: "both" } })] });
   applied(session, { note: "still patchable" });
   rejected(session, { questions: [{ id: "q1", sources: [] }] }, /q1: unknown field "sources" \(allowed: id, round, deps, title, body, tldr, impact, breaks, level, levelReason, context, options, unknowns, rejected, multi, rec, recHistory, blocks, refs, status, durable, updated, answer, explore, thread\)/);
-  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "a", pro: ["x"] }] }] }, /q1\.options\[0\]: unknown field "pro" \(allowed: k, text, ratings, breaks, detail, pros, cons, price\)/);
+  rejected(session, { questions: [{ id: "q1", options: [{ k: "A", text: "a", pro: ["x"] }] }] }, /q1\.options\[0\]: unknown field "pro" \(allowed: k, text, ratings, breaks, detail, pros, cons, price, fit, undo\)/);
   rejected(session, { questions: [{ id: "q1", rec: { option: "A", why: "w", reason: "x" } }] }, /q1\.rec: unknown field "reason" \(allowed: option, options, text, why, changed\)/);
   rejected(session, { questions: [{ id: "q9", round: 1, title: "New", rec: { option: "A", why: "w" }, lede: "x" }] }, /q9: unknown field "lede"/);
   // Every documented field passes together.
   applied(session, { questions: [{ id: "q3", round: 2, deps: ["q1"], title: "T", body: "b", tldr: "t", impact: "high", breaks: "b", level: "check", levelReason: "r",
-    context: { now: "n" }, options: [{ k: "A", text: "a", ratings: { ux: "good" }, breaks: "b", detail: "d", pros: ["p"], cons: ["c"], price: "p" }, { k: "B", text: "b" }],
+    context: { now: "n" }, options: [{ k: "A", text: "a", ratings: { ux: "good" }, breaks: "b", detail: "d", pros: ["p"], cons: ["c"], price: "pr", fit: "f", undo: "u" }, { k: "B", text: "b" }],
     unknowns: [{ text: "u", how: "h", userOnly: false }], rejected: [{ text: "r", why: "w" }], multi: false, rec: { option: "A", why: "w" },
     blocks: [{ type: "callout", tone: "info", text: "x" }], refs: [{ kind: "web", href: "https://example.com" }], status: "open", durable: true, updated: false,
     explore: { against: "a", scenario: "s", holds: true }, thread: [{ who: "agent", text: "x" }] }] });
@@ -2068,4 +2068,72 @@ test("patch: a legacy explore (rows) with extra keys is accepted and never block
   assert.equal(stateOf(session).questions[0].explore.verdict, "kept");
   // Without rows, an explore is a devil's advocate and stays strict.
   rejected(session, { questions: [{ id: "q1", explore: { against: "a", scenario: "s", holds: true, verdict: "x" } }] }, /q1\.explore: unknown field "verdict"/);
+});
+
+// ---- one fact, one place (docs/one-fact-one-place.md): terms, fit, undo; duplicate warnings ----
+test("patch: option fit and undo; optional, shape and limits checked; a question carries no terms (the glossary is top-level)", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const long = (n) => "x".repeat(n);
+  const opts = (extra) => [{ k: "A", text: "Alpha", ...extra }, { k: "B", text: "Beta" }];
+  const q = (extra) => ({ questions: [{ id: "q1", ...extra }] });
+  const o = (extra) => q({ options: opts(extra) });
+  const r = applied(session, o({ pros: ["p"], cons: ["c"], fit: "Best when the team is **two** people [[src/a.ts:1]].", undo: "A config flag; minutes." }));
+  assert.ok(!("warnings" in JSON.parse(r.out)), "a clean patch prints no warnings key");
+  const st = stateOf(session).questions[0];
+  assert.equal(st.options[0].fit, "Best when the team is **two** people [[src/a.ts:1]].");
+  assert.equal(st.options[0].undo, "A config flag; minutes.");
+  applied(session, o({ fit: long(200), undo: long(200) }));
+  rejected(session, o({ fit: "" }), /q1\.options\[0\]\.fit must be a non-empty string of at most 200 chars/);
+  rejected(session, o({ fit: long(201) }), /q1\.options\[0\]\.fit must be/);
+  rejected(session, o({ fit: ["x"] }), /q1\.options\[0\]\.fit must be/);
+  rejected(session, o({ undo: " " }), /q1\.options\[0\]\.undo must be a non-empty string of at most 200 chars/);
+  rejected(session, o({ undo: long(201) }), /q1\.options\[0\]\.undo must be/);
+  rejected(session, o({ undo: 1 }), /q1\.options\[0\]\.undo must be/);
+  // The card's Terms fold is computed from the grill-wide glossary: no question-level terms.
+  rejected(session, q({ terms: [{ term: "RAG", means: "m" }] }), /q1: unknown field "terms"/);
+  applied(session, q({ options: opts({}) }));
+  const cleared = stateOf(session).questions[0];
+  assert.ok(!("fit" in cleared.options[0]) && !("undo" in cleared.options[0]), "an option given without fit / undo has none");
+});
+
+test("patch: exact duplicates inside one question print warnings on the output line and never reject", () => {
+  const session = seeded({ questions: [qn("q1", 1), qn("q2", 1)] });
+  const r = applied(session, { questions: [{ id: "q1", tldr: "Pick  A: it is simpler.", breaks: "A restart LOSES the jobs.",
+    rec: { option: "A", why: " pick a: it is   SIMPLER. " },
+    options: [
+      { k: "A", text: "Alpha", pros: ["Fast to build."], cons: ["A restart loses the jobs."], breaks: "a restart loses  the jobs.", price: "Fast to build.", fit: "Fewer than ten tenants.", undo: "Fewer than ten tenants." },
+      { k: "B", text: "Beta", pros: ["Durable."], cons: ["One more service."], fit: "durable.", undo: "A migration." },
+    ] }] });
+  const line = JSON.parse(r.out);
+  assert.equal(line.ok, true);
+  assert.equal(line.bytes, statSync(join(session, "state.json")).size, "the patch was written");
+  assert.deepEqual(line.warnings, [
+    "q1.options A: breaks repeats one of its cons; say it once",
+    "q1.options A: price repeats one of its pros; say it once",
+    "q1.options B: fit repeats one of its pros; say it once",
+    "q1: tldr repeats rec.why; the tldr names the pick, rec.why argues it",
+    "q1: breaks repeats option A's breaks; the question's breaks is the scene of a wrong decision",
+  ]);
+  assert.equal(stateOf(session).questions[0].options[0].price, "Fast to build.", "a warning never rejects");
+  // fit equal to undo is not a duplicate the spec names (neither is a pro or con).
+  assert.ok(!line.warnings.some((w) => w.includes("undo")));
+  // A con match on the question's breaks names the con.
+  const r2 = applied(session, { questions: [{ id: "q2", breaks: "Beta is slow.", options: [{ k: "A", text: "a" }, { k: "B", text: "b", cons: ["beta is SLOW."] }] }] });
+  assert.deepEqual(JSON.parse(r2.out).warnings, ["q2: breaks repeats option B's con; the question's breaks is the scene of a wrong decision"]);
+  // Only the questions a patch touches are checked: a later patch elsewhere is clean.
+  const r3 = applied(session, { note: "elsewhere" });
+  assert.ok(!("warnings" in JSON.parse(r3.out)));
+  const r4 = applied(session, { questions: [{ id: "q2", breaks: "Something else breaks." }] });
+  assert.ok(!("warnings" in JSON.parse(r4.out)), "fixed: no warning");
+});
+
+test("GET /ref: chips in an option's fit and undo are referenced", async (t) => {
+  const project = realpathSync(tmp("grill-oneref-"));
+  mkdirSync(join(project, "src"));
+  for (const f of ["fit", "undo"]) writeFileSync(join(project, "src", `${f}.ts`), "one\ntwo\n");
+  const { session } = newSession(project, "One fact refs");
+  const c = (f) => `see [[src/${f}.ts:1]]`;
+  applied(session, { questions: [{ id: "q1", round: 1, title: "T", rec: { option: "A", why: "w" }, options: [{ k: "A", text: "a", fit: c("fit"), undo: c("undo") }] }] });
+  const s = await startServe(session); t.after(s.stop);
+  for (const f of ["fit", "undo"]) assert.equal((await fetch(s.ready.url + `ref?path=src/${f}.ts&line=1`)).status, 200, f);
 });

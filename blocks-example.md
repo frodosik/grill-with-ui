@@ -27,16 +27,6 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
     "affects": "Every visitor, and the tenant, who is bound by what the bot says.",
     "decided": "One shared tenant-filtered index, so retrieval scores are comparable across tenants and one gate can serve all of them."
   },
-  "terms": [
-    {
-      "term": "Grounding threshold",
-      "means": "The minimum retrieval score a passage needs before the bot may answer from it."
-    },
-    {
-      "term": "Handoff",
-      "means": "The bot stops and passes the conversation to a person in the tenant's inbox."
-    }
-  ],
   "unknowns": [
     {
       "text": "How often a top chunk falls below a candidate threshold.",
@@ -304,6 +294,11 @@ priced per conversation. Everything internal (paths, how "unsure" is computed, t
 }
 ```
 
+Jargon goes in the top-level glossary, in the same patch: `"terms": [{ "term": "Grounding
+threshold", "def": "The minimum retrieval score a passage needs before the bot may answer from it." },
+{ "term": "Handoff", "def": "The bot stops and passes the conversation to a person in the tenant's inbox." }]`.
+The card shows the entries whose term appears in its text as a folded **Terms** line.
+
 The top-level `context` is written once in the round 1 patch, not per question; for this
 product it would be: `{ "product": "A support bot that answers visitors from each tenant's
 knowledge base and hands off to a human inbox", "stack": "Node/TypeScript, one shared vector
@@ -313,8 +308,8 @@ priced per conversation" }`.
 Why it is shaped this way (`blocks.md` § 1): the question `context` adds only what is specific
 (`now`, `affects`) and `decided` states a consequence of Q1, not its answer. Every option has
 its strongest `pro` and `con` first, a `price`, `fit` ("Best if") and `undo` ("Change later"), and
-no `breaks` (the failure is `cons[0]`); no field repeats another (`blocks.md` Field roles). `terms`
-defines the jargon the card uses. Chips sit inside the arguments they support. `unknowns` carry check steps, one `userOnly`; `rejected`
+no `breaks` (the failure is `cons[0]`); no field repeats another (`blocks.md` Field roles). Chips sit
+inside the arguments they support. `unknowns` carry check steps, one `userOnly`; `rejected`
 records an option dropped before it became a card. The `ref` on the gate node opens its code.
 Option C is a short skim-style entry: one `pro`, one `con`. The risk callout and the figure
 show unfolded; patterns and scenario sit under Details.

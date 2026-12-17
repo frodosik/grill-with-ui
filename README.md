@@ -103,8 +103,7 @@ decided**, computed from the answers it depends on, plus the folded **Grill cont
 wrote once for the whole grill), the options (each with the strongest **For**, **Against**, **Price**, **Best if** and
 **Change later**, the rest under **More arguments**), the
 recommendation's why, and **What changed** when the agent moved it (the latest move only; the
-full history is in the Path tab). A folded **Terms** line under the conclusion explains any
-jargon the card uses. A card never repeats a fact: the agent writes each one in one field. Risk callouts and figures follow; **Unknowns** list what the agent could not close and
+full history is in the Path tab). A folded **Terms** line under the conclusion lists the glossary entries whose term appears in the card. A card never repeats a fact: the agent writes each one in one field. Risk callouts and figures follow; **Unknowns** list what the agent could not close and
 how to find out; the body and the rest of the agent's content blocks (lists, tables, code,
 quotes, metrics, scenarios, patterns and prior art, before/after) sit under **Details**.
 Sources are inline chips: web links, and code chips that open the cited lines in a snippet

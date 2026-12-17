@@ -27,7 +27,6 @@ and every string is non-empty; drop a field with `null`, never `[]` or `""`.
 | option `price` | what you give up by choosing it (money, time, flexibility, risk), one line ≤ 200 | an answer to "what do I pay", not "cons in general"; never restates a con |
 | option `fit` | "Best if": the situation in which this option wins, against the user's facts, ≤ 200 | not a pro in other words |
 | option `undo` | "Change later": what reversing costs (a flag, a migration, a rewrite), ≤ 200 | |
-| question `terms` `[{ term, means }]` | plain-language meaning of each acronym, library or codename the card uses, 1–8 | `term` ≤ 40, `means` ≤ 200; the page folds them under the tldr. Define only what a newcomer would not know |
 | question `unknowns` `[{ text, how?, userOnly? }]` | gaps you could not close, ≤ 8 | `how` = a concrete check step; `userOnly: true` when only the user can check (production data, customer opinion). The page puts a **Check** button on the rest (§ 12) |
 | question `rejected` `[{ text, why }]` | options dropped before they became cards, ≤ 6 | 1–6 items, `text` and `why` non-empty, ≤ 240 each, no other keys; `null` removes. Shown in the Path tab under Rejected early |
 
@@ -73,10 +72,10 @@ Each fact goes in one field. Write the card so no two fields say the same thing.
 | `undo` | Cost of reversing later | |
 | `option.breaks` | Only for an option without `pros` / `cons` (older cards, the matrix). With cons, write the failure as `cons[0]` | Sit next to cons |
 | `rec.why` | Why this pick for this user: which limits decide it, why the runner-up loses | Repeat the pros already shown |
-| `terms` | Jargon a newcomer would not know | Define plain words |
+| glossary `terms` | Jargon a newcomer would not know: add each acronym or codename to the top-level glossary (patch, keyed by `term`) | Define plain words |
 
-Newcomer rule: every card field reads on its own. No unexplained acronyms (put them in
-`terms`), no "point 2 of the Gemini doc" without saying what point 2 is.
+Newcomer rule: every card field reads on its own. No unexplained jargon: every acronym or
+codename on a card has a glossary entry. No "point 2 of the Gemini doc" without saying what point 2 is.
 
 **Depth follows level.** `careful`, or a `blocker` with no `check`/`skim` level, starts expanded
 (Details and More arguments open); `check` shows the first screen; `skim` shows one-line
@@ -91,7 +90,7 @@ The page lays a card out top-down by importance; write it the same way:
 
 1. `impact` pill + `breaks` line: what is at stake.
 2. `title` + `tldr`: the question and its **conclusion** in one sentence.
-   `terms` fold right under the tldr.
+   A computed **Terms** fold (glossary entries whose term appears in the card) sits under the tldr.
 3. `options` with rating chips, For, Against, Price, **Best if** (`fit`), **Change later** (`undo`).
 4. `rec.why`, then `rec.changed` when the rec moved (the latest change only; older ones are in the Path tab).
 5. Unfolded blocks: risk/warn callouts and figures by default, or any block with `"fold": false`.
@@ -141,7 +140,7 @@ impact to move a question up: the user learns to ignore the pill.
   **More**), thread message `text`, table cells, block text fields, `explore.against` and
   `explore.scenario` (≤ 1 200).
 - **Inline only** (bold, italic, `code`, links, chips): `tldr`, `breaks`, option `text` and
-  `breaks`, `rec.text`, `rec.changed`, term `def`, question term `means`, block titles, captions, labels, hints,
+  `breaks`, `rec.text`, `rec.changed`, term `def`, block titles, captions, labels, hints,
   table headers, `pros`, `cons`, `price`, `fit`, `undo`, every `context` part (top-level and question),
   `unknowns` `text`/`how`, `rejected` `text`/`why`.
 - **Plain text:** `title`, metric `value`, figure labels. Raw HTML never renders.
@@ -313,7 +312,7 @@ model runs) are stated as unknown with where to check, never guessed.
 - Round 1 only: top-level `context` written once.
 - Each option has `pros`/`cons` strongest first, a `price`, and where it helps a `fit` and
   `undo`; no field repeats another (Field roles); arguments are concrete to this product,
-  chips inside them, no generic words. Jargon is in `terms`.
+  chips inside them, no generic words. Every acronym or codename has a glossary entry.
 - Question `context` holds only what is specific and real (parts omitted otherwise);
   `decided` states a consequence, not the answer; each `unknown` has a `how` or `userOnly`.
 - Frontier sorted by impact; every question has `impact`, `breaks`, and a conclusion `tldr`

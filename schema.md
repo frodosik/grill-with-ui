@@ -35,7 +35,6 @@ Reference for every field. You write `state.json` only through `patch` (merge ru
                   "price": "…",                                 // inline ≤ 200, non-empty: what choosing it gives up; allowed on `yours`
                   "fit": "…",                                   // inline ≤ 200: "Best if", when this option wins
                   "undo": "…" }],                               // inline ≤ 200: "Change later", cost of reversing
-    "terms": [{ "term": "…", "means": "…" }],                   // 1–8; term ≤ 40, means ≤ 200 inline: jargon the card uses; replaced whole. Not the grill-wide glossary `terms` above (that one has `def`)
     "unknowns": [{ "text": "…", "how": "…", "userOnly": false }],   // 1–8; how = concrete check step; userOnly: only the user can check; replaced whole
     "rejected": [{ "text": "…", "why": "…" }],                  // ≤ 6; options dropped before they became cards (Path tab; items non-empty ≤ 240, no other keys; `null` removes)
     "multi": false,
@@ -70,7 +69,7 @@ error lists the allowed keys; a key already in state.json is dropped with `null`
   patch.
 - `context` (both levels), `unknowns` and each option's `pros`/`cons`: a patch replaces them
   whole; an empty object, empty list or blank string is rejected (use `null` to drop).
-- Inline limits (`context` parts, `pros`, `cons`, `price`, `fit`, `undo`, `terms.means`, `unknowns`, `rejected`) apply to
+- Inline limits (`context` parts, `pros`, `cons`, `price`, `fit`, `undo`, `unknowns`, `rejected`) apply to
   plain inline text: no block markdown. Figure nodes take an optional `ref`
   (`"path:line"` or `"path:a-b"`) that opens a code snippet (the page only; export drops it).
 - Blocks and refs are checked field by field: an unknown block type or field, a table row whose

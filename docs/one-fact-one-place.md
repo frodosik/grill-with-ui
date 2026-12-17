@@ -21,14 +21,15 @@ decision from the card alone. The Path tab is for depth and audit, never require
 
 ## Schema additions (all optional)
 
-- Question `terms`: 1–8 items `{ "term": ≤40 chars, "means": ≤200 chars }`: plain-language
-  definitions of jargon the card uses (an acronym, a library name, an internal codename).
+- No question-level `terms`: the grill already has one glossary, top-level `terms`
+  `[{ "term", "def", "avoid"? }]` (the header's Terms panel). The card's Terms fold is computed from
+  it (see Page behaviour), so a definition is written once for the whole grill.
 - Option `fit`: ≤200 chars. "Best if …": the situation in which this option is the right pick,
   phrased against the user's facts (team size, deadline, existing stack). Rendered as **Best if**.
 - Option `undo`: ≤200 chars. What it costs to change your mind later (reversibility: a config flag,
   a migration, a rewrite). Rendered as **Change later**.
 
-`fit`, `undo` and `terms.means` are inline markdown fields (chips allowed) and count for `/ref`.
+`fit` and `undo` are inline markdown fields (chips allowed) and count for `/ref`.
 
 ## Field roles (what the agent writes, so fields do not overlap)
 
@@ -46,7 +47,7 @@ decision from the card alone. The Path tab is for depth and audit, never require
 | `undo` | Cost of reversing later. | |
 | `option.breaks` | Only for an option without `pros` / `cons` (older cards, the matrix). With cons, write the failure as the first con. | |
 | `rec.why` | Why this pick for this user: which limits decide it, why the runner-up loses. | Repeat the pros already on the card. |
-| `terms` | Jargon a newcomer would not know. | Define plain words. |
+| top-level `terms` | Jargon a newcomer would not know (one glossary for the grill; each card shows the entries it uses). | Define plain words. |
 
 Newcomer rule: every card field reads on its own. No unexplained acronyms (put them in `terms`), no
 "point 2 of the Gemini doc" without saying what point 2 is.
@@ -54,8 +55,12 @@ Newcomer rule: every card field reads on its own. No unexplained acronyms (put t
 ## Page behaviour
 
 Card:
-- `terms` render right under the tldr as a fold: summary `Terms · a, b, c`, body a definition list.
-  Folded by default.
+- Terms render right under the tldr as a fold: summary `Terms · a, b, c`, body a definition list
+  (term, then its `def` as inline markdown). Folded by default. The entries are computed: the
+  glossary entries whose `term` occurs in this card's own text (title, tldr, context.*, breaks,
+  options[].text / pros / cons / price / fit / undo, rec.why, unknowns[].text), case-insensitive, on
+  whole words (Unicode-aware, so Cyrillic works), markdown and chips stripped. No fold when none
+  match.
 - Option first screen: For, Against, Price, **Best if** (`fit`), **Change later** (`undo`).
   Skim density keeps For, Against and Best if; Price and Change later go under More arguments.
 - An option's `breaks` shows in the list view only when the option has no cons. The matrix's

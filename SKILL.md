@@ -59,6 +59,9 @@ instead. `patch` merges, validates, and swaps the file atomically (one consisten
 per patch), with or without `serve` running. It prints one line,
 `{"ok":true,"questions":12,"open":3,"handled":14,"bytes":41233}`, never the state. A bad patch
 exits non-zero with a one-line error and leaves the file untouched: fix it and run it again.
+A good patch may add `"warnings":[…]` to that line: exact duplicates inside a question (an option's
+`breaks`, `price`, `fit` or `undo` equal to one of its pros or cons; `tldr` equal to `rec.why`; the
+question `breaks` equal to an option's con). Never fatal: rewrite the duplicate in a follow-up patch.
 
 Merge rules (the patch is shaped like `state.json`):
 
@@ -74,7 +77,7 @@ Merge rules (the patch is shaped like `state.json`):
   total). Use them to add a figure or sources instead of retyping existing blocks. `blocks` and
   `blocksAppend` in one patch is an error.
 - `thread` (on a question and on `visual`) and `visual.queued` append: list only new entries.
-- `terms` is keyed by `term`: a known term is replaced whole, a new one appended.
+- `terms` (the grill-wide glossary) is keyed by `term`: a known term is replaced whole, a new one appended.
 - Every other key (`note`, `intent`, `finished`, `doc`, …) is replaced whole.
 - A moved rec needs `rec.changed` ([`blocks.md` § 8](blocks.md#8-recchanged)); the server keeps
   `recHistory`, which a patch never names.
@@ -199,7 +202,11 @@ tree and resolving dependencies in order. Compose every question per `blocks.md`
 pyramid, impact and breaks, blocks, refs, research).
 
 - **Self-contained card first** (`blocks.md` § 1): the screen is all the user knows, so each
-  card carries its context, per-option `pros`/`cons`/`price`, and `unknowns`.
+  card carries its context, per-option `pros`/`cons`/`price`/`fit`/`undo`, and
+  `unknowns`. Write for a newcomer with no memory of earlier rounds: no unexplained jargon
+  (every acronym or codename on a card has a glossary `terms` entry). One fact, one field: never restate a con as `price` or `breaks`, or
+  `rec.why` as `tldr` (roles table: `blocks.md` § 1, Field roles). The Path tab holds only history,
+  rejected, leads-to and sources, never needed to decide.
 
 - **Frontier.** Ask a question only once its prerequisites are settled. Each round is the
   frontier: up to three questions when independent of each other, one when not. Record `deps`.

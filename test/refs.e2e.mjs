@@ -75,20 +75,21 @@ try {
   await page.goto(ready.url);
   await open("q1");
 
-  // What changed: the latest change under the why, the older one folded under History.
+  // What changed: only the latest change under the why; the full history lives in the Path tab.
   const changed = (await text(".card .rec-changed")).replace(/\s+/g, " ").trim();
   ok(/^What changed ?Was B → now C · because Q2 settled on a shared queue, so a dead letter is free\. · \d{1,2}:\d\d/.test(changed), "what changed: was → now · because · time: " + changed);
-  ok((await text(".card .rec-hist summary")) === "History (1)" && !(await page.locator(".card .rec-hist").evaluate((d) => d.open)), "History (1), folded");
-  await page.locator(".card .rec-hist summary").click();
-  ok(/\d{1,2}:\d\d(\s?[AP]M)?\s*A → B · because Uploads time out on big PDFs\./.test((await text(".card .rec-hist li")).replace(/\s+/g, " ")), "the older change lists its time, from → to and reason");
-  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".why"), i(".rec-changed"), i(".rec-hist"), i(".details")]; });
-  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: why, what changed, history, Details " + order);
+  ok(await count(".card .rec-hist") === 0 && await count(".card .rec-changed") === 1, "no History fold on the card");
+  const order = await page.evaluate(() => { const c = document.querySelector(".card"); const i = (s) => [...c.querySelectorAll("*")].indexOf(c.querySelector(s)); return [i(".why"), i(".rec-changed"), i(".details")]; });
+  ok(order.every((v, i) => v >= 0 && (i === 0 || v > order[i - 1])), "order: why, what changed, Details " + order);
   ok(await count(".card .sources") === 0 && await count(".card .srcfold") === 0, "no Sources on the card: they live in the Path tab");
   const msgSrc = page.locator("aside .msg.agent .sources");
   ok(await msgSrc.locator(".ref-chip").count() === 1 && (await msgSrc.locator(".src-host").textContent()) === "docs.aws.amazon.com", "an agent message carries its own sources row");
 
-  // Sources in the Path tab: the refs first (code chips path:line, web chips with the domain first).
+  // The Path tab: every change, newest first (from → to · because · time).
   await page.locator('aside .tab[data-tab="path"]').click();
+  const steps = (await page.locator("aside .ps-hist li").allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
+  ok(steps.length === 2 && /^Was B → now C · because Q2 settled/.test(steps[0]) && /^Was A → now B · because Uploads time out on big PDFs\. · \d{1,2}:\d\d/.test(steps[1]), "path history, newest first: " + JSON.stringify(steps));
+  // Sources in the Path tab: the refs first (code chips path:line, web chips with the domain first).
   const src = page.locator("aside .ps-src .sources");
   ok(JSON.stringify((await src.locator(".ref-chip").allTextContents()).slice(0, 2)) === JSON.stringify(["src/queue.ts:42", "src/queue.ts:1-3"]), "code chips read path:line");
   ok(JSON.stringify(await src.locator(".src-chip.web .src-host").allTextContents()) === JSON.stringify(["rabbitmq.com", "example.com"]) && (await src.locator(".src-chip.web .src-t").first().textContent()) === "Dead letter exchanges", "web chips: domain, then title");

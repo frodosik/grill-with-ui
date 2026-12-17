@@ -455,10 +455,19 @@
   .gctx summary { cursor: pointer; color: var(--ink-3); width: fit-content; } .gctx summary:hover { color: var(--accent); }
   .gctx-k { color: var(--ink-3); opacity: .8; }
   .gctx-b { display: grid; gap: 4px; margin-top: 6px; font-size: 13px; } .gctx-b .ctx-v { color: var(--ink-2); }
-  .oargs { display: grid; gap: 2px; margin-top: 9px; font-size: 13.5px; line-height: 1.45; }
-  .oa { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-  .oa-l { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+  /* one label column for every option on the card; wider when any option has Change later */
+  .oargs { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px 10px; align-items: baseline; margin-top: 9px; font-size: 13.5px; line-height: 1.45; }
+  .oa { display: contents; } .opts.wide-l .oargs { grid-template-columns: 92px minmax(0, 1fr); }
+  .oa-l { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
   .oa-pro .oa-l { color: var(--chip-g-ink); } .oa-con .oa-l { color: var(--chip-p-ink); } .oa-price .oa-l { color: var(--check-ink); }
+  .oa-fit .oa-l { color: var(--accent); } .oa-undo .oa-l { color: var(--ink-3); }
+  /* Terms: the grill glossary's entries this card uses, folded under the tldr */
+  .terms { margin: -6px 0 12px; font-size: 13px; max-width: 62ch; }
+  .terms summary { cursor: pointer; color: var(--ink-3); width: fit-content; } .terms summary:hover { color: var(--accent); }
+  .terms-k { color: var(--ink-3); opacity: .85; }
+  .terms dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; }
+  .terms dt { font-weight: 600; color: var(--ink); } .terms dd { margin: 0; color: var(--ink-2); }
+  .terms code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
   .oa-v { color: var(--ink-2); min-width: 0; } .oa-price .oa-v { color: var(--ink); }
   ul.oa-v { margin: 0; padding-left: 1.1em; } ul.oa-v li { margin: 0 0 2px; } ul.oa-v li::marker { color: var(--ink-3); }
   .oargs.more { margin-top: 6px; gap: 4px; }
@@ -510,21 +519,13 @@
   .path p { margin: 4px 0; color: var(--ink-2); } .path p > b:first-child { color: var(--ink); font-weight: 600; }
   .path code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
   .path .dec-i b { color: var(--ink); font-weight: 600; } .path .undecided { color: var(--ink-3); } .path .dec-i a { text-decoration: none; font-weight: 600; }
-  .path .gctx { margin-top: 8px; }
-  .po { padding: 8px 0 9px; } .po + .po { border-top: 1px dashed var(--rule); }
-  .po-h { display: flex; gap: 8px; align-items: baseline; }
-  .po-h .k { font-family: var(--serif); font-size: 16px; color: var(--ink-3); min-width: 14px; } .po-h .po-t { color: var(--ink); font-weight: 600; min-width: 0; }
-  .po-h .tg { margin-left: auto; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
-  .po.rec .po-h .k { color: var(--accent); } .po.lean .po-h .k, .po.lean .po-h .tg { color: var(--taste); }
-  .po .oargs { margin: 5px 0 0 22px; gap: 4px; font-size: 13px; }
-  .po .oa { grid-template-columns: 58px minmax(0, 1fr); }
-  .po .po-none { margin: 3px 0 0 22px; font-size: 12.5px; color: var(--ink-3); }
+  .rec-steps { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; } .rec-steps li { color: var(--ink-2); } .rec-steps li::marker { color: var(--ink-3); }
+  .rec-steps b { color: var(--ink); font-weight: 600; } .rec-steps .was { color: var(--ink-3); font-weight: 500; text-decoration: line-through; } .rec-steps .rc-t { color: var(--ink-3); font-size: 12px; }
   .rej { margin: 0; padding-left: 1.2em; display: grid; gap: 5px; } .rej li { color: var(--ink); } .rej li::marker { color: var(--ink-3); }
   .rej .rej-why { display: block; color: var(--ink-2); font-size: 12.5px; }
-  .path .why-b { color: var(--ink-2); } .path .why-b p { margin: 0 0 6px; } .path .why-b p:last-child { margin-bottom: 0; } .path .why-b strong { color: var(--ink); }
-  .path .rec-changed { margin-top: 8px; }
-  .path .devil { margin: 0; } .path .devil-l { display: none; }
-  .path .unk { margin: 0; max-width: none; padding: 0; border: 0; background: none; font-size: 13.5px; } .path .unk ol { margin-top: 0; gap: 9px; }
+  .leads { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .leads a { text-decoration: none; font-weight: 600; margin-right: 4px; } .leads .lead-t { color: var(--ink); }
+  .leads .dec-i { color: var(--ink-2); } .leads .dec-i b { color: var(--ink); font-weight: 600; } .leads .undecided { color: var(--ink-3); }
   .path .sources { margin-top: 2px; }
   .path .p-empty { color: var(--ink-3); font-size: 12.5px; }
   /* Figure nodes with a ref open the code snippet like a ref chip. */
@@ -1335,18 +1336,21 @@ function sourcesHtml(refs, max, label = true) {
   return chips ? `<div class="sources">${label ? `<span class="b-label">Sources</span>` : ""}${chips}</div>` : "";
 }
 // What changed: the server keeps every replaced rec in recHistory (newest last, each with why it
-// was replaced). The latest change shows under the why; earlier ones fold under History.
+// was replaced). The card shows the latest change under the why; the Path tab lists every step.
 const recWords = (r) => (!r || typeof r !== "object" ? "—" : keysOf(r).length ? keyLabel(r) : strOf(r.text) ? (r.text.length > 60 ? r.text.slice(0, 59) + "…" : r.text) : "—");
-function whatChanged(q, latestOnly = false) {
+const recStepHtml = (x, to) => `Was <b class="was">${esc(recWords(x))}</b> → now <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}`;
+function whatChanged(q) {
   const h = arr(q.recHistory).filter((x) => x && typeof x === "object");
   if (!h.length) return "";
-  const step = (x, to) => `Was <b class="was">${esc(recWords(x))}</b> → now <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}`;
-  const last = h[h.length - 1], older = h.slice(0, -1), key = `${q.id}:rh`;
-  const latest = `<p class="rec-changed"><span class="rc-l">What changed</span>${step(last, q.rec)}${last.at ? ` <span class="rc-t">· ${esc(timeOf(last.at))}</span>` : ""}</p>`;
-  if (latestOnly) return latest;
-  return latest
-    + (older.length ? `<details class="rec-hist"${foldAttr(key, false)}><summary>History (${older.length})</summary><ol>${older.map((x, i) => ({ x, to: h[i + 1] })).reverse()
-      .map(({ x, to }) => `<li><span class="rc-t">${esc(timeOf(x.at)) || "—"}</span><span>${esc(recWords(x))} → <b>${esc(recWords(to))}</b>${strOf(x.replacedBecause) ? ` · because ${inline(x.replacedBecause)}` : ""}</span></li>`).join("")}</ol></details>` : "");
+  const last = h[h.length - 1];
+  return `<p class="rec-changed"><span class="rc-l">What changed</span>${recStepHtml(last, q.rec)}${last.at ? ` <span class="rc-t">· ${esc(timeOf(last.at))}</span>` : ""}</p>`;
+}
+// Every step of the recommendation, newest first: from → to · because · time.
+function recHistoryHtml(q) {
+  const h = arr(q.recHistory).filter((x) => x && typeof x === "object");
+  if (!h.length) return "";
+  return `<ol class="rec-steps">${h.map((x, i) => ({ x, to: i + 1 < h.length ? h[i + 1] : q.rec })).reverse()
+    .map(({ x, to }) => `<li>${recStepHtml(x, to)}${x.at ? ` <span class="rc-t">· ${esc(timeOf(x.at))}</span>` : ""}</li>`).join("")}</ol>`;
 }
 const BLOCK_RENDER = {
   callout: (b) => { const t = Object.hasOwn(CALLOUT_LABEL, b.tone) ? b.tone : "info";
@@ -1848,7 +1852,7 @@ function renderNav() {
 const isPlainObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 const argsOf = (v) => arr(v).filter((x) => strOf(x));
 const hasCardFields = (q) => isPlainObj(q.context) || argsOf(arr(q.unknowns).map((u) => u && u.text)).length > 0 || rejectedOf(q).length > 0
-  || arr(q.options).some((o) => o && (argsOf(o.pros).length || argsOf(o.cons).length || strOf(o.price)));
+  || arr(q.options).some((o) => o && (argsOf(o.pros).length || argsOf(o.cons).length || strOf(o.price) || strOf(o.fit) || strOf(o.undo)));
 // A rich card (a tldr or any card field) gets the computed lines; an older card renders as it always did.
 const isRichCard = (q) => !!strOf(q.tldr) || hasCardFields(q);
 // Density by level (Q2 → C): careful, and a blocker unless its level says check or skim, opens
@@ -1903,28 +1907,53 @@ function contextHtml(q, dens) {
     + (rows.length ? `<div class="ctx-h"><span class="ctx-t">Context</span><button type="button" class="ctx-more" data-ctx="${esc(key)}" data-def="${def ? 1 : 0}" hidden>${wide ? "Show less" : "Show all"}</button></div>` : "")
     + `${body}${g}</section>`;
 }
-// Per option, the first screen (Q7 → E): the strongest for, the strongest against, the price.
+// Per option, the first screen (Q7 → E): the strongest for, the strongest against, the price, when
+// it is the right pick (Best if: fit) and what changing your mind costs (Change later: undo).
 const ARG_ROW = (cls, label, h) => `<div class="oa oa-${cls}"><span class="oa-l">${label}</span><span class="oa-v">${h}</span></div>`;
-// A skim card keeps one line each of for and against; its price waits under More arguments.
+// A skim card keeps one line each of for, against and best if; price and change later wait under
+// More arguments.
+const skimLater = (o, dens) => (dens === "skim" ? [strOf(o.price), strOf(o.undo)] : ["", ""]);
 function optArgsHtml(o, dens) {
-  const pros = argsOf(o.pros), cons = argsOf(o.cons), price = dens === "skim" ? "" : strOf(o.price);
-  const h = (pros[0] ? ARG_ROW("pro", "For", inline(pros[0])) : "") + (cons[0] ? ARG_ROW("con", "Against", inline(cons[0])) : "") + (price ? ARG_ROW("price", "Price", inline(price)) : "");
+  const pros = argsOf(o.pros), cons = argsOf(o.cons), fit = strOf(o.fit);
+  const [price, undo] = dens === "skim" ? ["", ""] : [strOf(o.price), strOf(o.undo)];
+  const h = (pros[0] ? ARG_ROW("pro", "For", inline(pros[0])) : "") + (cons[0] ? ARG_ROW("con", "Against", inline(cons[0])) : "") + (price ? ARG_ROW("price", "Price", inline(price)) : "")
+    + (fit ? ARG_ROW("fit", "Best if", inline(fit)) : "") + (undo ? ARG_ROW("undo", "Change later", inline(undo)) : "");
   return h ? `<div class="oargs">${h}</div>` : "";
 }
 // The rest of the arguments and the detail fold under More arguments; an option without the new
 // fields keeps its old More fold for the detail.
 function optMoreHtml(q, o, dens) {
   const key = `${q.id}:opt:${o.k}`;
-  const pros = argsOf(o.pros).slice(1), cons = argsOf(o.cons).slice(1), detail = strOf(o.detail), price = dens === "skim" ? strOf(o.price) : "";
-  if (!argsOf(o.pros).length && !argsOf(o.cons).length && !strOf(o.price))
+  const pros = argsOf(o.pros).slice(1), cons = argsOf(o.cons).slice(1), detail = strOf(o.detail), [price, undo] = skimLater(o, dens);
+  if (!argsOf(o.pros).length && !argsOf(o.cons).length && !strOf(o.price) && !strOf(o.fit) && !strOf(o.undo))
     return detail ? `<details class="odetail"${foldAttr(key, false)}><summary>More</summary>${mdBox("div", "odetail-b", o.detail)}</details>` : "";
-  if (!pros.length && !cons.length && !detail && !price) return "";
+  if (!pros.length && !cons.length && !detail && !price && !undo) return "";
   const list = (cls, label, xs) => (xs.length ? `<div class="oa oa-${cls}"><span class="oa-l">${label}</span><ul class="oa-v">${xs.map((x) => `<li>${inline(x)}</li>`).join("")}</ul></div>` : "");
-  return `<details class="odetail omore"${foldAttr(key, dens === "full")}><summary>More arguments</summary><div class="oargs more">${list("pro", "For", pros)}${list("con", "Against", cons)}${price ? ARG_ROW("price", "Price", inline(price)) : ""}</div>${detail ? mdBox("div", "odetail-b", o.detail) : ""}</details>`;
+  return `<details class="odetail omore"${foldAttr(key, dens === "full")}><summary>More arguments</summary><div class="oargs more">${list("pro", "For", pros)}${list("con", "Against", cons)}${price ? ARG_ROW("price", "Price", inline(price)) : ""}${undo ? ARG_ROW("undo", "Change later", inline(undo)) : ""}</div>${detail ? mdBox("div", "odetail-b", o.detail) : ""}</details>`;
 }
-// Unknowns and how to find out (Q7 → D). Each item keeps its index in q.unknowns. The card and the
-// Path tab show the same list with the same Check controls (where: "c" card, "p" Path tab, so the
-// two hint boxes have their own ids).
+// Terms (docs/one-fact-one-place.md): the grill glossary's entries (top-level terms) whose term
+// occurs in this card's own text, as whole words, case-insensitive, Unicode-aware; folded under
+// the tldr. Computed, so a definition is written once for the grill.
+const cardText = (q) => {
+  const c = isPlainObj(q.context) ? q.context : {}, opts = arr(q.options).filter((o) => o && typeof o === "object");
+  return [q.title, q.tldr, ...Object.values(c), q.breaks, ...opts.flatMap((o) => [o.text, ...arr(o.pros), ...arr(o.cons), o.price, o.fit, o.undo]),
+    (q.rec || {}).why, ...arr(q.unknowns).map((u) => u && u.text)].filter((x) => typeof x === "string")
+    .map((t) => t.replace(/\[\[[^\]]*\]\]/g, " ").replace(/\*\*|[*`]/g, "")).join(" \n ").replace(/\s+/g, " ");
+};
+const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function termsOf(q) {
+  const list = S && Array.isArray(S.terms) ? S.terms.filter((t) => t && typeof t === "object" && strOf(t.term) && strOf(t.def)) : [];
+  if (!list.length) return [];
+  const text = cardText(q);
+  return list.filter((t) => { try { return new RegExp(`(^|[^\\p{L}\\p{N}])${reEsc(t.term.trim())}(?=[^\\p{L}\\p{N}]|$)`, "iu").test(text); } catch { return false; } });
+}
+function termsHtml(q) {
+  const ts = termsOf(q);
+  if (!ts.length) return "";
+  return `<details class="terms"${foldAttr(`${q.id}:terms`, false)}><summary>Terms<span class="terms-k"> · ${ts.map((t) => esc(t.term.trim())).join(", ")}</span></summary>`
+    + `<dl>${ts.map((t) => `<dt>${esc(t.term.trim())}</dt><dd>${inline(t.def)}</dd>`).join("")}</dl></details>`;
+}
+// Unknowns and how to find out (Q7 → D), on the card only. Each item keeps its index in q.unknowns.
 const unknownsOf = (q) => arr(q.unknowns).map((u, i) => ({ u, i })).filter(({ u }) => u && typeof u === "object" && strOf(u.text));
 function unknownActions(q, i, u, where = "c") {
   if (u.userOnly === true) return `<div class="u-act"><span class="unk-you">Only you can check this</span></div>`;
@@ -1939,7 +1968,7 @@ function unknownsHtml(q, where = "c") {
   if (!unknownsOf(q).length) return "";
   return `<section class="unk" aria-label="Unknowns"><div class="unk-h"><span class="unk-l">Unknowns</span> <span class="unk-sub">and how to find out</span></div><ol>${unknownItems(q, where)}</ol></section>`;
 }
-// Wire the Check controls in a rendered root (the card or the Path tab).
+// Wire the Check controls in a rendered root (the card).
 function wireChecks(root, q) {
   root.querySelectorAll("[data-check]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); check(q.id, Number(b.dataset.check)); }));
   root.querySelectorAll("textarea[data-hint]").forEach((t) => (t.oninput = () => {
@@ -1948,8 +1977,12 @@ function wireChecks(root, q) {
   }));
 }
 const rejectedOf = (q) => arr(q && q.rejected).filter((r) => r && typeof r === "object" && strOf(r.text));
-// Path summary (Q3 → D, Q8 → B): counts only. Sources are the question's refs plus the
-// [[path:line]] chips in its own fields (not the thread), one per file or web address.
+const recSteps = (q) => arr(q && q.recHistory).filter((x) => x && typeof x === "object");
+// Leads to: the later questions whose deps include this one.
+const leadsOf = (q) => qs().filter((x) => x !== q && arr(x.deps).includes(q.id));
+// Path summary (Q3 → D, Q8 → B; docs/one-fact-one-place.md): counts of what the Path tab adds,
+// nothing the card already shows. Sources are the question's refs plus the [[path:line]] chips in
+// its own fields (not the thread), one per file or web address.
 const CHIP_RE = /\[\[([^\[\]\s:]+):(\d{1,7})(?:-(\d{1,7}))?\]\]/g;
 function sourceCount(q) {
   const seen = new Set();
@@ -1965,9 +1998,9 @@ function sourceCount(q) {
 }
 const nOf = (n, one, many) => `<b>${n}</b> ${n === 1 ? one : many}`;
 function pathSummaryHtml(q) {
-  const src = sourceCount(q), opts = arr(q.options).filter((o) => o && typeof o === "object").length + rejectedOf(q).length;
-  const unk = arr(q.unknowns).filter((u) => u && strOf(u.text)).length;
-  const bits = [src ? nOf(src, "source", "sources") : "", opts ? nOf(opts, "option considered", "options considered") : "", unk ? nOf(unk, "unknown", "unknowns") : ""].filter(Boolean);
+  const src = sourceCount(q), rej = rejectedOf(q).length, moves = recSteps(q).length, leads = leadsOf(q).length;
+  const bits = [src ? nOf(src, "source", "sources") : "", rej ? `<b>${rej}</b> rejected early` : "", moves ? nOf(moves, "recommendation change", "recommendation changes") : "",
+    leads ? nOf(leads, "question builds on this", "questions build on this") : ""].filter(Boolean);
   if (!bits.length) return "";
   return `<p class="pathsum">${bits.join(`<span class="sep"> · </span>`)}<span class="sep"> · </span><a href="#" data-open-path="${esc(q.id)}">open path →</a></p>`;
 }
@@ -1992,7 +2025,7 @@ function renderMain() {
   // Your call: the agent only has a lean, and the axes do not separate the options, so no chips.
   const lv = levelOf(q), yours = lv === "yours";
   const ip = impactOf(q);
-  const dens = densityOf(q), rich = isRichCard(q);
+  const dens = densityOf(q);
   const pills = (lv ? `<div class="imp ${lv}"><b>${LEVEL_NAMES[lv]}</b>${q.levelReason ? `<span class="why-l">${esc(q.levelReason)}</span>` : ""}</div>` : "")
     + (ip ? `<div class="imp ip-${ip}" title="What a wrong pick costs the system"><b>${IMPACT_NAMES[ip]}</b></div>` : "");
   const pill = (pills ? `<div class="pills">${pills}</div>` : "") + (strOf(q.breaks) ? `<p class="breaks"><b>Breaks first:</b> ${inline(q.breaks)}</p>` : "");
@@ -2009,8 +2042,11 @@ function renderMain() {
   // Matrix: the same options as a table, offered only where options carry ratings.
   const canMatrix = !yours && options.some((o) => o.ratings && typeof o.ratings === "object" && Object.keys(o.ratings).length);
   const matrix = canMatrix && local.optView === "matrix";
-  const anyBreaks = options.some((o) => strOf(o.breaks));
-  const optBreaks = (o) => (strOf(o.breaks) ? `<div class="obreaks"><b>Breaks first:</b> ${inline(o.breaks)}</div>` : "");
+  // An option's breaks shows in the list only without cons (with cons, the failure is the first
+  // con); the matrix's Breaks first column falls back to the first con.
+  const breaksOf = (o) => strOf(o.breaks) || argsOf(o.cons)[0] || "";
+  const anyBreaks = options.some((o) => breaksOf(o));
+  const optBreaks = (o) => (strOf(o.breaks) && !argsOf(o.cons).length ? `<div class="obreaks"><b>Breaks first:</b> ${inline(o.breaks)}</div>` : "");
   // option.detail: block markdown, folded under its option; opening it never stages the option.
   const optDetail = (o) => optMoreHtml(q, o, dens);
   const listItems = matrix ? "" : options.map((o) => {
@@ -2022,7 +2058,7 @@ function renderMain() {
   const matrixHtml = !matrix ? "" : `<table class="matrix"><thead><tr><th></th><th>Option</th>${axes().map((a) => `<th>${esc(a.name)}</th>`).join("")}${anyBreaks ? "<th>Breaks first</th>" : ""}${anyPrice ? "<th>Price</th>" : ""}</tr></thead><tbody>${options.map((o) => {
     const { isRec, pending, cls } = optState(o); const r = o.ratings && typeof o.ratings === "object" ? o.ratings : {};
     const cell = (a) => (typeof r[a.key] === "string" && Object.hasOwn(RATING_CLASS, r[a.key]) ? `<span class="chip ${RATING_CLASS[r[a.key]]}" title="${esc(a.name)}: ${esc(r[a.key])}">${RATING_WORD[r[a.key]]}</span>` : `<span class="na" title="${esc(a.name)}: n/a">—</span>`);
-    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${inline(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${inline(o.breaks)}</td>` : ""}${anyPrice ? `<td class="br">${inline(o.price)}</td>` : ""}</tr>`;
+    return `<tr class="mrow${cls}" data-opt="${esc(o.k)}"><td class="k">${esc(o.k)}${pending ? ` <span class="spin"></span>` : ""}</td><td>${isRec ? `<div class="tag">Recommended</div>` : ""}${inline(o.text)}</td>${axes().map((a) => `<td>${cell(a)}</td>`).join("")}${anyBreaks ? `<td class="br">${inline(breaksOf(o))}</td>` : ""}${anyPrice ? `<td class="br">${inline(o.price)}</td>` : ""}</tr>`;
   }).join("")}</tbody></table>`;
   const viewToggle = canMatrix ? `<div class="optview" role="group" aria-label="Options view"><button type="button" data-ov="list" class="${matrix ? "" : "on"}">List</button><button type="button" data-ov="matrix" class="${matrix ? "on" : ""}">Matrix</button></div>` : "";
   const opts = listItems + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
@@ -2065,11 +2101,11 @@ function renderMain() {
       <div class="crumb">${crumb.join("")}</div>
       ${pill}${contextHtml(q, dens)}
       <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn || diagramBtn ? `<div class="title-acts">${exploreBtn}${diagramBtn}</div>` : ""}</div>
-      ${tldr ? `<p class="tldr">${inline(tldr)}</p>` : mdBox("p", "body", q.body)}
+      ${tldr ? `<p class="tldr">${inline(tldr)}</p>` : mdBox("p", "body", q.body)}${termsHtml(q)}
       ${(opts || matrixHtml) && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${viewToggle}${matrixHtml}
-      ${opts ? `<ul class="opts">${opts}</ul>` : ""}
-      ${why}${whatChanged(q)}${rich || sourceCount(q) ? pathSummaryHtml(q) : ""}${topBlocks}${unkTop}
+      ${opts ? `<ul class="opts${options.some((o) => strOf(o.undo)) ? " wide-l" : ""}">${opts}</ul>` : ""}
+      ${why}${whatChanged(q)}${pathSummaryHtml(q)}${topBlocks}${unkTop}
       ${tldr && (strOf(q.body) || restBlocks || unkFold) ? `<details class="details"${foldAttr(q.id, dens === "full")}><summary>Details</summary>${strOf(q.body) ? mdBox("p", "body", q.body) : ""}${restBlocks}${unkFold}</details>` : ""}
       ${stagedLine}${controls}
     </article>`;
@@ -2224,17 +2260,17 @@ function renderAside() {
   aside.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { if (local.asideTab !== b.dataset.tab) { local.asideTab = b.dataset.tab; commit(); } }));
   aside.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
   aside.querySelectorAll("[data-fold]").forEach((f) => (f.ontoggle = () => setFold(f.dataset.fold, f.open, f.dataset.def === "1")));
-  if (tab === "path") { if (!lk) wireChecks(aside, q); return; }
+  if (tab === "path") return;
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) ask(q.id, t); };
   $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
 }
-// ---- Path to decision (Q3 → D, Q4 → D): a brief the page builds from the question's data alone,
-// top-down: context, options considered, rejected early, why the rec won, the devil's advocate,
-// unknowns (with Check) and sources. The agent writes no trail. ----
+// ---- Path to decision (Q3 → D, Q4 → D; docs/one-fact-one-place.md): how we got here and where it
+// leads, built by the page from the question's data alone, nothing the card or the Discussion tab
+// already shows: every recommendation change (newest first), rejected early, leads to (the later
+// questions that build on this one) and sources. The agent writes no trail. ----
 const asideTab = () => (local.asideTab === "path" ? "path" : "talk");
-const PATH_CTX = [["now", "Now"], ["limits", "Limits"], ["affects", "Affects"]];
 // Every distinct [[path:line]] chip in the question's own fields (not the thread, answer, explore or
 // history), in field order; code spans are not chips.
 function chipsOf(q) {
@@ -2267,35 +2303,19 @@ function pathSourcesHtml(q) {
 }
 function pathHtml(q) {
   const sec = (cls, title, body, n) => (body ? `<section class="ps ps-${cls}"><h4 class="ph">${title}${n ? `<span class="n">· ${n}</span>` : ""}</h4>${body}</section>` : "");
-  const c = isPlainObj(q.context) ? q.context : {};
-  const dec = decidedLine(q), decWhy = strOf(c.decided);
-  const ctx = PATH_CTX.filter(([k]) => strOf(c[k])).map(([k, l]) => `<p class="pc-${k}"><b>${l}.</b> ${inline(c[k])}</p>`).join("")
-    + (dec || decWhy ? `<p class="pc-decided"><b>Already decided.</b> ${dec}${decWhy ? `${dec ? `<span class="sep"> — </span>` : ""}${inline(decWhy)}` : ""}</p>` : "")
-    + grillContextHtml();
-  const yours = levelOf(q) === "yours", rk = recKeys(q);
-  const opts = arr(q.options).filter((o) => o && typeof o === "object").map((o) => {
-    const isRec = rk.includes(o.k), pros = argsOf(o.pros), cons = argsOf(o.cons), price = strOf(o.price);
-    const list = (cls, label, xs) => (xs.length ? `<div class="oa oa-${cls}"><span class="oa-l">${label}</span>${xs.length === 1 ? `<span class="oa-v">${inline(xs[0])}</span>` : `<ul class="oa-v">${xs.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`}</div>` : "");
-    const args = list("pro", "For", pros) + list("con", "Against", cons) + (price ? ARG_ROW("price", "Price", inline(price)) : "");
-    const fallback = !args && strOf(o.breaks) ? ARG_ROW("con", "Breaks", inline(o.breaks)) : "";
-    return `<div class="po${isRec ? (yours ? " lean" : " rec") : ""}" data-opt="${esc(o.k)}"><div class="po-h"><span class="k">${esc(o.k)}</span><span class="po-t">${inline(o.text)}</span>${isRec ? `<span class="tg">${yours ? "My lean" : "Recommended"}</span>` : ""}</div>`
-      + (args || fallback ? `<div class="oargs">${args || fallback}</div>` : `<p class="po-none">No arguments written for this option.</p>`) + `</div>`;
-  }).join("");
   const rej = rejectedOf(q);
   const rejHtml = rej.length ? `<ol class="rej">${rej.map((r) => `<li>${inline(r.text)}${strOf(r.why) ? `<span class="rej-why">${inline(r.why)}</span>` : ""}</li>`).join("")}</ol>` : "";
-  const rec = q.rec || {};
-  const won = (strOf(rec.why) ? mdBox("div", "why-b", rec.why, rk.length ? `<b>${esc(keyLabel(rec))}.</b> ` : strOf(rec.text) ? `<b>${inline(rec.text)}</b> — ` : "") : "") + whatChanged(q, true);
-  const devil = q.explore && typeof q.explore === "object" && strOf(q.explore.against) ? devilHtml(q) : "";
-  const unk = unknownsOf(q).length ? `<section class="unk" aria-label="Unknowns"><ol>${unknownItems(q, "p")}</ol></section>` : "";
-  const src = pathSourcesHtml(q);
-  const nOpts = arr(q.options).filter((o) => o && typeof o === "object").length;
-  return sec("ctx", "Context", ctx)
-    + sec("opts", "Options considered", opts, nOpts + rej.length > nOpts ? `${nOpts} on the card, ${rej.length} rejected early` : "")
+  const leads = leadsOf(q);
+  const leadsHtml = leads.length ? `<ul class="leads">${leads.map((d) => {
+    const st = d.status === "answered" && d.answer ? `<span class="dec-i">→ ${pickWords(d)}</span>` : `<span class="undecided">${d.status === "deferred" ? "deferred" : "not decided yet"}</span>`;
+    return `<li data-lead="${esc(d.id)}"><a href="#" data-go="${esc(d.id)}">${esc(d.id).toUpperCase()}</a> <span class="lead-t">${esc(d.title)}</span> ${st}</li>`;
+  }).join("")}</ul>` : "";
+  const hist = recHistoryHtml(q), src = pathSourcesHtml(q);
+  const body = sec("hist", "How the recommendation changed", hist, recSteps(q).length > 1 ? recSteps(q).length + " changes" : "")
     + sec("rej", "Rejected early", rejHtml)
-    + sec("won", yours ? "Why I lean this way" : "Why the recommendation won", won)
-    + sec("devil", "Devil's advocate", devil)
-    + sec("unk", "Unknowns and how to find out", unk)
-    + sec("src", "Sources", src || `<p class="p-empty">No sources cited: this decision rests on your answers and the discussion.</p>`);
+    + sec("leads", "Leads to", leadsHtml)
+    + sec("src", "Sources", src);
+  return body || `<p class="p-empty">The card holds everything for this question: no recommendation changes, rejected options, later questions or sources.</p>`;
 }
 // Devil's advocate: explore {against, scenario, holds}. A rec that did not hold and has a recHistory
 // entry from the same send or later reads as changed.
